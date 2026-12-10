@@ -1,0 +1,319 @@
+/* Orb Sirens - combo pather UI: settings, solver glue, board overlay. Loaded after game.js */
+(function () {
+  'use strict';
+  var G = window.OrbSirens, D = window.OS_DATA, E = D.ELEMENTS;
+  var KEY = 'orbSirens.pather.v1';
+  var DEFAULTS = {
+    enabled: true, auto: true, quality: 'balanced',
+    maxLen: 20, diagonals: true, timeAware: true, speed: 6,
+    goal: 'combos', element: 'none', heal: 'neutral', prefer4: false, preferRows: false, cascades: true,
+    color: '#00e5ff', opacity: 0.85, numbers: true, showResult: true, open: false
+  };
+  var P = {};
+  function loadP() {
+    var o = {};
+    try { o = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { o = {}; }
+    for (var k in DEFAULTS) P[k] = (o[k] === undefined || typeof o[k] !== typeof DEFAULTS[k]) ? DEFAULTS[k] : o[k];
+  }
+  function saveP() { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { } }
+  loadP();
+  function $(s) { return document.querySelector(s); }
+  function fmt(n) { n = Math.floor(n); if (n < 10000) return String(n); var u = ['K', 'M', 'B', 'T'], i = -1; while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; } return n.toFixed(n < 100 ? 1 : 0) + u[i]; }
+
+  // ------------------------------------------------------------ DOM
+  var wrap = $('#boardWrap'), board = $('#board');
+  var ov = document.createElement('canvas'); ov.id = 'overlay'; wrap.insertBefore(ov, $('#comboLayer'));
+  var octx = ov.getContext('2d');
+
+  var SPEC = [
+    ['h', 'Behaviour'],
+    ['enabled', 'Show overlay', 'check'],
+    ['auto', 'Auto-solve every turn', 'check'],
+    ['quality', 'Search depth', 'select', [['fast', 'Fast'], ['balanced', 'Balanced'], ['deep', 'Deep (slower)']]],
+    ['h', 'Path limits'],
+    ['maxLen', 'Max path length (moves)', 'range', 3, 30, 1],
+    ['diagonals', 'Allow diagonal moves', 'check'],
+    ['timeAware', 'Cap path to move timer', 'check'],
+    ['speed', 'Your drag speed (moves/sec)', 'range', 3, 12, 0.5],
+    ['h', 'Goal'],
+    ['goal', 'Optimise for', 'select', [['combos', 'Max combos'], ['damage', 'Max team damage']]],
+    ['element', 'Prioritise element', 'select', [['none', 'None'], ['team', 'My team\'s elements'], ['fire', 'Fire'], ['water', 'Water'], ['wood', 'Wood'], ['light', 'Light'], ['dark', 'Dark']]],
+    ['heal', 'Heal orbs', 'select', [['neutral', 'Neutral'], ['include', 'Include them'], ['avoid', 'Avoid clearing']]],
+    ['prefer4', 'Prefer 4+ orb groups', 'check'],
+    ['preferRows', 'Prefer full-row (6) clears', 'check'],
+    ['cascades', 'Count cascades (existing orbs, no skyfall)', 'check'],
+    ['h', 'Overlay style'],
+    ['color', 'Path colour', 'color'],
+    ['opacity', 'Opacity', 'range', 0.2, 1, 0.05],
+    ['numbers', 'Show step numbers', 'check'],
+    ['showResult', 'Show predicted result', 'check']
+  ];
+  var bar = document.createElement('div'); bar.id = 'patherBar';
+  var html = '<div class="pbtns"><button id="pToggle" class="small">Pather</button><button id="pSolve" class="small blue">Solve</button>' +
+    '<button id="pReplay" class="small alt">▶ Replay</button><button id="pGear" class="small ghost">⚙ Settings</button></div>' +
+    '<div id="pInfo" class="pinfo"></div><div id="pPanel" class="ppanel hidden">';
+  SPEC.forEach(function (s) {
+    if (s[0] === 'h') { html += '<h4>' + s[1] + '</h4>'; return; }
+    var k = s[0], id = 'pp_' + k;
+    html += '<label class="prow" for="' + id + '"><span>' + s[1] + '</span>';
+    if (s[2] === 'check') html += '<input type="checkbox" id="' + id + '" data-k="' + k + '">';
+    else if (s[2] === 'color') html += '<input type="color" id="' + id + '" data-k="' + k + '">';
+    else if (s[2] === 'range') html += '<span class="rv" id="' + id + '_v"></span><input type="range" id="' + id + '" data-k="' + k + '" min="' + s[3] + '" max="' + s[4] + '" step="' + s[5] + '">';
+    else { html += '<select id="' + id + '" data-k="' + k + '">'; s[3].forEach(function (o) { html += '<option value="' + o[0] + '">' + o[1] + '</option>'; }); html += '</select>'; }
+    html += '</label>';
+  });
+  html += '<div class="prow"><button id="pReset" class="small ghost">Reset pather settings</button></div></div>';
+  bar.innerHTML = html;
+  wrap.parentNode.insertBefore(bar, wrap.nextSibling);
+
+  function syncControls() {
+    SPEC.forEach(function (s) {
+      if (s[0] === 'h') return;
+      var el = $('#pp_' + s[0]), v = P[s[0]];
+      if (s[2] === 'check') el.checked = !!v; else el.value = v;
+      var rv = $('#pp_' + s[0] + '_v'); if (rv) rv.textContent = v;
+    });
+    $('#pToggle').textContent = 'Pather: ' + (P.enabled ? 'ON' : 'OFF');
+    $('#pToggle').classList.toggle('ghost', !P.enabled);
+    $('#pPanel').classList.toggle('hidden', !P.open);
+    $('#pReplay').disabled = !cur;
+    updateInfo();
+  }
+
+  // ------------------------------------------------------------ state
+  var cur = null;          // current result (with .sig)
+  var pendingSig = null;   // sig being solved
+  var reqId = 0, worker = null, workerBad = false, failSig = null;
+  var drawnSig = null;     // sig currently painted
+  var replay = null;       // { t0, dur }
+  var lastMsg = '';
+
+  function teamArr() {
+    var t = G.teamInfo();
+    return { atk: E.slice(0, 5).map(function (e) { return t.atk[e] || 0; }), rcv: t.rcv, target: t.target ? E.indexOf(t.target) : null };
+  }
+  function flat() { var f = []; for (var r = 0; r < G.rows; r++) for (var c = 0; c < G.cols; c++) f.push(G.grid[r][c]); return f; }
+  function effMaxLen() {
+    var L = P.maxLen;
+    if (P.timeAware) L = Math.min(L, Math.max(1, Math.floor(G.moveTime() * P.speed)));
+    return L;
+  }
+  function active() { var b = G.battle; return !!b && !b.over; }
+  function signature() {
+    var t = G.teamInfo();
+    return flat().join('') + '|' + (t.target || '-') + '|' + G.battle.id;
+  }
+
+  // ------------------------------------------------------------ solving
+  function getWorker() {
+    if (worker || workerBad) return worker;
+    try {
+      worker = new Worker('js/pather-worker.js');
+      worker.onmessage = onResult;
+      worker.onerror = function (e) { console.warn('pather worker failed, using main thread', e && e.message); workerBad = true; worker = null; if (pendingSig) { var s = pendingSig; pendingSig = null; requestSolve(true); } };
+    } catch (e) { workerBad = true; worker = null; }
+    return worker;
+  }
+  var lastInput = null;
+  function requestSolve() {
+    if (!active() || G.phase !== 'idle') return;
+    var sig = signature();
+    var opts = {
+      quality: P.quality, maxLen: effMaxLen(), diagonals: P.diagonals, goal: P.goal, element: P.element,
+      heal: P.heal, prefer4: P.prefer4, preferRows: P.preferRows, cascades: P.cascades
+    };
+    var input = { grid: flat(), opts: opts, team: teamArr() };
+    pendingSig = sig; lastMsg = 'Solving…'; cur = null; clearOverlay(); updateInfo();
+    var id = ++reqId; input.sig = sig;
+    lastInput = input;
+    var w = getWorker();
+    if (w) { w.postMessage({ id: id, input: input }); }
+    else {
+      setTimeout(function () {
+        var r; try { r = window.OSPather.solve(input); } catch (e) { r = { ok: false, error: String(e) }; }
+        r.id = id; onResult({ data: r });
+      }, 20);
+    }
+  }
+  function onResult(e) {
+    var r = e.data;
+    if (r.id !== reqId) return;
+    var sig = pendingSig; pendingSig = null;
+    if (!active() || G.phase !== 'idle' || signature() !== sig) { cur = null; return; } // board changed while solving
+    if (r.error) { lastMsg = 'Solver error'; console.warn(r.error); cur = null; failSig = sig; updateInfo(); return; }
+    if (!r.ok) { lastMsg = 'No combo found'; cur = null; failSig = sig; updateInfo(); return; }
+    r.sig = sig; r.opts = lastInput.opts; r.worker = !!worker;
+    cur = r; lastMsg = '';
+    window.OrbSirens.lastPath = r;
+    draw(); updateInfo(); $('#pReplay').disabled = false;
+  }
+
+  // ------------------------------------------------------------ drawing
+  function hexToHsl(hex) {
+    var n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, h = 0, s = 0, d = mx - mn;
+    if (d) {
+      s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+      h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60;
+    }
+    return [h, s * 100, l * 100];
+  }
+  function sizeOverlay() {
+    var w = board.width, h = board.height;
+    if (ov.width !== w || ov.height !== h) { ov.width = w; ov.height = h; }
+    ov.style.height = board.style.height;
+    return board.width / (window.devicePixelRatio || 1) / G.cols;
+  }
+  function clearOverlay() { sizeOverlay(); octx.setTransform(1, 0, 0, 1, 0, 0); octx.clearRect(0, 0, ov.width, ov.height); drawnSig = null; }
+  function jit(i) { var a = [0, 1, -1, 0.5, -0.5][i % 5]; return a; }
+  function pointsOf(r, cell) {
+    var pts = [[r.start[1], r.start[0]]].concat(r.moves.map(function (m) { return [m[1], m[0]]; }));
+    return pts.map(function (p, i) { var j = i === 0 || i === pts.length - 1 ? 0 : jit(i) * cell * 0.07; return { x: (p[0] + 0.5) * cell + j, y: (p[1] + 0.5) * cell - j, cx: (p[0] + 0.5) * cell, cy: (p[1] + 0.5) * cell }; });
+  }
+  function draw(progress) {
+    var cell = sizeOverlay(), dpr = window.devicePixelRatio || 1;
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    octx.clearRect(0, 0, ov.width, ov.height);
+    if (!P.enabled || !cur || !active()) { drawnSig = null; return; }
+    var pts = pointsOf(cur, cell), n = pts.length - 1, hsl = hexToHsl(P.color);
+    var lw = Math.max(3, cell * 0.13);
+    function col(t, a) { return 'hsla(' + ((hsl[0] + 140 * t) % 360).toFixed(0) + ',' + Math.max(60, hsl[1]).toFixed(0) + '%,' + Math.min(62, Math.max(48, hsl[2])).toFixed(0) + '%,' + a + ')'; }
+    var full = progress == null, upto = full ? n : progress * n; // fractional segment progress
+    var baseA = P.opacity, dimA = full ? baseA : baseA * 0.28;
+    octx.lineCap = 'round'; octx.lineJoin = 'round';
+    for (var pass = 0; pass < 2; pass++) {
+      for (var i = 1; i <= n; i++) {
+        var a = pts[i - 1], b = pts[i], t = i / n;
+        var seg = full ? 1 : Math.max(0, Math.min(1, upto - (i - 1)));
+        var alpha = pass === 0 ? dimA : baseA;
+        if (pass === 1 && seg <= 0) continue;
+        var ex = pass === 1 ? a.x + (b.x - a.x) * seg : b.x, ey = pass === 1 ? a.y + (b.y - a.y) * seg : b.y;
+        octx.beginPath(); octx.moveTo(a.x, a.y); octx.lineTo(ex, ey);
+        if (pass === 0) { octx.strokeStyle = 'rgba(0,0,0,' + (0.5 * dimA) + ')'; octx.lineWidth = lw + 3; octx.stroke(); }
+        octx.strokeStyle = col(t, alpha); octx.lineWidth = lw; octx.stroke();
+      }
+    }
+    // arrowheads
+    for (var k = 1; k <= n; k++) {
+      var p = pts[k - 1], q = pts[k]; if (!full && k - 1 >= upto) break;
+      var ang = Math.atan2(q.y - p.y, q.x - p.x), mx = p.x + (q.x - p.x) * 0.62, my = p.y + (q.y - p.y) * 0.62, s = cell * 0.13;
+      octx.save(); octx.translate(mx, my); octx.rotate(ang);
+      octx.beginPath(); octx.moveTo(s, 0); octx.lineTo(-s * 0.8, -s * 0.9); octx.lineTo(-s * 0.8, s * 0.9); octx.closePath();
+      octx.fillStyle = 'rgba(255,255,255,' + baseA + ')'; octx.strokeStyle = 'rgba(0,0,0,' + (0.6 * baseA) + ')'; octx.lineWidth = 1.2; octx.fill(); octx.stroke(); octx.restore();
+    }
+    // step numbers
+    if (P.numbers) {
+      octx.font = 'bold ' + Math.round(cell * 0.2) + 'px sans-serif'; octx.textAlign = 'center'; octx.textBaseline = 'middle';
+      for (var m = 1; m < n; m++) {
+        if (!full && m > upto) break;
+        var c = pts[m], rr = cell * 0.13;
+        octx.beginPath(); octx.arc(c.x, c.y, rr, 0, 6.2832); octx.fillStyle = 'rgba(20,10,40,' + (0.8 * baseA) + ')'; octx.fill();
+        octx.lineWidth = 1.5; octx.strokeStyle = col(m / n, baseA); octx.stroke();
+        octx.fillStyle = '#fff'; octx.fillText(String(m), c.x, c.y + 0.5);
+      }
+    }
+    // start marker
+    var s0 = pts[0];
+    octx.beginPath(); octx.arc(s0.cx, s0.cy, cell * 0.4, 0, 6.2832); octx.lineWidth = Math.max(3, cell * 0.07); octx.strokeStyle = 'rgba(80,255,120,' + baseA + ')'; octx.setLineDash([cell * 0.12, cell * 0.08]); octx.stroke(); octx.setLineDash([]);
+    octx.fillStyle = 'rgba(30,140,60,' + baseA + ')'; octx.beginPath(); octx.arc(s0.cx - cell * 0.28, s0.cy - cell * 0.28, cell * 0.12, 0, 6.2832); octx.fill();
+    octx.fillStyle = '#fff'; octx.font = 'bold ' + Math.round(cell * 0.16) + 'px sans-serif'; octx.textAlign = 'center'; octx.textBaseline = 'middle'; octx.fillText('S', s0.cx - cell * 0.28, s0.cy - cell * 0.28 + 0.5);
+    // end marker
+    var e0 = pts[n];
+    octx.beginPath(); octx.arc(e0.cx, e0.cy, cell * 0.36, 0, 6.2832); octx.lineWidth = Math.max(3, cell * 0.07); octx.strokeStyle = 'rgba(255,80,110,' + baseA + ')'; octx.stroke();
+    octx.fillStyle = 'rgba(200,30,70,' + baseA + ')'; octx.beginPath(); octx.arc(e0.cx + cell * 0.28, e0.cy - cell * 0.28, cell * 0.12, 0, 6.2832); octx.fill();
+    octx.fillStyle = '#fff'; octx.fillText('E', e0.cx + cell * 0.28, e0.cy - cell * 0.28 + 0.5);
+    // replay ghost orb
+    if (!full) {
+      var si = Math.min(n - 1, Math.floor(upto)), f = upto - si, A = pts[si], B2 = pts[Math.min(n, si + 1)];
+      var gx = A.x + (B2.x - A.x) * f, gy = A.y + (B2.y - A.y) * f;
+      var col0 = D.EL[E[cur.startType]].color;
+      octx.beginPath(); octx.arc(gx, gy, cell * 0.36, 0, 6.2832); octx.fillStyle = col0; octx.globalAlpha = 0.9; octx.fill(); octx.globalAlpha = 1;
+      octx.lineWidth = 3; octx.strokeStyle = '#fff'; octx.stroke();
+    }
+    // on-board result pill
+    if (P.showResult) {
+      var txt = cur.combos + ' combo' + (cur.combos === 1 ? '' : 's') + (cur.dmg ? '  ·  ~' + fmt(cur.dmg) + ' dmg' : '') + '  ·  ' + cur.len + ' moves';
+      octx.font = 'bold ' + Math.round(cell * 0.2) + 'px sans-serif'; octx.textAlign = 'center'; octx.textBaseline = 'middle';
+      var tw = octx.measureText(txt).width + cell * 0.4, th = cell * 0.36, px = cell * G.cols / 2 - tw / 2, py = cell * G.rows - th - 4;
+      octx.fillStyle = 'rgba(10,0,25,0.78)'; octx.beginPath();
+      if (octx.roundRect) octx.roundRect(px, py, tw, th, th / 2); else octx.rect(px, py, tw, th);
+      octx.fill(); octx.fillStyle = '#fff'; octx.fillText(txt, px + tw / 2, py + th / 2 + 1);
+    }
+    drawnSig = cur.sig;
+  }
+
+  function updateInfo() {
+    var el = $('#pInfo'), h = '';
+    if (!P.enabled) h = 'Overlay is off. Turn Pather ON or press Solve.';
+    else if (!active()) h = 'Start a battle to see the suggested path.';
+    else if (cur) {
+      var parts = [];
+      E.forEach(function (e, i) { if (cur.orbs[i]) parts.push('<span style="color:' + D.EL[e].color + '">●</span>' + cur.orbs[i]); });
+      var t = cur.len / (P.speed || 6);
+      h = (P.showResult ? '<b>' + cur.combos + ' combos</b> · ' + parts.join(' ') + (cur.dmg ? ' · ~' + fmt(cur.dmg) + ' dmg' : '') + (cur.heal ? ' · ~' + fmt(cur.heal) + ' heal' : '') + '<br>' : '') +
+        cur.len + ' moves (≈' + t.toFixed(1) + 's of ' + G.moveTime().toFixed(1) + 's) · solved in ' + Math.round(cur.ms) + ' ms' + (cur.worker ? ' (worker)' : '');
+    } else h = lastMsg || (P.auto ? 'Waiting for the board…' : 'Press Solve to find a path.');
+    el.innerHTML = h;
+  }
+
+  // ------------------------------------------------------------ replay
+  var replayRaf = 0;
+  function startReplay() {
+    if (!cur || !active() || G.phase !== 'idle') return;
+    var dur = Math.max(900, cur.len * 170), t0 = performance.now();
+    cancelAnimationFrame(replayRaf);
+    replay = true;
+    (function step(now) {
+      if (!replay || !cur || G.phase !== 'idle') { replay = null; if (cur && G.phase === 'idle') draw(); return; }
+      var p = (now - t0) / dur;
+      if (p >= 1) { replay = null; draw(); return; }
+      draw(p); replayRaf = requestAnimationFrame(step);
+    })(t0);
+  }
+
+  // ------------------------------------------------------------ loop
+  var wasIdle = false;
+  setInterval(function () {
+    var ok = active() && G.phase === 'idle';
+    if (!ok) {
+      if (wasIdle || drawnSig) { replay = null; clearOverlay(); }
+      wasIdle = false;
+      if (!active() && (cur || pendingSig)) { cur = null; pendingSig = null; updateInfo(); }
+      return;
+    }
+    wasIdle = true;
+    var sig = signature();
+    if (cur && cur.sig !== sig) { cur = null; clearOverlay(); }
+    if (cur && P.enabled && drawnSig !== cur.sig && !replay) draw();
+    if (!cur && pendingSig !== sig && failSig !== sig) {
+      if (P.enabled && P.auto) requestSolve(); else if (!P.auto) { lastMsg = ''; updateInfo(); }
+    }
+  }, 90);
+  window.addEventListener('resize', function () { if (cur && !replay) setTimeout(draw, 60); });
+
+  function invalidate() { failSig = null; cur = null; pendingSig = null; reqId++; clearOverlay(); updateInfo(); }
+
+  // ------------------------------------------------------------ wiring
+  bar.addEventListener('input', function (e) { handleChange(e); });
+  bar.addEventListener('change', function (e) { handleChange(e); });
+  function handleChange(e) {
+    var el = e.target, k = el.dataset && el.dataset.k; if (!k) return;
+    var v = el.type === 'checkbox' ? el.checked : el.type === 'range' ? parseFloat(el.value) : el.value;
+    if (P[k] === v) return;
+    P[k] = v; saveP();
+    var rv = $('#pp_' + k + '_v'); if (rv) rv.textContent = v;
+    $('#pToggle').textContent = 'Pather: ' + (P.enabled ? 'ON' : 'OFF'); $('#pToggle').classList.toggle('ghost', !P.enabled);
+    var style = k === 'color' || k === 'opacity' || k === 'numbers' || k === 'showResult' || k === 'enabled';
+    if (style && cur) { draw(); updateInfo(); }
+    else if (!style) { invalidate(); }
+    else updateInfo();
+  }
+  $('#pToggle').onclick = function () { P.enabled = !P.enabled; saveP(); syncControls(); if (P.enabled) { if (cur) draw(); } else clearOverlay(); };
+  $('#pSolve').onclick = function () { if (!active()) { lastMsg = 'Start a battle first.'; updateInfo(); return; } if (G.phase !== 'idle') return; if (!P.enabled) { P.enabled = true; saveP(); syncControls(); } failSig = null; cur = null; pendingSig = null; requestSolve(); };
+  $('#pReplay').onclick = startReplay;
+  $('#pGear').onclick = function () { P.open = !P.open; saveP(); $('#pPanel').classList.toggle('hidden', !P.open); };
+  $('#pReset').onclick = function () { for (var k in DEFAULTS) P[k] = DEFAULTS[k]; saveP(); syncControls(); invalidate(); };
+
+  syncControls();
+  window.OrbSirens.pather = { settings: P, solveNow: function () { cur = null; pendingSig = null; requestSolve(); }, get result() { return cur; }, get busy() { return !!pendingSig; }, replay: startReplay, effMaxLen: effMaxLen };
+})();

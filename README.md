@@ -1,4 +1,4 @@
-# Orb Sirens ♡ (v0.1)
+# Orb Sirens ♡ (v0.2)
 
 A flirty anime-style **incremental RPG** with **Puzzle & Dragons-style orb combat**. Pure static HTML/CSS/JS — no build step, runs in any modern browser (Firefox, Chrome, mobile) straight from GitHub Pages.
 
@@ -13,6 +13,13 @@ A flirty anime-style **incremental RPG** with **Puzzle & Dragons-style orb comba
 - **Incremental:** gold from kills/clears, idle gold per second (also earned offline, up to 8h), hero XP/levels, gold training, global upgrades, gem summons (duplicates awaken heroines).
 - Progress auto-saves to localStorage. Export/import your save in Upgrades.
 
+## Combo Pather (v0.2)
+A path solver with an overlay that draws a suggested drag route over the board (under the board: **Pather** toggle, **Solve**, **Replay**, **Settings**).
+- Beam search over every start orb using the game's real match/cascade rules (runs in a Web Worker; ~30-200 ms at default depth).
+- Overlay: start (S) / end (E) markers, gradient arrows, numbered steps, and a predicted result (combos, orbs per element, estimated damage/heal vs the current target).
+- Settings (saved in localStorage): overlay on/off, auto-solve each turn or manual Solve, search depth, max path length, diagonals, cap to move timer (+ your drag speed), goal (max combos / max team damage), prioritised element (or team elements), heal orbs include/avoid, prefer 4+ groups, prefer full-row clears, count cascades, colour, opacity, step numbers, result readout.
+- The overlay never blocks dragging, clears when you start a move and refreshes once the board settles (or a skill changes it). Skyfall is random, so it is never predicted.
+
 ## Swapping art
 - Hero data lives in `js/data.js` (`HEROES` array: stats, skill, bio, look, art).
 - Portraits live in `assets/heroes/<id>.jpg`. Replace a file with your own square image (same name), or point `art:` at another path.
@@ -25,3 +32,4 @@ A flirty anime-style **incremental RPG** with **Puzzle & Dragons-style orb comba
 - `js/data.js` – elements, heroes, enemy names (edit me)
 - `js/art.js` – placeholder SVG portraits/enemies
 - `js/game.js` – board, combat, progression, save
+- `js/pather-core.js` / `js/pather-worker.js` / `js/pather.js` – solver, worker, settings + overlay UI

@@ -1,4 +1,4 @@
-/* Orb Sirens v0.1 - core game */
+/* Orb Sirens v0.2 - core game */
 (function () {
   'use strict';
   var D = window.OS_DATA, ART = window.OS_ART;
@@ -792,5 +792,18 @@
   save();
   requestAnimationFrame(frame);
   // debug / test hook
-  window.OrbSirens = { get state() { return S; }, get battle() { return B; }, get grid() { return grid; }, get phase() { return phase; }, findMatches: findMatches, save: save, startBattle: startBattle };
+  
+  // info for the pather: attack per element (leader bonus included), recovery, current target element
+  function teamInfo() {
+    var atk = { fire: 0, water: 0, wood: 0, light: 0, dark: 0 }, rcv = 0, target = null;
+    if (B && !B.over) {
+      B.team.forEach(function (h) { if (h) { atk[h.el] += h.atk; rcv += h.rcv; } });
+      var t = currentTarget(); target = t ? t.el : null;
+    } else {
+      var lead = HERO[S.team[0]];
+      S.team.forEach(function (id) { if (!id) return; var st = heroStats(id), d = HERO[id]; atk[d.el] += st.atk * (lead && d.el === lead.el ? 1.5 : 1); rcv += st.rcv; });
+    }
+    return { atk: atk, rcv: rcv, target: target };
+  }
+  window.OrbSirens = { get state() { return S; }, get battle() { return B; }, get grid() { return grid; }, get phase() { return phase; }, rows: ROWS, cols: COLS, moveTime: moveTime, teamInfo: teamInfo, findMatches: findMatches, save: save, startBattle: startBattle, useSkill: useSkill };
 })();
