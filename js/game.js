@@ -1,4 +1,4 @@
-/* Orb Sirens v0.2 - core game */
+/* Orb Sirens v0.3 - core game */
 (function () {
   'use strict';
   var D = window.OS_DATA, ART = window.OS_ART;
@@ -89,6 +89,7 @@
   var canvas = $('#board'), ctx = canvas.getContext('2d');
   var cell = 60, dpr = 1;
   var grid = [], fall = [], clearing = {}; // fall: px offset per cell for skyfall anim
+  var dragPath = [];
   var held = null, dragging = false, pointer = { x: 0, y: 0 }, moveStart = 0, moved = false;
   var phase = 'idle'; // idle | dragging | resolving | locked
   var flash = {};
@@ -269,6 +270,7 @@
     var p = evPos(e), c = Math.floor(p.x / cell), r = Math.floor(p.y / cell);
     if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return;
     held = { r: r, c: c }; dragging = true; moved = false; moveStart = 0; pointer = p; phase = 'dragging';
+    dragPath = [[r, c]];
     try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
   }
   function onMove(e) {
@@ -286,6 +288,7 @@
       var tmp = grid[nr][nc]; grid[nr][nc] = grid[held.r][held.c]; grid[held.r][held.c] = tmp;
       fall[held.r][held.c] = 0;
       held = { r: nr, c: nc }; moved = true;
+      dragPath.push([nr, nc]);
       if (!moveStart) moveStart = performance.now();
     }
   }
@@ -805,5 +808,5 @@
     }
     return { atk: atk, rcv: rcv, target: target };
   }
-  window.OrbSirens = { get state() { return S; }, get battle() { return B; }, get grid() { return grid; }, get phase() { return phase; }, rows: ROWS, cols: COLS, moveTime: moveTime, teamInfo: teamInfo, findMatches: findMatches, save: save, startBattle: startBattle, useSkill: useSkill };
+  window.OrbSirens = { get state() { return S; }, get battle() { return B; }, get grid() { return grid; }, get phase() { return phase; }, rows: ROWS, cols: COLS, get dragPath() { return dragPath; }, moveTime: moveTime, teamInfo: teamInfo, findMatches: findMatches, save: save, startBattle: startBattle, useSkill: useSkill };
 })();

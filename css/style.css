@@ -70,7 +70,6 @@ h3{margin:14px 0 6px;font-size:16px;color:#ffc6e2}
 #movefill{height:100%;width:100%;background:linear-gradient(90deg,#ffe36b,#ff6fb5)}
 #boardWrap{position:relative;border-radius:12px;overflow:hidden;border:2px solid rgba(255,255,255,.2);touch-action:none;user-select:none;-webkit-user-select:none}
 #board{display:block;width:100%;touch-action:none}
-#comboLayer{position:absolute;inset:0;pointer-events:none}
 .combo{position:absolute;font-weight:900;font-size:20px;color:#fff;text-shadow:0 0 6px #ff2d95,0 2px 0 #7a0040;transform:translate(-50%,-50%);animation:combo .9s forwards;white-space:nowrap}
 @keyframes combo{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}100%{opacity:0;transform:translate(-50%,-90%) scale(1)}}
 .bigcombo{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-size:34px;font-weight:900;color:#ffe36b;text-shadow:0 0 10px #ff2d95,0 3px 0 #7a0040;animation:combo 1.2s forwards}
@@ -114,8 +113,9 @@ textarea{width:100%;height:110px;background:#0007;color:#fff;border:1px solid #f
 @media (max-height:700px){#arena{height:118px}.enemy svg{max-height:70px}}
 
 /* ---- combo pather ---- */
-#overlay{position:absolute;left:0;top:0;width:100%;pointer-events:none;z-index:2}
-#comboLayer{z-index:3}
+#overlay{position:absolute;left:0;top:0;width:100%;pointer-events:none;z-index:3}
+#comboLayer{position:absolute;inset:0;pointer-events:none;z-index:2}
+
 #boardOverlay{z-index:4}
 #patherBar{margin-top:6px}
 .pbtns{display:flex;gap:5px;flex-wrap:wrap}

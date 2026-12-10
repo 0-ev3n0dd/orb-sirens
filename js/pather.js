@@ -2,20 +2,29 @@
 (function () {
   'use strict';
   var G = window.OrbSirens, D = window.OS_DATA, E = D.ELEMENTS;
-  var KEY = 'orbSirens.pather.v1';
+  var KEY = 'orbSirens.pather.v2', OLD_KEY = 'orbSirens.pather.v1';
+  var SETTINGS_VERSION = 2;
   var DEFAULTS = {
     enabled: true, auto: true, quality: 'balanced',
     maxLen: 20, diagonals: true, timeAware: true, speed: 6,
     goal: 'combos', element: 'none', heal: 'neutral', prefer4: false, preferRows: false, cascades: true,
-    color: '#00e5ff', opacity: 0.85, numbers: true, showResult: true, open: false
+    color: '#00e5ff', opacity: 0.85, numbers: true, showResult: true, open: false,
+    hideWhileDrag: false, traceProgress: true
   };
   var P = {};
   function loadP() {
-    var o = {};
-    try { o = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { o = {}; }
+    var o = {}, fromOld = false;
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) { raw = localStorage.getItem(OLD_KEY); fromOld = !!raw; }
+      o = JSON.parse(raw || '{}') || {};
+    } catch (e) { o = {}; }
     for (var k in DEFAULTS) P[k] = (o[k] === undefined || typeof o[k] !== typeof DEFAULTS[k]) ? DEFAULTS[k] : o[k];
+    // v2 migration: the path no longer hides while dragging. Everyone gets the new default once;
+    // their own on/off choices for the overlay and auto-solve are kept.
+    if (fromOld || (o.sv | 0) < SETTINGS_VERSION) { P.hideWhileDrag = false; saveP(); }
   }
-  function saveP() { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { } }
+  function saveP() { try { var o = {}; for (var k in P) o[k] = P[k]; o.sv = SETTINGS_VERSION; localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { } }
   loadP();
   function $(s) { return document.querySelector(s); }
   function fmt(n) { n = Math.floor(n); if (n < 10000) return String(n); var u = ['K', 'M', 'B', 'T'], i = -1; while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; } return n.toFixed(n < 100 ? 1 : 0) + u[i]; }
@@ -46,7 +55,9 @@
     ['color', 'Path colour', 'color'],
     ['opacity', 'Opacity', 'range', 0.2, 1, 0.05],
     ['numbers', 'Show step numbers', 'check'],
-    ['showResult', 'Show predicted result', 'check']
+    ['showResult', 'Show predicted result', 'check'],
+    ['hideWhileDrag', 'Hide path while dragging', 'check'],
+    ['traceProgress', 'Highlight your progress along the path', 'check']
   ];
   var bar = document.createElement('div'); bar.id = 'patherBar';
   var html = '<div class="pbtns"><button id="pToggle" class="small">Pather</button><button id="pSolve" class="small blue">Solve</button>' +
@@ -87,6 +98,7 @@
   var drawnSig = null;     // sig currently painted
   var replay = null;       // { t0, dur }
   var lastMsg = '';
+  var lateResult = null;
 
   function teamArr() {
     var t = G.teamInfo();
@@ -123,7 +135,7 @@
       heal: P.heal, prefer4: P.prefer4, preferRows: P.preferRows, cascades: P.cascades
     };
     var input = { grid: flat(), opts: opts, team: teamArr() };
-    pendingSig = sig; lastMsg = 'Solving…'; cur = null; clearOverlay(); updateInfo();
+    pendingSig = sig; lastMsg = 'Solving…'; updateInfo();
     var id = ++reqId; input.sig = sig;
     lastInput = input;
     var w = getWorker();
@@ -139,7 +151,9 @@
     var r = e.data;
     if (r.id !== reqId) return;
     var sig = pendingSig; pendingSig = null;
-    if (!active() || G.phase !== 'idle' || signature() !== sig) { cur = null; return; } // board changed while solving
+    if (!active()) { cur = null; return; }
+    if (G.phase !== 'idle') { lateResult = { r: r, sig: sig }; return; } // apply once the board settles
+    if (signature() !== sig) { return; } // board changed while solving: loop will re-solve
     if (r.error) { lastMsg = 'Solver error'; console.warn(r.error); cur = null; failSig = sig; updateInfo(); return; }
     if (!r.ok) { lastMsg = 'No combo found'; cur = null; failSig = sig; updateInfo(); return; }
     r.sig = sig; r.opts = lastInput.opts; r.worker = !!worker;
@@ -170,6 +184,31 @@
     var pts = [[r.start[1], r.start[0]]].concat(r.moves.map(function (m) { return [m[1], m[0]]; }));
     return pts.map(function (p, i) { var j = i === 0 || i === pts.length - 1 ? 0 : jit(i) * cell * 0.07; return { x: (p[0] + 0.5) * cell + j, y: (p[1] + 0.5) * cell - j, cx: (p[0] + 0.5) * cell, cy: (p[1] + 0.5) * cell }; });
   }
+  // --- progress of the player's own drag along the suggested path ---
+  function pathCells(r) { return [r.start].concat(r.moves); }
+  function same(a, b) { return a[0] === b[0] && a[1] === b[1]; }
+  function traceInfo() {
+    if (!cur || G.phase !== 'dragging' || !P.traceProgress) return null;
+    var tr = G.dragPath || []; if (!tr.length) return null;
+    var path = pathCells(cur), idx = 0, dev = false;
+    if (!same(tr[0], path[0])) dev = true;
+    else for (var i = 1; i < tr.length; i++) {
+      var c = tr[i];
+      if (!dev) {
+        if (idx + 1 < path.length && same(c, path[idx + 1])) idx++;
+        else if (idx > 0 && same(c, path[idx - 1])) idx--;   // stepped back
+        else if (same(c, path[idx])) { }
+        else dev = true;
+      } else {
+        // deviated: rejoin if we touch the path again (nearest occurrence ahead, else any)
+        for (var j = idx + 1; j < path.length; j++) if (same(c, path[j])) { idx = j; dev = false; break; }
+        if (dev) for (var j2 = 0; j2 <= idx; j2++) if (same(c, path[j2])) { idx = j2; dev = false; break; }
+      }
+    }
+    return { idx: idx, dev: dev, here: tr[tr.length - 1], steps: tr.length - 1, total: path.length - 1 };
+  }
+  function traceKey() { var t = traceInfo(); return t ? (t.idx + '|' + (t.dev ? 1 : 0) + '|' + t.here.join(',')) : 'none'; }
+
   function draw(progress) {
     var cell = sizeOverlay(), dpr = window.devicePixelRatio || 1;
     octx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -180,6 +219,9 @@
     function col(t, a) { return 'hsla(' + ((hsl[0] + 140 * t) % 360).toFixed(0) + ',' + Math.max(60, hsl[1]).toFixed(0) + '%,' + Math.min(62, Math.max(48, hsl[2])).toFixed(0) + '%,' + a + ')'; }
     var full = progress == null, upto = full ? n : progress * n; // fractional segment progress
     var baseA = P.opacity, dimA = full ? baseA : baseA * 0.28;
+    var trace = full ? traceInfo() : null;
+    function traced(i) { return trace && !trace.dev && i <= trace.idx; }
+    function isNext(i) { return trace && !trace.dev && i === trace.idx + 1; }
     octx.lineCap = 'round'; octx.lineJoin = 'round';
     for (var pass = 0; pass < 2; pass++) {
       for (var i = 1; i <= n; i++) {
@@ -187,10 +229,15 @@
         var seg = full ? 1 : Math.max(0, Math.min(1, upto - (i - 1)));
         var alpha = pass === 0 ? dimA : baseA;
         if (pass === 1 && seg <= 0) continue;
+        if (pass === 1 && traced(i)) alpha = baseA * 0.4;
         var ex = pass === 1 ? a.x + (b.x - a.x) * seg : b.x, ey = pass === 1 ? a.y + (b.y - a.y) * seg : b.y;
         octx.beginPath(); octx.moveTo(a.x, a.y); octx.lineTo(ex, ey);
         if (pass === 0) { octx.strokeStyle = 'rgba(0,0,0,' + (0.5 * dimA) + ')'; octx.lineWidth = lw + 3; octx.stroke(); }
         octx.strokeStyle = col(t, alpha); octx.lineWidth = lw; octx.stroke();
+        if (pass === 1 && isNext(i)) {
+          octx.save(); octx.shadowColor = '#fff'; octx.shadowBlur = cell * 0.25;
+          octx.strokeStyle = 'rgba(255,255,255,' + Math.min(1, baseA + 0.1) + ')'; octx.lineWidth = lw * 0.45; octx.stroke(); octx.restore();
+        }
       }
     }
     // arrowheads
@@ -222,6 +269,22 @@
     octx.beginPath(); octx.arc(e0.cx, e0.cy, cell * 0.36, 0, 6.2832); octx.lineWidth = Math.max(3, cell * 0.07); octx.strokeStyle = 'rgba(255,80,110,' + baseA + ')'; octx.stroke();
     octx.fillStyle = 'rgba(200,30,70,' + baseA + ')'; octx.beginPath(); octx.arc(e0.cx + cell * 0.28, e0.cy - cell * 0.28, cell * 0.12, 0, 6.2832); octx.fill();
     octx.fillStyle = '#fff'; octx.fillText('E', e0.cx + cell * 0.28, e0.cy - cell * 0.28 + 0.5);
+    // player progress / deviation marker
+    if (trace && (trace.steps > 0 || trace.dev)) {
+      var hx = (trace.here[1] + 0.5) * cell, hy = (trace.here[0] + 0.5) * cell;
+      if (trace.dev) {
+        octx.beginPath(); octx.arc(hx, hy, cell * 0.45, 0, 6.2832);
+        octx.lineWidth = Math.max(3, cell * 0.07); octx.strokeStyle = 'rgba(255,140,40,0.95)'; octx.stroke();
+        var bx = hx + cell * 0.3, by = hy + cell * 0.3, br = cell * 0.15;
+        octx.beginPath(); octx.arc(bx, by, br, 0, 6.2832); octx.fillStyle = 'rgba(230,90,10,0.95)'; octx.fill();
+        octx.strokeStyle = '#fff'; octx.lineWidth = Math.max(2, cell * 0.045);
+        octx.beginPath(); octx.moveTo(bx - br * 0.45, by - br * 0.45); octx.lineTo(bx + br * 0.45, by + br * 0.45);
+        octx.moveTo(bx + br * 0.45, by - br * 0.45); octx.lineTo(bx - br * 0.45, by + br * 0.45); octx.stroke();
+      } else {
+        octx.beginPath(); octx.arc(hx, hy, cell * 0.46, 0, 6.2832);
+        octx.lineWidth = Math.max(3, cell * 0.08); octx.strokeStyle = 'rgba(255,255,255,0.95)'; octx.stroke();
+      }
+    }
     // replay ghost orb
     if (!full) {
       var si = Math.min(n - 1, Math.floor(upto)), f = upto - si, A = pts[si], B2 = pts[Math.min(n, si + 1)];
@@ -233,6 +296,7 @@
     // on-board result pill
     if (P.showResult) {
       var txt = cur.combos + ' combo' + (cur.combos === 1 ? '' : 's') + (cur.dmg ? '  ·  ~' + fmt(cur.dmg) + ' dmg' : '') + '  ·  ' + cur.len + ' moves';
+      if (trace) txt = (trace.dev ? 'Off path · ' : 'Step ' + trace.idx + '/' + n + ' · ') + txt;
       octx.font = 'bold ' + Math.round(cell * 0.2) + 'px sans-serif'; octx.textAlign = 'center'; octx.textBaseline = 'middle';
       var tw = octx.measureText(txt).width + cell * 0.4, th = cell * 0.36, px = cell * G.cols / 2 - tw / 2, py = cell * G.rows - th - 4;
       octx.fillStyle = 'rgba(10,0,25,0.78)'; octx.beginPath();
@@ -264,7 +328,8 @@
     cancelAnimationFrame(replayRaf);
     replay = true;
     (function step(now) {
-      if (!replay || !cur || G.phase !== 'idle') { replay = null; if (cur && G.phase === 'idle') draw(); return; }
+      if (!replay || !cur) { replay = null; if (cur && P.enabled) draw(); return; }
+      if (G.phase !== 'idle') { replay = null; if (P.enabled) draw(); return; }
       var p = (now - t0) / dur;
       if (p >= 1) { replay = null; draw(); return; }
       draw(p); replayRaf = requestAnimationFrame(step);
@@ -272,23 +337,46 @@
   }
 
   // ------------------------------------------------------------ loop
-  var wasIdle = false;
+  var dragPainted = null;     // last painted trace state
   setInterval(function () {
-    var ok = active() && G.phase === 'idle';
-    if (!ok) {
-      if (wasIdle || drawnSig) { replay = null; clearOverlay(); }
-      wasIdle = false;
-      if (!active() && (cur || pendingSig)) { cur = null; pendingSig = null; updateInfo(); }
+    if (!active()) {
+      // battle over / not started: the start screen covers the board anyway
+      if (cur || pendingSig || drawnSig) { replay = null; cur = null; pendingSig = null; dragPainted = null; clearOverlay(); updateInfo(); }
       return;
     }
-    wasIdle = true;
-    var sig = signature();
-    if (cur && cur.sig !== sig) { cur = null; clearOverlay(); }
-    if (cur && P.enabled && drawnSig !== cur.sig && !replay) draw();
-    if (!cur && pendingSig !== sig && failSig !== sig) {
-      if (P.enabled && P.auto) requestSolve(); else if (!P.auto) { lastMsg = ''; updateInfo(); }
+    var ph = G.phase;
+    if (ph === 'dragging') {
+      if (replay) replay = null;
+      if (P.enabled && P.hideWhileDrag) { if (drawnSig) clearOverlay(); return; }
+      if (cur && P.enabled) {
+        var tk = 'drag|' + traceKey();
+        if (tk !== dragPainted || drawnSig !== cur.sig) { draw(); dragPainted = tk; }
+      }
+      return; // keep the current solution on screen while the player traces it
     }
-  }, 90);
+    if (ph !== 'idle') {
+      // resolving / skill: board is changing, keep the old path until the board settles
+      if (replay) replay = null;
+      var wasDrag = !!dragPainted; dragPainted = null;
+      if (cur && P.enabled && (drawnSig !== cur.sig || (wasDrag && P.hideWhileDrag))) draw();
+      return;
+    }
+    // idle = board settled
+    var sig = signature();
+    if (lateResult) { var lr = lateResult; lateResult = null; if (lr.sig === sig) { pendingSig = lr.sig; onResult({ data: lr.r }); } }
+
+    if (cur && cur.sig !== sig) {
+      // stale solution from the previous board: show it until the new one arrives (no blank gap)
+      if (pendingSig !== sig && failSig !== sig && P.enabled && P.auto) requestSolve();
+      else if (pendingSig !== sig && failSig !== sig && !P.auto) { cur = null; clearOverlay(); updateInfo(); }
+      else if (pendingSig !== sig && failSig === sig) { cur = null; clearOverlay(); updateInfo(); }
+    } else if (!cur && pendingSig !== sig && failSig !== sig) {
+      if (P.enabled && P.auto) requestSolve();
+    }
+    if (cur && P.enabled && !replay && (drawnSig !== cur.sig)) { dragPainted = null; draw(); }
+    if (cur && !P.enabled && drawnSig) clearOverlay();
+    dragPainted = null;
+  }, 50);
   window.addEventListener('resize', function () { if (cur && !replay) setTimeout(draw, 60); });
 
   function invalidate() { failSig = null; cur = null; pendingSig = null; reqId++; clearOverlay(); updateInfo(); }
@@ -303,7 +391,7 @@
     P[k] = v; saveP();
     var rv = $('#pp_' + k + '_v'); if (rv) rv.textContent = v;
     $('#pToggle').textContent = 'Pather: ' + (P.enabled ? 'ON' : 'OFF'); $('#pToggle').classList.toggle('ghost', !P.enabled);
-    var style = k === 'color' || k === 'opacity' || k === 'numbers' || k === 'showResult' || k === 'enabled';
+    var style = k === 'color' || k === 'opacity' || k === 'numbers' || k === 'showResult' || k === 'enabled' || k === 'hideWhileDrag' || k === 'traceProgress';
     if (style && cur) { draw(); updateInfo(); }
     else if (!style) { invalidate(); }
     else updateInfo();
