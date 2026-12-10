@@ -1,4 +1,4 @@
-# Orb Sirens ♡ (v0.3)
+# Orb Sirens ♡ (v0.4)
 
 A flirty anime-style **incremental RPG** with **Puzzle & Dragons-style orb combat**. Pure static HTML/CSS/JS — no build step, runs in any modern browser (Firefox, Chrome, mobile) straight from GitHub Pages.
 
@@ -13,7 +13,7 @@ A flirty anime-style **incremental RPG** with **Puzzle & Dragons-style orb comba
 - **Incremental:** gold from kills/clears, idle gold per second (also earned offline, up to 8h), hero XP/levels, gold training, global upgrades, gem summons (duplicates awaken heroines).
 - Progress auto-saves to localStorage. Export/import your save in Upgrades.
 
-## Combo Pather (v0.3)
+## Combo Pather (v0.4)
 A path solver with an overlay that draws a suggested drag route over the board (under the board: **Pather** toggle, **Solve**, **Replay**, **Settings**).
 - Beam search over every start orb using the game's real match/cascade rules (runs in a Web Worker; ~30-200 ms at default depth).
 - Overlay: start (S) / end (E) markers, gradient arrows, numbered steps, and a predicted result (combos, orbs per element, estimated damage/heal vs the current target).

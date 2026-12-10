@@ -328,11 +328,11 @@
     cancelAnimationFrame(replayRaf);
     replay = true;
     (function step(now) {
-      if (!replay || !cur) { replay = null; if (cur && P.enabled) draw(); return; }
-      if (G.phase !== 'idle') { replay = null; if (P.enabled) draw(); return; }
+      if (!replay || !cur) { replay = null; G.pather.replayP = null; if (cur && P.enabled) draw(); return; }
+      if (G.phase !== 'idle') { replay = null; G.pather.replayP = null; if (P.enabled) draw(); return; }
       var p = (now - t0) / dur;
-      if (p >= 1) { replay = null; draw(); return; }
-      draw(p); replayRaf = requestAnimationFrame(step);
+      if (p >= 1) { replay = null; G.pather.replayP = null; draw(); return; }
+      G.pather.replayP = p; draw(p); replayRaf = requestAnimationFrame(step);
     })(t0);
   }
 

@@ -305,7 +305,11 @@
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onUp);
-  canvas.addEventListener('lostpointercapture', function () { if (dragging) endDrag(); });
+  // NOTE: do not end the drag on lostpointercapture: browsers can drop capture spuriously
+  // (e.g. a native drag attempt), which would end the move early. pointerup/pointercancel cover release.
+  window.addEventListener('pointerup', function () { if (dragging) endDrag(); });
+  window.addEventListener('mouseup', function () { if (dragging) endDrag(); });
+  window.addEventListener('blur', function () { if (dragging) endDrag(); });
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
   // ---------------------------------------------------------------- battle
