@@ -3,13 +3,14 @@
   'use strict';
   var G = window.OrbSirens, D = window.OS_DATA, E = D.ELEMENTS;
   var KEY = 'orbSirens.pather.v2', OLD_KEY = 'orbSirens.pather.v1';
-  var SETTINGS_VERSION = 2;
+  var SETTINGS_VERSION = 3;
   var DEFAULTS = {
     enabled: true, auto: true, quality: 'balanced',
     maxLen: 20, diagonals: true, timeAware: true, speed: 6,
     goal: 'combos', element: 'none', heal: 'neutral', prefer4: false, preferRows: false, cascades: true,
     color: '#00e5ff', opacity: 0.85, numbers: true, showResult: true, open: false,
-    hideWhileDrag: false, traceProgress: true
+    hideWhileDrag: false, traceProgress: true,
+    autoSpeed: 8, autoInstant: false, autoIgnoreTimer: true, autoPlay: false, autoHotkey: true
   };
   var P = {};
   function loadP() {
@@ -57,11 +58,17 @@
     ['numbers', 'Show step numbers', 'check'],
     ['showResult', 'Show predicted result', 'check'],
     ['hideWhileDrag', 'Hide path while dragging', 'check'],
-    ['traceProgress', 'Highlight your progress along the path', 'check']
+    ['traceProgress', 'Highlight your progress along the path', 'check'],
+    ['h', 'Auto move'],
+    ['autoSpeed', 'Auto move speed (moves/sec)', 'range', 1, 30, 1],
+    ['autoInstant', 'Instant (no animation)', 'check'],
+    ['autoIgnoreTimer', 'Ignore the move timer during auto moves', 'check'],
+    ['autoHotkey', 'Hotkey: A = Auto, S = stop Auto-play', 'check']
   ];
   var bar = document.createElement('div'); bar.id = 'patherBar';
   var html = '<div class="pbtns"><button id="pToggle" class="small">Pather</button><button id="pSolve" class="small blue">Solve</button>' +
-    '<button id="pReplay" class="small alt">▶ Replay</button><button id="pGear" class="small ghost">⚙ Settings</button></div>' +
+    '<button id="pReplay" class="small alt">▶ Replay</button><button id="pAuto" class="small auto" title="Play the suggested path (hotkey: A)">⚡ Auto</button>' +
+    '<button id="pAutoPlay" class="small ghost" title="Keep solving and playing every turn">Auto-play: OFF</button><button id="pGear" class="small ghost">⚙ Settings</button></div>' +
     '<div id="pInfo" class="pinfo"></div><div id="pPanel" class="ppanel hidden">';
   SPEC.forEach(function (s) {
     if (s[0] === 'h') { html += '<h4>' + s[1] + '</h4>'; return; }
@@ -391,7 +398,7 @@
     P[k] = v; saveP();
     var rv = $('#pp_' + k + '_v'); if (rv) rv.textContent = v;
     $('#pToggle').textContent = 'Pather: ' + (P.enabled ? 'ON' : 'OFF'); $('#pToggle').classList.toggle('ghost', !P.enabled);
-    var style = k === 'color' || k === 'opacity' || k === 'numbers' || k === 'showResult' || k === 'enabled' || k === 'hideWhileDrag' || k === 'traceProgress';
+    var style = k === 'color' || k === 'opacity' || k === 'numbers' || k === 'showResult' || k === 'enabled' || k === 'hideWhileDrag' || k === 'traceProgress' || k.indexOf('auto') === 0;
     if (style && cur) { draw(); updateInfo(); }
     else if (!style) { invalidate(); }
     else updateInfo();
@@ -403,5 +410,5 @@
   $('#pReset').onclick = function () { for (var k in DEFAULTS) P[k] = DEFAULTS[k]; saveP(); syncControls(); invalidate(); };
 
   syncControls();
-  window.OrbSirens.pather = { settings: P, solveNow: function () { cur = null; pendingSig = null; requestSolve(); }, get result() { return cur; }, get busy() { return !!pendingSig; }, replay: startReplay, effMaxLen: effMaxLen };
+  window.OrbSirens.pather = { settings: P, solveNow: function () { cur = null; pendingSig = null; requestSolve(); }, get result() { return cur; }, get busy() { return !!pendingSig; }, saveSettings: saveP, replay: startReplay, effMaxLen: effMaxLen };
 })();

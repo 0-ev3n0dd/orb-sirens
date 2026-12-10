@@ -134,3 +134,7 @@ textarea{width:100%;height:110px;background:#0007;color:#fff;border:1px solid #f
 #pathSvg{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:3;overflow:visible}
 #boardWrap canvas, #boardWrap img, #boardWrap svg{-webkit-user-drag:none;user-drag:none}
 #boardWrap{-webkit-touch-callout:none}
+button.auto{background:linear-gradient(180deg,#9dff8a,#23b04a);box-shadow:0 3px 0 #0f6a26,0 4px 10px rgba(0,0,0,.35);color:#062b10;text-shadow:none}
+#pAutoPlay.on{background:linear-gradient(180deg,#ff8a8a,#d9302f);box-shadow:0 3px 0 #6e1016}
+.pauto-status{font-size:12px;color:#b9ffb0;min-height:0;margin:0 2px 2px}
+.pauto-status:empty{display:none}

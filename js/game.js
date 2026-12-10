@@ -90,6 +90,7 @@
   var cell = 60, dpr = 1;
   var grid = [], fall = [], clearing = {}; // fall: px offset per cell for skyfall anim
   var dragPath = [];
+  var firstPass = 0;
   var held = null, dragging = false, pointer = { x: 0, y: 0 }, moveStart = 0, moved = false;
   var phase = 'idle'; // idle | dragging | resolving | locked
   var flash = {};
@@ -153,6 +154,7 @@
     var combos = [];
     for (var guard = 0; guard < 40; guard++) {
       var groups = findMatches();
+      if (guard === 0) firstPass = groups.length;
       if (!groups.length) break;
       for (var i = 0; i < groups.length; i++) {
         var g = groups[i];
@@ -253,7 +255,7 @@
     if (held && dragging) drawOrb(pointer.x, pointer.y, R * 1.12, grid[held.r][held.c], 0.92);
     // move timer
     var mf = $('#movefill');
-    if (dragging && moveStart) {
+    if (dragging && moveStart && !(autoDrag && ignoreTimer)) {
       var left = 1 - (now - moveStart) / (moveTime() * 1000);
       mf.style.width = (clamp(left, 0, 1) * 100) + '%';
       if (left <= 0) endDrag();
@@ -265,7 +267,7 @@
     return { x: (e.clientX - b.left) * (cell * COLS / b.width), y: (e.clientY - b.top) * (cell * ROWS / b.height) };
   }
   function onDown(e) {
-    if (phase !== 'idle' || !B || B.over) return;
+    if (autoDrag || phase !== 'idle' || !B || B.over) return;
     e.preventDefault();
     var p = evPos(e), c = Math.floor(p.x / cell), r = Math.floor(p.y / cell);
     if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return;
@@ -293,8 +295,35 @@
     }
   }
   function onUp(e) { if (dragging) { if (e) e.preventDefault(); endDrag(); } }
+  // --- programmatic drag (used by the pather's Auto button) ---
+  var autoDrag = false, ignoreTimer = false;
+  function autoBegin(r, c) {
+    if (phase !== 'idle' || !B || B.over) return false;
+    held = { r: r, c: c }; dragging = true; moved = false; moveStart = 0; phase = 'dragging';
+    pointer = { x: (c + 0.5) * cell, y: (r + 0.5) * cell };
+    dragPath = [[r, c]]; autoDrag = true;
+    return true;
+  }
+  function autoStep(r, c) {
+    if (!autoDrag || !dragging || !held) return false;
+    var dr = r - held.r, dc = c - held.c;
+    if ((dr === 0 && dc === 0) || Math.abs(dr) > 1 || Math.abs(dc) > 1) return false;
+    var a = held.r * COLS + held.c, b = r * COLS + c;
+    var tmp = grid[r][c]; grid[r][c] = grid[held.r][held.c]; grid[held.r][held.c] = tmp;
+    fall[held.r][held.c] = 0;
+    held = { r: r, c: c }; moved = true;
+    dragPath.push([r, c]);
+    if (!moveStart) moveStart = performance.now();
+    pointer = { x: (c + 0.5) * cell, y: (r + 0.5) * cell };
+    return true;
+  }
+  function autoPointer(x, y) { if (autoDrag && dragging) pointer = { x: x * cell, y: y * cell }; }
+  function autoRelease() { if (!autoDrag) return; autoDrag = false; endDrag(); }
+  function autoAbort() { if (!autoDrag) return; autoDrag = false; dragging = false; held = null; moveStart = 0; if (phase === 'dragging') phase = 'idle'; }
+
   function endDrag() {
     if (!dragging) return;
+    autoDrag = false;
     dragging = false;
     var didMove = moved; held = null; moveStart = 0;
     if (!didMove) { phase = 'idle'; return; }
@@ -812,5 +841,6 @@
     }
     return { atk: atk, rcv: rcv, target: target };
   }
-  window.OrbSirens = { get state() { return S; }, get battle() { return B; }, get grid() { return grid; }, get phase() { return phase; }, rows: ROWS, cols: COLS, get dragPath() { return dragPath; }, moveTime: moveTime, teamInfo: teamInfo, findMatches: findMatches, save: save, startBattle: startBattle, useSkill: useSkill };
+  window.OrbSirens = { get state() { return S; }, get battle() { return B; }, get grid() { return grid; }, get phase() { return phase; }, rows: ROWS, cols: COLS, get dragPath() { return dragPath; }, get firstPass() { return firstPass; }, autoBegin: autoBegin, autoStep: autoStep, autoPointer: autoPointer, autoRelease: autoRelease, autoAbort: autoAbort,
+    get autoDriving() { return autoDrag; }, setIgnoreTimer: function (v) { ignoreTimer = !!v; }, moveTime: moveTime, teamInfo: teamInfo, findMatches: findMatches, save: save, startBattle: startBattle, useSkill: useSkill };
 })();
