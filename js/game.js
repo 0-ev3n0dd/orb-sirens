@@ -995,7 +995,7 @@
   }
   function renderEnemies() {
     var box = $('#enemies'), bb = $('#bossBar');
-    if (!B) { box.innerHTML = ''; bb.classList.add('hidden'); return; }
+    if (!B) { box.innerHTML = ''; bb.classList.add('hidden'); $('#arena').classList.remove('hasboss'); return; }
     var t = currentTarget();
     var key = String(B.wave) + ':' + B.id;
     if (box.children.length !== B.enemies.length || box.dataset.wave !== key) {
@@ -1025,6 +1025,7 @@
       n.querySelector('.eint').innerHTML = e.hp > 0 ? intentHtml(e) : '';
       n.querySelector('.estat').innerHTML = e.hp > 0 ? statusChips(e) : '';
     });
+    $('#arena').classList.toggle('hasboss', !!boss);
     if (boss) {
       bb.classList.remove('hidden');
       var p = boss.hp / boss.max, ph = p > 0.6 ? 1 : p > 0.3 ? 2 : 3;

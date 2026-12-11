@@ -389,3 +389,7 @@ button.auto{background:linear-gradient(180deg,#9dff8a,#23b04a);box-shadow:0 3px 
 
 #tabs button i{font-style:normal;display:block;height:22px;line-height:22px;font-size:18px}
 .cutin-pic img,.cutin-pic svg{width:100%;height:100%;display:block;object-fit:cover;object-position:center 20%}
+#arena.hasboss #waveLabel{top:auto;bottom:5px}
+#view-battle{max-width:max(340px,min(100%,calc((100vh - 520px) * 1.2)));margin:0 auto}
+.egg-card .card .info{font-size:9px;padding:1px 3px 2px}.egg-card .card .info b{font-size:10px}.egg-card .card .lv{display:none}
+.egg-card .card .tag{font-size:8.5px;top:2px}
