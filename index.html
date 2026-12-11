@@ -5,17 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Orb Sirens ♡ Puzzle Idle RPG</title>
 <meta name="description" content="A flirty anime orb-matching incremental RPG. Runs in your browser.">
+<meta name="theme-color" content="#120a1f">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/style.css?v=0.5.1">
+<link rel="stylesheet" href="css/style.css?v=1.0">
 </head>
 <body>
 <div id="app">
   <header id="top">
-    <div class="logo">Orb <span>Sirens</span> <small>v0.5</small></div>
+    <div class="logo">Orb <span>Sirens</span> <small>v1.0</small></div>
     <div class="res">
       <span class="pill gold" title="Gold">● <b id="gold">0</b></span>
       <span class="pill gems" title="Gems">◆ <b id="gems">0</b></span>
+      <span class="pill souls hidden" id="soulPill" title="Soul Shards">✧ <b id="souls">0</b></span>
       <span class="pill rate" title="Idle gold per second">+<b id="rate">0</b>/s</span>
+      <button id="bgmBtn" class="icon off" title="Music on/off">♫</button>
+      <button id="muteBtn" class="icon" title="Sound effects on/off">🔊</button>
     </div>
   </header>
 
@@ -25,10 +29,12 @@
         <button id="prevFloor" class="small">◀</button>
         <div id="floorLabel">Floor 1</div>
         <button id="nextFloor" class="small">▶</button>
+        <button id="repeatBtn" class="small chip-btn" title="Auto-repeat cleared floors">⟳ Repeat</button>
         <button id="retreatBtn" class="small ghost hidden">Retreat</button>
       </div>
       <div id="arena">
         <div id="waveLabel"></div>
+        <div id="bossBar" class="hidden"></div>
         <div id="enemies"></div>
       </div>
       <div id="teamRow"></div>
@@ -41,38 +47,70 @@
           <div class="ov-inner">
             <div id="ovTitle">Floor 1</div>
             <div id="ovSub">Drag an orb to line up 3+ of a kind.</div>
+            <div id="ovPresets" class="chiprow"></div>
+            <div id="ovHelpers" class="chiprow"></div>
+            <div id="ovLead" class="hint"></div>
             <button id="startBtn" class="big">Battle! ♡</button>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="view-team" class="view hidden">
-      <h2>Your Team</h2>
+    <section id="view-realms" class="view hidden">
+      <h2>Realms</h2>
+      <p class="hint">Five realms of five floors. Floor 5 of each realm is a boss with special mechanics.</p>
+      <div id="realmList"></div>
+    </section>
+
+    <section id="view-heroines" class="view hidden">
+      <div class="row-between"><h2>Heroines</h2><span class="hint" id="teamPower"></span></div>
+      <div id="presetTabs" class="chiprow"></div>
       <p class="hint" id="leaderHint"></p>
       <div id="teamSlots"></div>
-      <h3>Roster <span class="hint" id="rosterCount"></span></h3>
+      <div class="row-between"><h3>Box <span class="hint" id="rosterCount"></span></h3>
+        <div class="boxctl">
+          <select id="sortSel"><option value="rarity">Sort: Stars</option><option value="level">Sort: Level</option><option value="power">Sort: Power</option><option value="element">Sort: Element</option><option value="bond">Sort: Bond</option></select>
+          <select id="filterSel"><option value="all">All elements</option><option value="fire">Fire</option><option value="water">Water</option><option value="wood">Wood</option><option value="light">Light</option><option value="dark">Dark</option></select>
+        </div>
+      </div>
       <div id="roster"></div>
     </section>
 
     <section id="view-summon" class="view hidden">
-      <div class="summon-hero">
-        <h2>Siren Summon</h2>
-        <p>Call a new heroine to your side. 3★ 70% · 4★ 25% · 5★ 5%<br>Duplicates awaken a heroine (+15% stats, up to ✦5).</p>
-        <div class="summon-btns">
-          <button id="pull1" class="big">Summon ×1<br><small>◆ 50</small></button>
-          <button id="pull10" class="big alt">Summon ×10<br><small>◆ 450</small></button>
-        </div>
-        <p class="hint">Earn ◆ gems from first-time floor clears (bosses every 5 floors give more), or trade gold below.</p>
-        <button id="buyGems" class="small">Trade gold → 10 ◆</button>
+      <div id="bannerTabs" class="chiprow"></div>
+      <div id="bannerArt"></div>
+      <p class="hint" id="pityInfo"></p>
+      <div class="summon-btns">
+        <button id="pull1" class="big">Summon ×1<br><small>◆ 50</small></button>
+        <button id="pull10" class="big alt">Summon ×10<br><small>◆ 450</small></button>
       </div>
+      <p class="hint">Duplicates raise Limit ✦ (+15% stats, unlock awakenings). Earn ◆ from first clears, quests and achievements, or trade gold:</p>
+      <button id="buyGems" class="small">Trade gold → 10 ◆</button>
       <h3>Heroine Index</h3>
       <div id="dex"></div>
     </section>
 
-    <section id="view-upgrades" class="view hidden">
-      <h2>Upgrades</h2>
+    <section id="view-forge" class="view hidden">
+      <h2>Forge</h2>
+      <div id="matRow"></div>
+      <div id="craftRow"></div>
+      <p class="hint" id="craftOdds"></p>
+      <h3>Gear <span class="hint" id="gearCount"></span></h3>
+      <div id="gearFilter" class="chiprow"></div>
+      <div id="gearInv"></div>
+    </section>
+
+    <section id="view-quests" class="view hidden">
+      <h2>Daily Quests</h2>
+      <div id="questList"></div>
+      <h3>Achievements</h3>
+      <div id="achList"></div>
+      <h3>Upgrades</h3>
       <div id="upgrades"></div>
+      <h3>Ascension Rebirth</h3>
+      <div id="rebirthBox" class="glass"></div>
+      <h3>Settings</h3>
+      <div id="settingsBox" class="glass"></div>
       <h3>Stats</h3>
       <div id="stats" class="hint"></div>
       <h3>Save</h3>
@@ -85,21 +123,27 @@
   </main>
 
   <nav id="tabs">
-    <button data-view="battle" class="active">⚔<span>Battle</span></button>
-    <button data-view="team">♡<span>Team</span></button>
-    <button data-view="summon">✧<span>Summon</span></button>
-    <button data-view="upgrades">▲<span>Upgrades</span></button>
+    <button data-view="battle" class="active"><i>⚔</i><span>Battle</span></button>
+    <button data-view="realms"><i>⛩</i><span>Realms</span></button>
+    <button data-view="heroines"><i>♡</i><span>Heroines</span></button>
+    <button data-view="summon"><i>✧</i><span>Summon</span></button>
+    <button data-view="forge"><i>⚒</i><span>Forge</span></button>
+    <button data-view="quests"><i>★</i><span>Quests</span></button>
   </nav>
 
   <div id="modal" class="hidden"><div class="modal-card" id="modalBody"></div></div>
   <div id="toast"></div>
 </div>
-<script src="js/data.js?v=0.5.1"></script>
-<script src="js/art.js?v=0.5.1"></script>
-<script src="js/game.js?v=0.5.1"></script>
-<script src="js/pather-core.js?v=0.5.1"></script>
-<script src="js/pather.js?v=0.5.1"></script>
-<script src="js/pather-svg.js?v=0.5.1"></script>
-<script src="js/auto.js?v=0.5.1"></script>
+<script src="js/data.js?v=1.0"></script>
+<script src="js/content.js?v=1.0"></script>
+<script src="js/art.js?v=1.0"></script>
+<script src="js/audio.js?v=1.0"></script>
+<script src="js/fx.js?v=1.0"></script>
+<script src="js/game.js?v=1.0"></script>
+<script src="js/meta.js?v=1.0"></script>
+<script src="js/pather-core.js?v=1.0"></script>
+<script src="js/pather.js?v=1.0"></script>
+<script src="js/pather-svg.js?v=1.0"></script>
+<script src="js/auto.js?v=1.0"></script>
 </body>
 </html>

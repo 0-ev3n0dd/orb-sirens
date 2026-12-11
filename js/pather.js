@@ -109,7 +109,9 @@
 
   function teamArr() {
     var t = G.teamInfo();
-    return { atk: E.slice(0, 5).map(function (e) { return t.atk[e] || 0; }), rcv: t.rcv, target: t.target ? E.indexOf(t.target) : null };
+    var A = E.slice(0, 5);
+    return { atk: A.map(function (e) { return t.atk[e] || 0; }), rcv: t.rcv, target: t.target ? E.indexOf(t.target) : null,
+      tpaM: A.map(function (e) { return (t.tpaM && t.tpaM[e]) || 1; }), rowM: A.map(function (e) { return (t.rowM && t.rowM[e]) || 0; }), shield: t.shield || 0, combo: t.combo || null };
   }
   function flat() { var f = []; for (var r = 0; r < G.rows; r++) for (var c = 0; c < G.cols; c++) f.push(G.grid[r][c]); return f; }
   function effMaxLen() {
@@ -120,14 +122,14 @@
   function active() { var b = G.battle; return !!b && !b.over; }
   function signature() {
     var t = G.teamInfo();
-    return flat().join('') + '|' + (t.target || '-') + '|' + G.battle.id;
+    return flat().join('') + '|' + (t.target || '-') + '|' + (t.shield || 0) + '|' + G.battle.id;
   }
 
   // ------------------------------------------------------------ solving
   function getWorker() {
     if (worker || workerBad) return worker;
     try {
-      worker = new Worker('js/pather-worker.js');
+      worker = new Worker('js/pather-worker.js?v=1.0');
       worker.onmessage = onResult;
       worker.onerror = function (e) { console.warn('pather worker failed, using main thread', e && e.message); workerBad = true; worker = null; if (pendingSig) { var s = pendingSig; pendingSig = null; requestSolve(true); } };
     } catch (e) { workerBad = true; worker = null; }
@@ -410,5 +412,5 @@
   $('#pReset').onclick = function () { for (var k in DEFAULTS) P[k] = DEFAULTS[k]; saveP(); syncControls(); invalidate(); };
 
   syncControls();
-  window.OrbSirens.pather = { settings: P, solveNow: function () { cur = null; pendingSig = null; requestSolve(); }, get result() { return cur; }, get busy() { return !!pendingSig; }, saveSettings: saveP, replay: startReplay, effMaxLen: effMaxLen };
+  window.OrbSirens.pather = { settings: P, solveNow: function () { cur = null; pendingSig = null; requestSolve(); }, get result() { return cur; }, get freshResult() { return cur && active() && cur.sig === signature() ? cur : null; }, get busy() { return !!pendingSig; }, saveSettings: saveP, replay: startReplay, effMaxLen: effMaxLen };
 })();

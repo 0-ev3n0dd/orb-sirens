@@ -1,7 +1,7 @@
 /* Orb Sirens - combo pather core.
    Pure functions, no DOM. Loaded by js/pather-worker.js (Web Worker) and by the page (fallback).
    Board = flat Int8Array/array of 30 orb types, index = row*6+col.
-   Types: 0 fire, 1 water, 2 wood, 3 light, 4 dark, 5 heal. -1 = empty.
+   Types: 0 fire, 1 water, 2 wood, 3 light, 4 dark, 5 heal, 6 jammer, 7 poison. -1 = empty.
    Match/cascade rules mirror js/game.js: horizontal/vertical runs of 3+, connected same-type matched
    cells form one combo, all groups in a pass clear together, orbs fall, repeat (no skyfall). */
 (function (root) {
@@ -21,7 +21,7 @@
   (function () {
     var s = 123456789;
     function rnd() { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s; }
-    for (var i = 0; i < N * 6; i++) Z[i] = rnd();
+    for (var i = 0; i < N * 8; i++) Z[i] = rnd();
     for (var j = 0; j < N; j++) ZP[j] = rnd();
   })();
 
@@ -32,7 +32,7 @@
     var i, j, t, r, c, k, n, sp, pass;
     for (i = 0; i < N; i++) w[i] = g[i];
     res.combos = 0; res.big = 0; res.rows = 0;
-    for (t = 0; t < 6; t++) { res.orbs[t] = 0; res.base[t] = 0; }
+    for (t = 0; t < 8; t++) { res.orbs[t] = 0; res.base[t] = 0; res.base4[t] = 0; res.rowsT[t] = 0; }
     for (pass = 0; pass < 40; pass++) {
       var any = false;
       for (i = 0; i < N; i++) mk[i] = 0;
@@ -58,9 +58,9 @@
           if (r > 0) { k = j - COLS; if (mk[k] && !seen[k] && w[k] === t) { seen[k] = 1; stack[sp++] = k; } }
           if (r < ROWS - 1) { k = j + COLS; if (mk[k] && !seen[k] && w[k] === t) { seen[k] = 1; stack[sp++] = k; } }
         }
-        res.combos++; res.orbs[t] += n; res.base[t] += 1 + 0.25 * (n - 3);
+        res.combos++; res.orbs[t] += n; res.base[t] += 1 + 0.25 * (n - 3); if (n === 4) res.base4[t] += 1.25;
         if (n >= 4) res.big++;
-        for (r = 0; r < ROWS; r++) if (rc[r] === COLS) res.rows++;
+        for (r = 0; r < ROWS; r++) if (rc[r] === COLS) { res.rows++; res.rowsT[t]++; }
       }
       for (i = 0; i < N; i++) if (mk[i]) w[i] = -1;
       if (!cascade) break;
@@ -74,12 +74,14 @@
     }
     return res;
   }
-  function newRes() { return { combos: 0, big: 0, rows: 0, orbs: [0, 0, 0, 0, 0, 0], base: [0, 0, 0, 0, 0, 0] }; }
+  function newRes() { return { combos: 0, big: 0, rows: 0, orbs: [0, 0, 0, 0, 0, 0, 0, 0], base: [0, 0, 0, 0, 0, 0, 0, 0], base4: [0, 0, 0, 0, 0, 0, 0, 0], rowsT: [0, 0, 0, 0, 0, 0, 0, 0] }; }
 
   function damageOf(res, cfg) {
     if (!res.combos) return 0;
     var mult = 1 + 0.25 * (res.combos - 1), tot = 0;
-    for (var t = 0; t < 5; t++) if (res.base[t] > 0 && cfg.atk[t] > 0) tot += cfg.atk[t] * res.base[t] * (cfg.target >= 0 ? MULT[t][cfg.target] : 1);
+    for (var t = 0; t < 5; t++) if (res.base[t] > 0 && cfg.atk[t] > 0) tot += cfg.atk[t] * (res.base[t] + res.base4[t] * (cfg.tpaM[t] - 1)) * (1 + cfg.rowM[t] * res.rowsT[t]) * (cfg.target >= 0 ? MULT[t][cfg.target] : 1);
+    if (cfg.combo && res.combos >= cfg.combo[0]) tot *= cfg.combo[1];
+    if (cfg.shield && res.combos < cfg.shield) tot *= 0.01;
     return tot * mult;
   }
   function healOf(res, cfg) {
@@ -90,6 +92,9 @@
     var s = cfg.goal === 'damage' ? damageOf(res, cfg) * cfg.wd + res.combos * 5 : res.combos * 100;
     for (var i = 0; i < cfg.prio.length; i++) s += res.orbs[cfg.prio[i]] * 25;
     s += res.orbs[5] * cfg.healW + res.big * cfg.big4W + res.rows * cfg.rowW;
+    s -= res.orbs[7] * 60;
+    if (cfg.shield && res.combos >= cfg.shield) s += 400;
+    if (cfg.combo && res.combos >= cfg.combo[0]) s += 150;
     return s;
   }
   function pairs(g) {
@@ -113,7 +118,8 @@
       goal: o.goal, prio: prio, cascade: !!o.cascades,
       healW: o.heal === 'include' ? 20 : o.heal === 'avoid' ? -40 : 0,
       big4W: o.prefer4 ? 40 : 0, rowW: o.preferRows ? 60 : 0,
-      atk: team.atk, rcv: team.rcv || 0, target: team.target == null ? -1 : team.target, wd: 100 / maxAtk
+      atk: team.atk, rcv: team.rcv || 0, target: team.target == null ? -1 : team.target, wd: 100 / maxAtk,
+      tpaM: team.tpaM || [1, 1, 1, 1, 1], rowM: team.rowM || [0, 0, 0, 0, 0], shield: team.shield || 0, combo: team.combo || null
     };
   }
 
@@ -125,7 +131,7 @@
     var dr = o.diagonals ? [-1, 1, 0, 0, -1, -1, 1, 1] : [-1, 1, 0, 0], dc = o.diagonals ? [0, 0, -1, 1, -1, 1, -1, 1] : [0, 0, -1, 1];
     var g0 = new Int8Array(N), i;
     for (i = 0; i < N; i++) g0[i] = inp.grid[i];
-    var h0 = 0; for (i = 0; i < N; i++) h0 ^= Z[i * 6 + g0[i]];
+    var h0 = 0; for (i = 0; i < N; i++) h0 ^= Z[i * 8 + g0[i]];
     var res = newRes(), evals = 0, beam = [], seenKeys = new Set(), best = null, bestSc = -Infinity, step, timedOut = false;
     for (i = 0; i < N; i++) { beam.push({ g: g0, pos: i, prev: -1, parent: null, len: 0, hash: h0 }); seenKeys.add((h0 ^ ZP[i]) >>> 0); }
     for (step = 1; step <= L && !timedOut; step++) {
@@ -139,7 +145,7 @@
           var b = nr * COLS + nc;
           if (b === node.prev) continue;
           var ta = node.g[a], tb = node.g[b];
-          var h = node.hash ^ Z[a * 6 + ta] ^ Z[b * 6 + tb] ^ Z[a * 6 + tb] ^ Z[b * 6 + ta];
+          var h = node.hash ^ Z[a * 8 + ta] ^ Z[b * 8 + tb] ^ Z[a * 8 + tb] ^ Z[b * 8 + ta];
           var key = (h ^ ZP[b]) >>> 0;
           if (seenKeys.has(key)) continue;
           seenKeys.add(key);

@@ -1,36 +1,37 @@
-# Orb Sirens ♡ (v0.5)
+# Orb Sirens ♡ (v1.0)
 
-A flirty anime-style **incremental RPG** with **Puzzle & Dragons-style orb combat**. Pure static HTML/CSS/JS — no build step, runs in any modern browser (Firefox, Chrome, mobile) straight from GitHub Pages.
+A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It is pure static HTML/CSS/JS with no build step and no installs, so it runs on GitHub Pages in any modern browser, desktop or phone.
 
 **Play:** https://0-ev3n0dd.github.io/orb-sirens/
 
-## How to play
-- **Battle:** drag any orb around the 6×5 board (you have ~4.5s once you start moving). Every orb you pass swaps places. Release to clear lines of 3+.
-- Matching an element makes your heroines of that element attack; ♥ orbs heal. More combos = bigger multiplier (+25% per extra combo), bigger groups hit harder.
-- Element wheel: Fire > Wood > Water > Fire, Light ⇄ Dark (2× damage).
-- Tap an enemy to target it. Tap a glowing heroine portrait to use her active skill.
-- Each floor has 3 waves; every 5th floor ends in a boss.
-- **Incremental:** gold from kills/clears, idle gold per second (also earned offline, up to 8h), hero XP/levels, gold training, global upgrades, gem summons (duplicates awaken heroines).
-- Progress auto-saves to localStorage. Export/import your save in Upgrades.
+All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
 
-## Combo Pather (v0.5)
-A path solver with an overlay that draws a suggested drag route over the board (under the board: **Pather** toggle, **Solve**, **Replay**, **Settings**).
-- Beam search over every start orb using the game's real match/cascade rules (runs in a Web Worker; ~30-200 ms at default depth).
-- Overlay: start (S) / end (E) markers, gradient arrows, numbered steps, and a predicted result (combos, orbs per element, estimated damage/heal vs the current target).
-- The path stays visible while you drag: traced steps are dimmed, the next step glows, your position gets a white ring, and straying off the path shows an orange ✕ ("Off path"). A new solution replaces it only after the board settles.
-- Settings (saved in localStorage): overlay on/off, auto-solve each turn or manual Solve, search depth, max path length, diagonals, cap to move timer (+ your drag speed), goal (max combos / max team damage), prioritised element (or team elements), heal orbs include/avoid, prefer 4+ groups, prefer full-row clears, count cascades, colour, opacity, step numbers, result readout, hide path while dragging (off by default), highlight progress along the path.
-- The overlay never blocks dragging, clears when you start a move and refreshes once the board settles (or a skill changes it). Skyfall is random, so it is never predicted.
-
-## Swapping art
-- Hero data lives in `js/data.js` (`HEROES` array: stats, skill, bio, look, art).
-- Portraits live in `assets/heroes/<id>.jpg`. Replace a file with your own square image (same name), or point `art:` at another path.
-- Set `art: null` to fall back to the generated SVG placeholder portrait.
-- Enemies currently use procedural SVG blobs (`js/art.js`).
+## v1.0 highlights
+- **Art and presentation:** 5 Realm Bosses, 10 enemy types, 5 battle backgrounds and 3 new featured 5★ heroines (Tsubaki, Hana, Aurelia).
+  - Dark-glass UI with foil rarity frames: silver 3★, gold 4★, prismatic 5★, ascended 6★.
+  - Skill cut-ins, particles, hit-stop and screen shake.
+  - Styled CRIT, WEAK, RESIST and HEAL damage numbers, escalating combo banners, and a boss WARNING intro with a phase HP bar.
+  - Glossy cached orb sprites with skyfall bounce.
+- **Audio:** procedural Web Audio sound effects (swap ticks, rising combo chimes, elemental hits, heals, cut-ins, boss alarm, gacha crack and fanfare) and a synth BGM. Volume and mute controls live in the top bar and in Quests → Settings.
+- **Combat:**
+  - Every heroine has a unique leader skill: element ATK/HP/RCV, combo thresholds, rainbow and bonus move time.
+  - A helper (friend) leader slot rotates hourly.
+  - Awakenings: TPA, Row Enhance, 7-Combo, Skill Boost, Time Extend and Auto-Heal.
+  - Enemies telegraph their next move: Combo Shield, Damage Barrier, Enrage under 30% HP, and preemptive Jammer and Poison orbs. Matching poison orbs hurts your team.
+- **Progression:**
+  - 5 realms × 5 floors, the Endless Abyss and a Daily Vault material stage.
+  - Leveling with star-based caps.
+  - Evolution up to 6★ Ascended, using gold and elemental Essence.
+  - Gear (Weapon, Armor and Charm, Common to Mythic) that drops from battles or is crafted in the Forge.
+  - Bond ranks 1–10 with stat bonuses and dialogue.
+- **Gacha:** Featured and Standard banners. A 10-pull guarantees 4★+, and 50 pulls guarantee a 5★ (the pity counter is visible). Summons open with an animated crystal-egg reveal you can skip.
+- **Other:** daily quests, achievements, Ascension Rebirth (Soul Shards), auto-repeat, auto-fire skills during Auto-play, a rich offline summary, 3 team presets, and box sort and filter.
+- **Combo pather and Auto:** the SVG path overlay stays visible while you drag. ⚡ Auto, Auto-play, speed and instant settings and the A/S hotkeys all still work. The solver accounts for TPA, rows, leader combo thresholds, combo shields and poison orbs.
+- **Saves:** v0.1–v0.5 saves migrate automatically to v1.0. The old save key is kept as a backup.
 
 ## Files
-- `index.html` – layout
-- `css/style.css` – styling
-- `js/data.js` – elements, heroes, enemy names (edit me)
-- `js/art.js` – placeholder SVG portraits/enemies
-- `js/game.js` – board, combat, progression, save
-- `js/pather-core.js` / `js/pather-worker.js` / `js/pather.js` – solver, worker, settings + overlay UI
+- `js/data.js`, `js/content.js`: heroines, leader skills, awakenings, bond lines, realms, enemies, bosses, gear and quests.
+- `js/game.js`: save and migration, board, battle engine and battle UI.
+- `js/meta.js`: Realms, Heroines, Summon, Forge and Quests screens.
+- `js/audio.js`, `js/fx.js`: sound and visual effects.
+- `js/pather-*.js`, `js/auto.js`: combo pather (Web Worker beam search) and auto-move.

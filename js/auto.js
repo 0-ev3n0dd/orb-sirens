@@ -1,4 +1,4 @@
-/* Orb Sirens v0.5 - Auto: plays the pather's suggested path as a real move. */
+/* Orb Sirens v1.0 - Auto: plays the pather's suggested path as a real move. */
 (function () {
   'use strict';
   var G = window.OrbSirens, API = G.pather, P = API.settings;
@@ -18,7 +18,8 @@
 
   function startAuto() {
     if (!canStart()) return;
-    var r = API.result;
+    if (P.autoPlay && G.tryAutoSkill && G.tryAutoSkill()) { setStatus('Auto skill!'); return; }
+    var r = API.freshResult;
     if (r && r.moves && r.moves.length) { begin(r); return; }
     // no path yet: solve first
     waitingSolve = true; waitStart = performance.now();
@@ -57,7 +58,7 @@
     // waiting for a solve
     if (waitingSolve) {
       if (!active()) { waitingSolve = false; setStatus(''); }
-      else if (API.result && API.result.moves.length && G.phase === 'idle') begin(API.result);
+      else if (API.freshResult && API.freshResult.moves.length && G.phase === 'idle') begin(API.freshResult);
       else if (!API.busy && now - waitStart > 6000) { waitingSolve = false; setStatus('No path found'); }
     }
     if (run) {
