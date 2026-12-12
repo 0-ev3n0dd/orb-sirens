@@ -1,10 +1,31 @@
-# Orb Sirens ♡ (v1.0)
+# Orb Sirens ♡ (v1.1)
 
 A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It is pure static HTML/CSS/JS with no build step and no installs, so it runs on GitHub Pages in any modern browser, desktop or phone.
 
 **Play:** https://0-ev3n0dd.github.io/orb-sirens/
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
+
+## v1.1: cinematic VFX overhaul
+- **VFX engine:** a layered, additive-blend, delta-time particle engine (board, arena, stage and overlay layers). It never blocks input, and the combo pather always stays on top while you drag.
+- **Drag trail:** an elemental ribbon trail with sparks, for both manual and ⚡ Auto drags.
+- **Matches:** every match detonates with a shockwave. Energy wisps fly into each matching heroine's card and pulse it. 4-orb TPAs split in two, and full rows sweep across the board.
+- **Combo fever:** combo slams, an edge glow at 4+ combos, and FEVER speedlines and flames at 7+.
+- **Element spells:**
+  - Fire: fireball, explosion and embers.
+  - Water: hydro spiral, splash and ice shards.
+  - Wood: leaf cyclone and leaf slashes.
+  - Light: heaven-pillar beam, star-cross flare and halo rings.
+  - Dark: crescent void slash and shadow lightning.
+  - Heal: ribbons and hearts.
+- **Hits:** slash streaks, hit-stop, white and chromatic impact flashes, and recoil.
+- **KOs:** shatter bursts, with loot motes that fly to your gold.
+- **Skill cut-ins:** a full-screen anime cut-in with speedlines, an aura portrait, a metallic skill name and a lens flare. A board transformation wave follows.
+- **Realm atmosphere:** Caldera embers, Onsen mist and sakura, Shrine fireflies, Spire stardust and Sanctum void wisps.
+- **Bosses:** animated WARNING intros with an aura shockwave, and a persistent enrage aura.
+- **Summons:** a spinning summoning circle, converging beams, cracking eggs, the occasional gold→rainbow upgrade, a bloom explosion, stardust and holo card reveals. Skip is still instant.
+- **VFX Quality setting:** Ultra (default), High or Reduced, in Quests → Settings or in the pather ⚙ panel. Your choice is saved.
+- **Fix:** the boss turn-counter badge no longer overlaps the boss HP bar on phones.
 
 ## v1.0 highlights
 - **Art and presentation:** 5 Realm Bosses, 10 enemy types, 5 battle backgrounds and 3 new featured 5★ heroines (Tsubaki, Hana, Aurelia).

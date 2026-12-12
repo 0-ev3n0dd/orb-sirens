@@ -1,4 +1,4 @@
-/* Orb Sirens v1.0 - Auto: plays the pather's suggested path as a real move. */
+/* Orb Sirens v1.1 - Auto: plays the pather's suggested path as a real move. */
 (function () {
   'use strict';
   var G = window.OrbSirens, API = G.pather, P = API.settings;

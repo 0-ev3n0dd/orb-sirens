@@ -1,4 +1,4 @@
-/* Orb Sirens v1.0 - meta screens: realms, heroines, summon, forge, quests/settings. */
+/* Orb Sirens v1.1 - meta screens: realms, heroines, summon, forge, quests/settings. */
 (function () {
   'use strict';
   var C = window.OSCore, D = C.D, HERO = C.HERO, ART = window.OS_ART, AU = window.OSAudio, FX = window.OSFX;
@@ -219,35 +219,59 @@
   }
   function animatePull(res, n, cost) {
     var best = Math.max.apply(null, res.map(function (x) { return x.r; }));
-    var html = '<div class="summon-stage noclose r' + best + '"><div class="stage-glow"></div><div class="eggs n' + n + '">' + res.map(function (x, i) {
-      return '<div class="egg-wrap" data-i="' + i + '"><div class="egg e' + x.r + '" style="animation-delay:' + (i * 0.05) + 's"><i></i></div><div class="egg-card"></div></div>';
+    var fake = best >= 5 && Math.random() < 0.5, shown = fake ? 4 : best;
+    var sc = FX.q < 0.5 ? 0.55 : 1;
+    var beams = ''; for (var k = 0; k < 8; k++) beams += '<i style="--r:' + (k * 45) + 'deg;animation-delay:' + (k * 0.05) + 's"></i>';
+    var crack = '<svg class="cracks" viewBox="0 0 100 130" preserveAspectRatio="none"><path class="k1" d="M50 6 L44 30 L57 44 L46 62"/><path class="k2" d="M46 62 L59 80 L47 98 L54 124 M57 44 L75 52 L82 72 M44 30 L27 40 L20 62"/></svg>';
+    var circle = '<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="94" class="c-a"/><circle cx="100" cy="100" r="82" class="c-b"/><circle cx="100" cy="100" r="58" class="c-c"/>' +
+      '<polygon points="100,22 167,139 33,139" class="c-t"/><polygon points="100,178 33,61 167,61" class="c-t"/>' +
+      [0, 60, 120, 180, 240, 300].map(function (a) { var r = a * Math.PI / 180; return '<circle cx="' + (100 + Math.cos(r) * 88).toFixed(1) + '" cy="' + (100 + Math.sin(r) * 88).toFixed(1) + '" r="5" class="c-n"/>'; }).join('') + '</svg>';
+    var html = '<div class="summon-stage noclose r' + shown + '"><div class="sum-circle">' + circle + '</div><div class="sum-beams">' + beams + '</div><div class="stage-glow"></div><div class="eggs n' + n + '">' + res.map(function (x, i) {
+      return '<div class="egg-wrap" data-i="' + i + '"><div class="egg e' + (fake && x.r >= 5 ? 4 : x.r) + '" style="animation-delay:' + (i * 0.05) + 's"><i></i>' + crack + '</div><div class="egg-card"></div></div>';
     }).join('') + '</div><div class="modal-actions"><button id="sSkip" class="ghost">Skip ▶▶</button></div></div>';
     C.showModal(html, 'summon');
-    var idx = 0, done = false, timers = [];
-    function reveal(i) {
+    var stage = document.querySelector('.summon-stage'), done = false, timers = [];
+    function T(ms, f) { timers.push(setTimeout(function () { if (!done) f(); }, ms * sc)); }
+    function reveal(i, quiet) {
       var w = document.querySelector('.egg-wrap[data-i="' + i + '"]'); if (!w || w.classList.contains('open')) return;
       var x = res[i];
       w.querySelector('.egg-card').innerHTML = C.card(x.id, { tag: x.tag, noTeam: true });
-      w.classList.add('open');
-      if (x.r >= 4) FX.burstAt(w, x.r >= 5 ? ['#ff8ac4', '#ffd54a', '#8af1ff', '#b38cff', '#fff'] : ['#ffd54a', '#fff'], x.r >= 5 ? 40 : 18, { speed: x.r >= 5 ? 6 : 4, star: true, ring: x.r >= 5 ? 30 : 0 });
+      w.classList.add('open', 'holo');
+      if (!quiet) { var p = w.getBoundingClientRect(); if (x.r >= 4) FX.summonBloom(p.left + p.width / 2, p.top + p.height / 2, x.r); else FX.eggCrack(w, x.r); }
     }
-    function finish() {
+    function finish(skipped) {
       if (done) return; done = true;
       timers.forEach(clearTimeout);
-      for (var i = 0; i < res.length; i++) reveal(i);
+      if (stage) stage.classList.add(skipped ? 'skipped' : 'finished');
+      for (var i = 0; i < res.length; i++) reveal(i, true);
       C.sfx('fanfare', best);
+      if (!skipped) { var e = document.querySelector('.summon-stage .eggs'); if (e) { var b = e.getBoundingClientRect(); FX.summonBloom(b.left + b.width / 2, b.top + b.height / 2, best); } FX.stardust(best); }
       var s = S();
       var act = document.querySelector('.summon-stage .modal-actions');
       if (act) act.innerHTML = '<button id="sAgain"' + (s.gems < cost ? ' disabled' : '') + '>Again ×' + n + ' (◆' + cost + ')</button><button id="sClose" class="ghost">Close</button>';
-      var st = document.querySelector('.summon-stage'); if (st) st.classList.remove('noclose');
+      if (stage) stage.classList.remove('noclose');
       $('#sClose').onclick = C.closeModal;
       $('#sAgain').onclick = function () { C.sfx('click'); pull(n); };
     }
-    $('#sSkip').onclick = function () { C.sfx('click'); finish(); };
-    var step = n === 10 ? 230 : 500;
-    timers.push(setTimeout(function () { var st = document.querySelector('.summon-stage'); if (st) st.classList.add('shake'); }, 300));
-    res.forEach(function (x, i) { timers.push(setTimeout(function () { if (done) return; C.sfx('crack'); reveal(i); }, 1000 + i * step)); });
-    timers.push(setTimeout(finish, 1000 + res.length * step + 250));
+    $('#sSkip').onclick = function () { C.sfx('click'); finish(true); };
+    T(80, function () { stage.classList.add('p-circle'); });
+    T(550, function () { stage.classList.add('p-charge'); C.sfx('cutin'); });
+    T(950, function () { stage.classList.add('crack1'); C.sfx('crack'); C.$$('.summon-stage .egg-wrap').forEach(function (w, i) { if (i % 2 === 0 || n === 1) FX.eggCrack(w, Math.min(res[i].r, shown)); }); });
+    T(1350, function () { stage.classList.add('crack2', 'shake'); C.sfx('crack'); });
+    var rs = 1750;
+    if (fake) {
+      T(1700, function () {
+        stage.classList.remove('r4'); stage.classList.add('r5', 'upgrade');
+        C.$$('.summon-stage .egg.e4').forEach(function (eg, i) { var w = eg.parentNode; if (res[+w.dataset.i].r >= 5) { eg.classList.remove('e4'); eg.classList.add('e5', 'up'); FX.eggCrack(w, 5); } });
+        var e = document.querySelector('.summon-stage .eggs'); if (e) { var b = e.getBoundingClientRect(); FX.summonBloom(b.left + b.width / 2, b.top + b.height / 2, 4); }
+        FX.banner(stage, '<b>!!</b><small>RAINBOW!</small>', 'rainbow', 1100);
+        C.sfx('fanfare', 4);
+      });
+      rs = 2500;
+    }
+    var step = n === 10 ? 200 : 450;
+    res.forEach(function (x, i) { T(rs + i * step, function () { C.sfx('crack'); reveal(i); }); });
+    T(rs + res.length * step + 300, function () { finish(false); });
   }
   function renderSummon() {
     var s = S(), b = BANNERS[banner];
@@ -362,13 +386,15 @@
       '<label class="set"><span>Volume <b id="volV">' + Math.round(A.vol * 100) + '%</b></span><input type="range" id="setVol" min="0" max="1" step="0.05" value="' + A.vol + '"></label>' +
       '<label class="set"><span>Music volume <b id="bvolV">' + Math.round(A.bgmVol * 100) + '%</b></span><input type="range" id="setBVol" min="0" max="1" step="0.05" value="' + A.bgmVol + '"></label>' +
       '<label class="set"><span>Auto-repeat cleared floors</span><input type="checkbox" id="setRepeat"' + (s.opts.autoRepeat ? ' checked' : '') + '></label>' +
-      '<label class="set"><span>Auto-fire skills during Auto-play</span><input type="checkbox" id="setAutoSk"' + (s.opts.autoSkills ? ' checked' : '') + '></label>';
+      '<label class="set"><span>Auto-fire skills during Auto-play</span><input type="checkbox" id="setAutoSk"' + (s.opts.autoSkills ? ' checked' : '') + '></label>' +
+      '<label class="set"><span>VFX Quality <small class="hint">(Ultra = maximum cinematic flash)</small></span>' + FX.selectHtml('setVfx') + '</label>';
     $('#setSfx').onchange = function () { AU.unlock(); AU.set('sfx', this.checked); C.renderTop(); };
     $('#setBgm').onchange = function () { AU.unlock(); AU.set('bgm', this.checked); C.renderTop(); };
     $('#setVol').oninput = function () { AU.set('vol', +this.value); $('#volV').textContent = Math.round(this.value * 100) + '%'; };
     $('#setBVol').oninput = function () { AU.set('bgmVol', +this.value); $('#bvolV').textContent = Math.round(this.value * 100) + '%'; };
     $('#setRepeat').onchange = function () { s.opts.autoRepeat = this.checked; C.save(); };
     $('#setAutoSk').onchange = function () { s.opts.autoSkills = this.checked; C.save(); };
+    $('#setVfx').onchange = function () { FX.setQuality(this.value); C.toast('VFX quality: ' + this.value); };
     $('#stats').innerHTML = 'Realm floors ' + s.highest + '/25 · Abyss best ' + s.abyssBest + ' · Best combo ' + s.stats.maxCombo + ' · Wins ' + s.stats.wins + '/' + s.stats.battles +
       ' · Bosses ' + s.stats.bosses + ' · Orbs ' + fmt(s.stats.orbs) + ' · Skills ' + s.stats.skills + ' · Summons ' + s.pulls + ' · Evolutions ' + s.stats.evos;
   }

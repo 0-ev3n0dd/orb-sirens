@@ -1,4 +1,4 @@
-/* Orb Sirens v1.0 - core: save/migration, formulas, board, battle engine, battle rendering. */
+/* Orb Sirens v1.1 - core: save/migration, formulas, board, battle engine, battle rendering. */
 (function () {
   'use strict';
   var D = window.OS_DATA, ART = window.OS_ART, AU = window.OSAudio, FX = window.OSFX;
@@ -8,7 +8,7 @@
   var COLS = 6, ROWS = 5;
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
-  var VERSION = '1.0';
+  var VERSION = '1.1';
   var HERO = {}; D.HEROES.forEach(function (h) { HERO[h.id] = h; });
   var BEATS = { fire: 'wood', wood: 'water', water: 'fire', light: 'dark', dark: 'light' };
   var CAP = { 3: 40, 4: 60, 5: 80, 6: 99 };
@@ -267,8 +267,16 @@
         g.cells.forEach(function (p) { cx += p[1]; cy += p[0]; });
         comboPop((cx / g.cells.length + 0.5) * cell, (cy / g.cells.length + 0.5) * cell, combos.length);
         sfx('combo', combos.length);
-        var col = D.EL[E[g.t]].color;
-        g.cells.forEach(function (p, j) { if (j % 2 === 0 || g.cells.length < 5) { var q = cellClient(p[0], p[1]); FX.burst(q.x, q.y, [col, '#ffffff'], 6, { speed: 3, size: 2.6, life: 0.5 }); } });
+        var elName = E[g.t], bR = canvas.getBoundingClientRect(), cw = bR.width / COLS;
+        var cpts = g.cells.map(function (p) { return cellClient(p[0], p[1]); });
+        var ctr = FX.detonate(cpts, elName, cw);
+        if (g.cells.length === 4) FX.tpa(ctr, elName, cw);
+        if (g.rows) { var rc = {}; g.cells.forEach(function (p) { rc[p[0]] = (rc[p[0]] || 0) + 1; }); for (var rk in rc) if (rc[rk] === COLS) FX.rowSweep(cellClient(+rk, 0).y, bR.left, bR.right, elName, cw); }
+        if (B) {
+          if (elName === 'heal') FX.wisp(ctr, $('#hpbar'), 'heal', 60);
+          else B.team.forEach(function (h, k) { if (h && h.el === elName) FX.wisp(ctr, document.querySelector('#teamRow .tslot[data-i="' + k + '"]'), elName, 40 + k * 50); });
+        }
+        FX.fever(combos.length);
         await sleep(170);
         g.cells.forEach(function (p) { grid[p[0]][p[1]] = null; delete clearing[p[0] + ',' + p[1]]; });
         S.stats.orbs += g.cells.length;
@@ -391,7 +399,10 @@
       if (flash[k]) { var fp = (now - flash[k]) / 450; if (fp > 1) delete flash[k]; else rr = R * (1 + Math.sin(fp * Math.PI) * 0.28); }
       if (y > -cell) drawOrb(x, y, rr, t, a);
     }
+    if (phase === 'idle' || phase === 'dragging') FX.fever(0);
     if (held && dragging && grid[held.r]) {
+      var cb = canvas.getBoundingClientRect();
+      FX.trail(cb.left + pointer.x * cb.width / (cell * COLS), cb.top + pointer.y * cb.height / (cell * ROWS), D.EL[E[grid[held.r][held.c]]].color);
       ctx.save(); ctx.shadowColor = D.EL[E[grid[held.r][held.c]]].color; ctx.shadowBlur = 18;
       drawOrb(pointer.x, pointer.y, R * 1.15, grid[held.r][held.c], 0.95); ctx.restore();
     }
@@ -612,16 +623,17 @@
     if (el) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
     FX.number($('#arena'), el, fmt(dmg), kind, color);
     if (dmg > 0) {
-      FX.burstAt(el, [color, '#ffffff'], kind === 'crit' ? 28 : 16, { speed: kind === 'crit' ? 6 : 4, ring: kind === 'crit' || kind === 'weak' ? 18 : 0, star: kind === 'crit' });
       var big = kind === 'crit' || dmg > e.max * 0.35;
-      if (big) { FX.shake($('#arena'), kind === 'crit' ? 8 : 5); await FX.hitStop(ms || 70); }
+      FX.shake($('#arena'), big ? (kind === 'crit' ? 10 : 7) : 3);
+      if (big) { FX.impactFlash(); await FX.hitStop(ms || 90); }
     }
     if (e.hp <= 0) {
       var g = Math.round(14 * Math.pow(1.16, B.f - 1) * (e.boss ? 8 : 1) * goldMult());
       var xp = Math.round(16 * Math.pow(1.14, B.f - 1) * (e.boss ? 5 : 1));
       S.gold += g; B.gold += g; B.xp += xp;
       if (e.boss) { B.bossKills++; S.stats.bosses++; track('boss', 1); }
-      FX.burstAt(el, [D.EL[e.el].color, '#ffd54a', '#ffffff'], e.boss ? 60 : 30, { speed: 6, size: 3.5, star: true, ring: 30 });
+      FX.ko(el, D.EL[e.el].color, e.boss); FX.loot(el, $('#gold'), e.boss ? 18 : 8);
+      if (e.boss) { FX.shake($('#view-battle'), 12); FX.impactFlash(); }
       sfx('coin');
       setTimeout(function () { FX.number($('#arena'), el, '+' + fmt(g) + ' ●', 'gold'); }, 250);
     } else enrageCheck(e);
@@ -663,7 +675,7 @@
     amt = Math.round(amt);
     if (amt > 0) {
       B.hp = Math.min(B.max, B.hp + amt); sfx('heal');
-      FX.number(view, $('#hpbar'), '+' + fmt(amt), 'heal'); FX.burstAt($('#hpbar'), ['#9dff8a', '#ff8ac4'], 16, { speed: 3, g: -0.05 });
+      FX.number(view, $('#hpbar'), '+' + fmt(amt), 'heal'); FX.healFx($('#hpbar'));
       renderHp();
     }
     // attacks
@@ -684,9 +696,10 @@
       else if (t.barrierT > 0) { dmg *= (1 - t.barrier); if (!crit) kind = 'resist'; }
       var slot = document.querySelector('#teamRow .tslot[data-i="' + i + '"]');
       if (slot) { slot.classList.remove('atk'); void slot.offsetWidth; slot.classList.add('atk'); }
+      await FX.spell(h.el, slot, enemyEl(t));
       if (dmg > 0) { sfx('hit', h.el); if (crit) sfx('crit'); }
       await hitEnemy(t, dmg, D.EL[h.el].color, kind);
-      await sleep(150);
+      await sleep(70);
     }
     await endOfTurn();
   }
@@ -732,6 +745,7 @@
       if (e.barrierT > 0) { e.barrierT--; if (!e.barrierT) e.barrier = 0; }
     });
     renderEnemies(); renderTeamRow();
+    FX.fever(0);
     phase = 'idle';
     save();
   }
@@ -741,7 +755,9 @@
     d.innerHTML = '<small>' + tier + '!</small>' + n + ' COMBO' + (n >= 7 ? ' ♡' : '');
     $('#comboLayer').appendChild(d); setTimeout(function () { d.remove(); }, 1300);
     var b = canvas.getBoundingClientRect();
-    FX.burst(b.left + b.width / 2, b.top + b.height / 2, ['#ff8ac4', '#ffd54a', '#8af1ff', '#ffffff'], 20 + n * 4, { speed: 5 + n * 0.4, star: true, size: 3 });
+    FX.burst(b.left + b.width / 2, b.top + b.height / 2, ['#ff8ac4', '#ffd54a', '#8af1ff', '#ffffff'], 20 + n * 4, { speed: 5 + n * 0.4, star: true, size: 3, g: 0.03 });
+    FX.ring(b.left + b.width / 2, b.top + b.height * 0.42, n >= 7 ? '#ffd54a' : '#ff8ac4', 20, b.width * 0.7, 0.6, 6);
+    FX.shake($('#boardWrap'), Math.min(10, 2 + n));
   }
   async function nextWave() {
     B.wave++;
@@ -752,10 +768,11 @@
     if (boss) await bossIntro(boss);
   }
   async function bossIntro(e) {
-    phase = 'locked';
+    phase = 'locked'; FX.fever(0);
     sfx('alarm');
     var d = FX.banner($('#arena'), '<div class="warn-stripes"></div><small>WARNING · BOSS</small><b>' + e.name + '</b><i>' + e.title + '</i>', 'boss', 2000);
-    FX.shake($('#arena'), 6);
+    FX.shake($('#arena'), 8);
+    FX.bossAura(enemyEl(e), D.EL[e.el].color);
     await sleep(1700);
     if (e.pre) for (var i = 0; i < e.pre.length; i++) {
       var p = e.pre[i];
@@ -848,7 +865,7 @@
   var repeatT = null;
   function clearRepeat() { if (repeatT) { clearInterval(repeatT); repeatT = null; } }
   function victory() {
-    B.over = true; phase = 'idle';
+    B.over = true; phase = 'idle'; FX.fever(0);
     sfx('victory');
     var f = B.f, mode = B.mode, gems = 0, lines = [], first = false;
     if (mode === 'realm') {
@@ -917,7 +934,7 @@
   }
   function checkAch() { var n = claimable(); updateBadges(); if (n) toast('♡ ' + n + ' reward' + (n > 1 ? 's' : '') + ' ready in Quests'); }
   function endBattleUI() {
-    B = null; phase = 'idle';
+    B = null; phase = 'idle'; FX.fever(0);
     $('#retreatBtn').classList.add('hidden');
     renderBattle();
   }
@@ -933,25 +950,32 @@
     renderTeamRow();
     sfx('cutin');
     await FX.cutIn($('#view-battle'), ART.portrait(d), d.name, sk.name, D.EL[d.el].color);
-    var now = performance.now(), r, c;
+    var now = performance.now(), r, c, slotEl = document.querySelector('#teamRow .tslot[data-i="' + i + '"]'), cwv = canvas.getBoundingClientRect().width / COLS;
+    var origin = slotEl ? (function (b) { return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })(slotEl.getBoundingClientRect()) : null, wave = [];
     if (sk.type === 'change') {
       var from = sk.from.map(function (x) { return E.indexOf(x); }), to = E.indexOf(sk.to);
-      for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) if (from.indexOf(grid[r][c]) >= 0) { grid[r][c] = to; flash[r + ',' + c] = now; }
+      for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) if (from.indexOf(grid[r][c]) >= 0) { grid[r][c] = to; flash[r + ',' + c] = now; wave.push(cellClient(r, c)); }
+      FX.orbWave(wave, sk.to, origin, cwv);
     } else if (sk.type === 'board') {
       newBoard(sk.types);
-      for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) flash[r + ',' + c] = now;
+      for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) { flash[r + ',' + c] = now; wave.push(cellClient(r, c)); }
+      FX.orbWave(wave, d.el, origin, cwv);
+      var bb2 = canvas.getBoundingClientRect(); FX.nova(bb2.left + bb2.width / 2, bb2.top + bb2.height / 2, d.el, bb2.width * 0.5);
     } else if (sk.type === 'shuffle') {
       newBoard();
       for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) { fall[r][c] = (ROWS - r) * cell * 0.6 + 10; fv[r][c] = 0; }
     } else if (sk.type === 'heal') {
       var amt = Math.round(B.max * sk.pct); B.hp = Math.min(B.max, B.hp + amt); sfx('heal');
       FX.number($('#view-battle'), $('#hpbar'), '+' + fmt(amt), 'heal'); renderHp();
+      FX.healFx($('#hpbar')); var hb = $('#hpbar').getBoundingClientRect(); FX.nova(hb.left + hb.width / 2, hb.top, 'heal', hb.width * 0.4);
     } else if (sk.type === 'delay') {
       B.enemies.forEach(function (e) { if (e.hp > 0) e.cd += sk.turns; }); renderEnemies();
+      var ab = $('#arena').getBoundingClientRect(); FX.nova(ab.left + ab.width / 2, ab.top + ab.height / 2, d.el, ab.width * 0.45);
+      B.enemies.forEach(function (e) { var ee = enemyEl(e); if (ee && e.hp > 0) FX.charge(ee.querySelector('.eart'), '#b38cff'); });
     } else if (sk.type === 'nuke' || sk.type === 'break') {
       if (sk.type === 'break') B.enemies.forEach(function (e) { e.shield = 0; e.shieldT = 0; e.barrier = 0; e.barrierT = 0; });
       var t = currentTarget();
-      if (t) { sfx('hit', h.el); await hitEnemy(t, h.atk * sk.mult * elemMult(h.el, t.el), D.EL[h.el].color, elemMult(h.el, t.el) > 1 ? 'weak' : 'crit', 120); }
+      if (t) { await FX.spell(h.el, slotEl, enemyEl(t)); var tb = enemyEl(t).getBoundingClientRect(); FX.nova(tb.left + tb.width / 2, tb.top + tb.height / 2, h.el, tb.width); sfx('hit', h.el); await hitEnemy(t, h.atk * sk.mult * elemMult(h.el, t.el), D.EL[h.el].color, elemMult(h.el, t.el) > 1 ? 'weak' : 'crit', 120); }
       if (!aliveEnemies().length) { await sleep(450); await nextWave(); }
     }
     renderTeamRow(); renderEnemies();
@@ -1070,6 +1094,7 @@
   function renderBattle() {
     var L = selLabel(), realm = B ? B.realm : L.realm;
     var vb = $('#view-battle');
+    FX.ambient(realm.id);
     if (vb.dataset.bg !== realm.bg) { vb.dataset.bg = realm.bg; vb.style.setProperty('--bg', 'url("' + new URL(realm.bg, location.href).href + '")'); }
     var lab = B ? (B.mode === 'abyss' ? 'Abyss · Depth ' + B.floor : B.mode === 'vault' ? 'Daily Vault' : B.realm.name + ' · ' + (((B.floor - 1) % 5) + 1) + '/5') : L.title;
     $('#floorLabel').innerHTML = lab + ((B ? B.waves.length && B.waves[B.waves.length - 1][0].boss : L.boss) ? ' <span class="bosstag">BOSS</span>' : '');

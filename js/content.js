@@ -1,4 +1,4 @@
-/* Orb Sirens v1.0 - content: realms, enemies, bosses, leader skills, awakenings, bond lines, gear, quests. */
+/* Orb Sirens v1.1 - content: realms, enemies, bosses, leader skills, awakenings, bond lines, gear, quests. */
 (function () {
   'use strict';
   var D = window.OS_DATA;

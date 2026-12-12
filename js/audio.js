@@ -1,4 +1,4 @@
-/* Orb Sirens v1.0 - procedural Web Audio SFX + synth BGM. No audio files. */
+/* Orb Sirens v1.1 - procedural Web Audio SFX + synth BGM. No audio files. */
 window.OSAudio = (function () {
   'use strict';
   var KEY = 'orbSirens.audio.v1';
