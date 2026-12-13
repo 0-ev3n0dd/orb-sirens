@@ -1,4 +1,4 @@
-/* Orb Sirens v1.1 - procedural Web Audio SFX + synth BGM. No audio files. */
+/* Orb Sirens v1.2 - procedural Web Audio SFX + synth BGM. No audio files. */
 window.OSAudio = (function () {
   'use strict';
   var KEY = 'orbSirens.audio.v1';
@@ -52,6 +52,8 @@ window.OSAudio = (function () {
   function note(n) { return 523.25 * Math.pow(2, n / 12); }
   var lastTick = 0;
   var SFX = {
+    pattern: function (t, id) { var base = { line4: 0, line5: 2, line6: 4, cross: 7, lshape: 5, tshape: 5, box3x3: 9, blob: 7 }[id] || 0; tone(note(base), t, 0.3, 'triangle', 0.14); tone(note(base + 7), t + 0.06, 0.3, 'sine', 0.1); noise(t, 0.18, 0.12, 3000, 800, 1.5); },
+    chain: function (t, n) { var k = Math.min(6, (n || 2) - 1) * 2; [0, 4, 7, 12].forEach(function (iv, i) { tone(note(k + iv), t + i * 0.055, 0.45, 'sine', 0.1); tone(note(k + iv + 12), t + i * 0.055 + 0.01, 0.35, 'triangle', 0.04); }); tone(note(k + 24), t + 0.24, 0.6, 'sine', 0.06); },
     click: function (t) { tone(1200, t, 0.05, 'triangle', 0.12, 800); },
     tick: function (t, n) { var now = performance.now(); if (now - lastTick < 35) return; lastTick = now; tone(900 + ((n || 0) % 8) * 40, t, 0.035, 'square', 0.035); },
     combo: function (t, n) { var k = PENTA[Math.min(PENTA.length - 1, (n || 1) - 1)]; tone(note(k), t, 0.22, 'triangle', 0.16); tone(note(k + 12), t + 0.01, 0.18, 'sine', 0.07); },

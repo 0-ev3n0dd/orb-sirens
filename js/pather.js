@@ -7,7 +7,7 @@
   var DEFAULTS = {
     enabled: true, auto: true, quality: 'balanced',
     maxLen: 20, diagonals: true, timeAware: true, speed: 6,
-    goal: 'combos', element: 'none', heal: 'neutral', prefer4: false, preferRows: false, cascades: true,
+    goal: 'combos', targetPattern: 'auto', element: 'none', heal: 'neutral', prefer4: false, preferRows: false, cascades: true,
     color: '#00e5ff', opacity: 0.85, numbers: true, showResult: true, open: false,
     hideWhileDrag: false, traceProgress: true,
     autoSpeed: 8, autoInstant: false, autoIgnoreTimer: true, autoPlay: false, autoHotkey: true
@@ -47,6 +47,7 @@
     ['speed', 'Your drag speed (moves/sec)', 'range', 3, 12, 0.5],
     ['h', 'Goal'],
     ['goal', 'Optimise for', 'select', [['combos', 'Max combos'], ['damage', 'Max team damage']]],
+    ['targetPattern', 'Target pattern', 'select', [['auto', 'Any / Auto'], ['cross', 'Cross (+)'], ['lshape', 'L-Shape'], ['tshape', 'T-Shape'], ['line5', '5-Line'], ['line6', '6-Row'], ['box3x3', '3×3 Box'], ['chain', 'Maximize Pattern Chains']]],
     ['element', 'Prioritise element', 'select', [['none', 'None'], ['team', 'My team\'s elements'], ['fire', 'Fire'], ['water', 'Water'], ['wood', 'Wood'], ['light', 'Light'], ['dark', 'Dark']]],
     ['heal', 'Heal orbs', 'select', [['neutral', 'Neutral'], ['include', 'Include them'], ['avoid', 'Avoid clearing']]],
     ['prefer4', 'Prefer 4+ orb groups', 'check'],
@@ -68,7 +69,7 @@
   var bar = document.createElement('div'); bar.id = 'patherBar';
   var html = '<div class="pbtns"><button id="pToggle" class="small">Pather</button><button id="pSolve" class="small blue">Solve</button>' +
     '<button id="pReplay" class="small alt">▶ Replay</button><button id="pAuto" class="small auto" title="Play the suggested path (hotkey: A)">⚡ Auto</button>' +
-    '<button id="pAutoPlay" class="small ghost" title="Keep solving and playing every turn">Auto-play: OFF</button><button id="pGear" class="small ghost">⚙ Settings</button></div>' +
+    '<button id="pAutoPlay" class="small ghost" title="Keep solving and playing every turn">Auto-play: OFF</button><button id="pGear" class="small ghost">⚙ Settings</button><button id="pPatterns" class="small ghost" title="Match shapes, their combat effects and Pattern Chains">✦ Patterns</button></div>' +
     '<div id="pInfo" class="pinfo"></div><div id="pPanel" class="ppanel hidden">';
   SPEC.forEach(function (s) {
     if (s[0] === 'h') { html += '<h4>' + s[1] + '</h4>'; return; }
@@ -129,7 +130,7 @@
   function getWorker() {
     if (worker || workerBad) return worker;
     try {
-      worker = new Worker('js/pather-worker.js?v=1.1');
+      worker = new Worker('js/pather-worker.js?v=1.2');
       worker.onmessage = onResult;
       worker.onerror = function (e) { console.warn('pather worker failed, using main thread', e && e.message); workerBad = true; worker = null; if (pendingSig) { var s = pendingSig; pendingSig = null; requestSolve(true); } };
     } catch (e) { workerBad = true; worker = null; }
@@ -141,7 +142,7 @@
     var sig = signature();
     var opts = {
       quality: P.quality, maxLen: effMaxLen(), diagonals: P.diagonals, goal: P.goal, element: P.element,
-      heal: P.heal, prefer4: P.prefer4, preferRows: P.preferRows, cascades: P.cascades
+      heal: P.heal, prefer4: P.prefer4, preferRows: P.preferRows, cascades: P.cascades, targetPattern: P.targetPattern
     };
     var input = { grid: flat(), opts: opts, team: teamArr() };
     pendingSig = sig; lastMsg = 'Solving…'; updateInfo();
@@ -304,7 +305,7 @@
     }
     // on-board result pill
     if (P.showResult) {
-      var txt = cur.combos + ' combo' + (cur.combos === 1 ? '' : 's') + (cur.dmg ? '  ·  ~' + fmt(cur.dmg) + ' dmg' : '') + '  ·  ' + cur.len + ' moves';
+      var txt = cur.combos + ' combo' + (cur.combos === 1 ? '' : 's') + (cur.chain >= 2 ? '  ·  Chain ×' + cur.chain : '') + (cur.dmg ? '  ·  ~' + fmt(cur.dmg) + ' dmg' : '') + '  ·  ' + cur.len + ' moves';
       if (trace) txt = (trace.dev ? 'Off path · ' : 'Step ' + trace.idx + '/' + n + ' · ') + txt;
       octx.font = 'bold ' + Math.round(cell * 0.2) + 'px sans-serif'; octx.textAlign = 'center'; octx.textBaseline = 'middle';
       var tw = octx.measureText(txt).width + cell * 0.4, th = cell * 0.36, px = cell * G.cols / 2 - tw / 2, py = cell * G.rows - th - 4;
@@ -323,7 +324,8 @@
       var parts = [];
       E.forEach(function (e, i) { if (cur.orbs[i]) parts.push('<span style="color:' + D.EL[e].color + '">●</span>' + cur.orbs[i]); });
       var t = cur.len / (P.speed || 6);
-      h = (P.showResult ? '<b>' + cur.combos + ' combos</b> · ' + parts.join(' ') + (cur.dmg ? ' · ~' + fmt(cur.dmg) + ' dmg' : '') + (cur.heal ? ' · ~' + fmt(cur.heal) + ' heal' : '') + '<br>' : '') +
+      var tg = window.OSPather && cur.pats ? window.OSPather.patTags(cur.pats, cur.chain) : '';
+      h = (P.showResult ? '<b>' + cur.combos + ' combos</b> · ' + parts.join(' ') + (tg ? ' · <span class="ptags">' + tg + '</span>' : '') + (cur.dmg ? ' · ~' + fmt(cur.dmg) + ' dmg' : '') + (cur.heal ? ' · ~' + fmt(cur.heal) + ' heal' : '') + '<br>' : '') +
         cur.len + ' moves (≈' + t.toFixed(1) + 's of ' + G.moveTime().toFixed(1) + 's) · solved in ' + Math.round(cur.ms) + ' ms' + (cur.worker ? ' (worker)' : '');
     } else h = lastMsg || (P.auto ? 'Waiting for the board…' : 'Press Solve to find a path.');
     el.innerHTML = h;
@@ -408,6 +410,7 @@
   $('#pToggle').onclick = function () { P.enabled = !P.enabled; saveP(); syncControls(); if (P.enabled) { if (cur) draw(); } else clearOverlay(); };
   $('#pSolve').onclick = function () { if (!active()) { lastMsg = 'Start a battle first.'; updateInfo(); return; } if (G.phase !== 'idle') return; if (!P.enabled) { P.enabled = true; saveP(); syncControls(); } failSig = null; cur = null; pendingSig = null; requestSolve(); };
   $('#pReplay').onclick = startReplay;
+  $('#pPatterns').onclick = function () { if (window.OrbSirens.patternGuide) window.OrbSirens.patternGuide(); };
   $('#pGear').onclick = function () { P.open = !P.open; saveP(); $('#pPanel').classList.toggle('hidden', !P.open); };
   $('#pReset').onclick = function () { for (var k in DEFAULTS) P[k] = DEFAULTS[k]; saveP(); syncControls(); invalidate(); };
 

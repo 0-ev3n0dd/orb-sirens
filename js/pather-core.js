@@ -25,14 +25,43 @@
     for (var j = 0; j < N; j++) ZP[j] = rnd();
   })();
 
-  var w = new Int8Array(N), mk = new Uint8Array(N), seen = new Uint8Array(N), stack = new Int8Array(N), rc = new Int8Array(ROWS);
+  var w = new Int8Array(N), mk = new Uint8Array(N), seen = new Uint8Array(N), stack = new Int8Array(N), rc = new Int8Array(ROWS), cl = new Int8Array(N);
+
+  // ---- match-shape patterns (shared with js/game.js) ----
+  var PATS = ['line4', 'line5', 'line6', 'cross', 'lshape', 'tshape', 'box3x3', 'blob'];
+  var PMULT = { line4: 1.5, line5: 1.75, line6: 2.25, cross: 2.5, lshape: 2, tshape: 2, box3x3: 3, blob: 2 };
+  function bits3(list) { var m = 0; for (var i = 0; i < list.length; i++) m |= 1 << list[i]; return m; }
+  var ROWB = [bits3([0, 1, 2]), bits3([3, 4, 5]), bits3([6, 7, 8])], COLB = [bits3([0, 3, 6]), bits3([1, 4, 7]), bits3([2, 5, 8])];
+  var CROSS = bits3([1, 3, 4, 5, 7]);
+  var LMASK = [ROWB[0] | COLB[0], ROWB[0] | COLB[2], ROWB[2] | COLB[0], ROWB[2] | COLB[2]];
+  var TMASK = [ROWB[0] | COLB[1], ROWB[2] | COLB[1], COLB[0] | ROWB[1], COLB[2] | ROWB[1]];
+  // idx: flat cell indices (row*6+col), n: count. Returns pattern id or null. Bigger/special shapes win.
+  function shapeIdx(idx, n) {
+    if (n < 4) return null;
+    var r0 = 99, r1 = -1, c0 = 99, c1 = -1, i, r, c;
+    for (i = 0; i < n; i++) { r = (idx[i] / COLS) | 0; c = idx[i] - r * COLS; if (r < r0) r0 = r; if (r > r1) r1 = r; if (c < c0) c0 = c; if (c > c1) c1 = c; }
+    var h = r1 - r0 + 1, wd = c1 - c0 + 1;
+    if (n === 9 && h === 3 && wd === 3) return 'box3x3';
+    if (n >= 7) return 'blob';
+    if (h === 1 && wd === n) return n === 4 ? 'line4' : n === 5 ? 'line5' : n === 6 ? 'line6' : null;
+    if (wd === 1 && h === n) return n === 4 ? 'line4' : n === 5 ? 'line5' : null;
+    if (n === 5 && h === 3 && wd === 3) {
+      var m = 0;
+      for (i = 0; i < n; i++) { r = (idx[i] / COLS) | 0; c = idx[i] - r * COLS; m |= 1 << ((r - r0) * 3 + (c - c0)); }
+      if (m === CROSS) return 'cross';
+      for (i = 0; i < 4; i++) { if (m === LMASK[i]) return 'lshape'; if (m === TMASK[i]) return 'tshape'; }
+    }
+    return null;
+  }
+  // cells: [[r,c],...]
+  function shape(cells) { var idx = cells.map(function (p) { return p[0] * COLS + p[1]; }); return shapeIdx(idx, idx.length); }
 
   // Simulate releasing the board as-is. Fills res: combos, orbs[6], base[6], big, rows.
-  function evaluate(g, cascade, res) {
-    var i, j, t, r, c, k, n, sp, pass;
+  function evaluate(g, cascade, res, seq) {
+    var i, j, t, r, c, k, n, sp, pass, pat;
     for (i = 0; i < N; i++) w[i] = g[i];
-    res.combos = 0; res.big = 0; res.rows = 0;
-    for (t = 0; t < 8; t++) { res.orbs[t] = 0; res.base[t] = 0; res.base4[t] = 0; res.rowsT[t] = 0; }
+    res.combos = 0; res.big = 0; res.rows = 0; res.specials = 0;
+    for (t = 0; t < 8; t++) { res.orbs[t] = 0; res.base[t] = 0; res.base4[t] = 0; res.rowsT[t] = 0; res.cross[t] = 0; res.vdp[t] = 0; res.pc[t] = 0; }
     for (pass = 0; pass < 40; pass++) {
       var any = false;
       for (i = 0; i < N; i++) mk[i] = 0;
@@ -51,14 +80,24 @@
         t = w[i]; sp = 0; stack[sp++] = i; seen[i] = 1; n = 0;
         for (r = 0; r < ROWS; r++) rc[r] = 0;
         while (sp) {
-          j = stack[--sp]; n++;
+          j = stack[--sp]; cl[n] = j; n++;
           r = (j / COLS) | 0; c = j - r * COLS; rc[r]++;
           if (c > 0) { k = j - 1; if (mk[k] && !seen[k] && w[k] === t) { seen[k] = 1; stack[sp++] = k; } }
           if (c < COLS - 1) { k = j + 1; if (mk[k] && !seen[k] && w[k] === t) { seen[k] = 1; stack[sp++] = k; } }
           if (r > 0) { k = j - COLS; if (mk[k] && !seen[k] && w[k] === t) { seen[k] = 1; stack[sp++] = k; } }
           if (r < ROWS - 1) { k = j + COLS; if (mk[k] && !seen[k] && w[k] === t) { seen[k] = 1; stack[sp++] = k; } }
         }
-        res.combos++; res.orbs[t] += n; res.base[t] += 1 + 0.25 * (n - 3); if (n === 4) res.base4[t] += 1.25;
+        res.combos++; res.orbs[t] += n;
+        pat = n >= 4 ? shapeIdx(cl, n) : null;
+        var bv = 1 + 0.25 * (n - 3);
+        if (pat) {
+          res.specials++; res.pc[PATS.indexOf(pat)]++; if (seq) seq.push(pat);
+          if (pat === 'cross') res.cross[t]++;
+          else if (pat === 'line4') { bv *= 1.5; res.base4[t] += bv; }
+          else bv *= PMULT[pat];
+          if (pat === 'box3x3') res.vdp[t] = 1;
+        }
+        res.base[t] += bv;
         if (n >= 4) res.big++;
         for (r = 0; r < ROWS; r++) if (rc[r] === COLS) { res.rows++; res.rowsT[t]++; }
       }
@@ -74,15 +113,26 @@
     }
     return res;
   }
-  function newRes() { return { combos: 0, big: 0, rows: 0, orbs: [0, 0, 0, 0, 0, 0, 0, 0], base: [0, 0, 0, 0, 0, 0, 0, 0], base4: [0, 0, 0, 0, 0, 0, 0, 0], rowsT: [0, 0, 0, 0, 0, 0, 0, 0] }; }
+  function newRes() { var z = function () { return [0, 0, 0, 0, 0, 0, 0, 0]; }; return { combos: 0, big: 0, rows: 0, specials: 0, orbs: z(), base: z(), base4: z(), rowsT: z(), cross: z(), vdp: z(), pc: z() }; }
+  var TAGS = { line4: '⚡4L', line5: '➤5L', line6: '═6R', cross: '✚Cross', lshape: '⌐L', tshape: '⊤T', box3x3: '▦3×3', blob: '✸7+' };
+  function patTags(pats, chain) {
+    if (!pats || !pats.length) return '';
+    var cnt = {}, order = [];
+    pats.forEach(function (p) { if (!cnt[p]) { cnt[p] = 0; order.push(p); } cnt[p]++; });
+    return order.map(function (p) { return TAGS[p] + (cnt[p] > 1 ? '×' + cnt[p] : ''); }).join(' ') + (chain >= 2 ? ' · Chain ×' + chain : '');
+  }
+  function chainMult(k) { return k >= 2 ? 1 + 0.2 * (k - 1) : 1; }
 
   function damageOf(res, cfg) {
     if (!res.combos) return 0;
     var mult = 1 + 0.25 * (res.combos - 1), tot = 0;
-    for (var t = 0; t < 5; t++) if (res.base[t] > 0 && cfg.atk[t] > 0) tot += cfg.atk[t] * (res.base[t] + res.base4[t] * (cfg.tpaM[t] - 1)) * (1 + cfg.rowM[t] * res.rowsT[t]) * (cfg.target >= 0 ? MULT[t][cfg.target] : 1);
+    for (var t = 0; t < 5; t++) if (res.base[t] > 0 && cfg.atk[t] > 0) {
+      var et = cfg.atk[t] * (res.base[t] + res.base4[t] * (cfg.tpaM[t] - 1)) * (1 + cfg.rowM[t] * res.rowsT[t]) * (cfg.target >= 0 ? MULT[t][cfg.target] : 1) * Math.pow(2.5, res.cross[t]);
+      if (cfg.shield && res.combos < cfg.shield && !res.vdp[t]) et *= 0.01;
+      tot += et;
+    }
     if (cfg.combo && res.combos >= cfg.combo[0]) tot *= cfg.combo[1];
-    if (cfg.shield && res.combos < cfg.shield) tot *= 0.01;
-    return tot * mult;
+    return tot * mult * chainMult(res.specials);
   }
   function healOf(res, cfg) {
     if (!res.combos) return 0;
@@ -93,6 +143,9 @@
     for (var i = 0; i < cfg.prio.length; i++) s += res.orbs[cfg.prio[i]] * 25;
     s += res.orbs[5] * cfg.healW + res.big * cfg.big4W + res.rows * cfg.rowW;
     s -= res.orbs[7] * 60;
+    if (cfg.tp === 'auto') s += res.specials * 30 + Math.max(0, res.specials - 1) * 40;
+    else if (cfg.tp === 'chain') s += res.specials * 160 + Math.max(0, res.specials - 1) * 260;
+    else if (cfg.tpIdx >= 0) s += res.pc[cfg.tpIdx] * 700 + res.specials * 20;
     if (cfg.shield && res.combos >= cfg.shield) s += 400;
     if (cfg.combo && res.combos >= cfg.combo[0]) s += 150;
     return s;
@@ -119,7 +172,8 @@
       healW: o.heal === 'include' ? 20 : o.heal === 'avoid' ? -40 : 0,
       big4W: o.prefer4 ? 40 : 0, rowW: o.preferRows ? 60 : 0,
       atk: team.atk, rcv: team.rcv || 0, target: team.target == null ? -1 : team.target, wd: 100 / maxAtk,
-      tpaM: team.tpaM || [1, 1, 1, 1, 1], rowM: team.rowM || [0, 0, 0, 0, 0], shield: team.shield || 0, combo: team.combo || null
+      tpaM: team.tpaM || [1, 1, 1, 1, 1], rowM: team.rowM || [0, 0, 0, 0, 0], shield: team.shield || 0, combo: team.combo || null,
+      tp: o.targetPattern || 'auto', tpIdx: PATS.indexOf(o.targetPattern || '')
     };
   }
 
@@ -168,7 +222,8 @@
     while (n) { chain.push(n.pos); n = n.parent; }
     chain.reverse();
     var pts = chain.map(function (p) { var r = (p / COLS) | 0; return [r, p - r * COLS]; });
-    evaluate(applyPathFlat(g0, chain), cfg.cascade, res);
+    var seq = []; evaluate(applyPathFlat(g0, chain), cfg.cascade, res, seq);
+    out.pats = seq; out.chain = res.specials >= 2 ? res.specials : 0;
     out.ok = true; out.start = pts[0]; out.moves = pts.slice(1); out.len = pts.length - 1;
     out.startType = g0[chain[0]];
     out.combos = res.combos; out.orbs = res.orbs.slice(); out.big = res.big; out.rows = res.rows;
@@ -184,9 +239,9 @@
   // test helper: simulate path (start [r,c], moves [[r,c]...]) on a flat grid
   function simulate(grid, start, moves, cascade) {
     var chain = [start[0] * COLS + start[1]].concat(moves.map(function (m) { return m[0] * COLS + m[1]; }));
-    var res = newRes(); evaluate(applyPathFlat(grid, chain), cascade, res); return res;
+    var res = newRes(), seq = []; evaluate(applyPathFlat(grid, chain), cascade, res, seq); res.pats = seq; return res;
   }
 
-  root.OSPather = { solve: solve, simulate: simulate, evaluate: evaluate, newRes: newRes, PRESETS: PRESETS, MULT: MULT };
+  root.OSPather = { solve: solve, simulate: simulate, evaluate: evaluate, newRes: newRes, PRESETS: PRESETS, MULT: MULT, shape: shape, shapeIdx: shapeIdx, PATS: PATS, PMULT: PMULT, chainMult: chainMult, TAGS: TAGS, patTags: patTags };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.OSPather;
 })(typeof self !== 'undefined' ? self : this);

@@ -115,7 +115,7 @@
     }
     // result pill
     if (P.showResult) {
-      var txt = r.combos + ' combo' + (r.combos === 1 ? '' : 's') + (r.dmg ? '  ·  ~' + fmt(r.dmg) + ' dmg' : '') + '  ·  ' + r.len + ' moves';
+      var txt = r.combos + ' combo' + (r.combos === 1 ? '' : 's') + (r.chain >= 2 ? '  ·  Chain ×' + r.chain : '') + (r.dmg ? '  ·  ~' + fmt(r.dmg) + ' dmg' : '') + '  ·  ' + r.len + ' moves';
       if (trace) txt = (trace.dev ? 'Off path · ' : 'Step ' + trace.idx + '/' + n + ' · ') + txt;
       var tw = txt.length * fs * 0.56 + cell * 0.4, th = cell * 0.36, px = W / 2 - tw / 2, py = H - th - 4;
       s += '<rect x="' + px + '" y="' + py + '" width="' + tw + '" height="' + th + '" rx="' + (th / 2) + '" fill="rgba(10,0,25,0.8)"/>';

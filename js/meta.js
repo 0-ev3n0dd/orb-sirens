@@ -1,4 +1,4 @@
-/* Orb Sirens v1.1 - meta screens: realms, heroines, summon, forge, quests/settings. */
+/* Orb Sirens v1.2 - meta screens: realms, heroines, summon, forge, quests/settings. */
 (function () {
   'use strict';
   var C = window.OSCore, D = C.D, HERO = C.HERO, ART = window.OS_ART, AU = window.OSAudio, FX = window.OSFX;

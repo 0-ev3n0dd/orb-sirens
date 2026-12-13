@@ -1,4 +1,4 @@
-/* Orb Sirens v1.1 - core: save/migration, formulas, board, battle engine, battle rendering. */
+/* Orb Sirens v1.2 - core: save/migration, formulas, board, battle engine, battle rendering. */
 (function () {
   'use strict';
   var D = window.OS_DATA, ART = window.OS_ART, AU = window.OSAudio, FX = window.OSFX;
@@ -8,7 +8,7 @@
   var COLS = 6, ROWS = 5;
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
-  var VERSION = '1.1';
+  var VERSION = '1.2';
   var HERO = {}; D.HEROES.forEach(function (h) { HERO[h.id] = h; });
   var BEATS = { fire: 'wood', wood: 'water', water: 'fire', light: 'dark', dark: 'light' };
   var CAP = { 3: 40, 4: 60, 5: 80, 6: 99 };
@@ -230,7 +230,7 @@
       }
       var rc = {}, rows = 0; cells.forEach(function (x) { rc[x[0]] = (rc[x[0]] || 0) + 1; });
       for (var rr in rc) if (rc[rr] === COLS) rows++;
-      groups.push({ t: t3, cells: cells, rows: rows });
+      groups.push({ t: t3, cells: cells, rows: rows, pat: window.OSPather ? window.OSPather.shape(cells) : null });
     }
     groups.sort(function (a, b) { return Math.max.apply(null, b.cells.map(function (x) { return x[0]; })) - Math.max.apply(null, a.cells.map(function (x) { return x[0]; })); });
     return groups;
@@ -252,15 +252,31 @@
     var b = canvas.getBoundingClientRect();
     return { x: b.left + (c + 0.5) * b.width / COLS, y: b.top + (r + 0.5) * b.height / ROWS };
   }
+  var PAT_INFO = {
+    line4: { m: 1.5, fx: 'Hits 2 enemies', short: '⚡4L' }, line5: { m: 1.75, fx: 'Mass attack', short: '➤5L' }, line6: { m: 2.25, fx: 'Mass attack', short: '═6R' },
+    cross: { m: 2.5, fx: '25% DR shield', short: '✚Cross' }, lshape: { m: 2, fx: 'Barrier break', short: '⌐L' }, tshape: { m: 2, fx: 'Armor pierce', short: '⊤T' },
+    box3x3: { m: 3, fx: 'Void pierce', short: '▦3×3' }, blob: { m: 2, fx: 'Mass attack', short: '✸7+' }
+  };
+  var turnPats = [];
+  function chainM(k) { return k >= 2 ? 1 + 0.2 * (k - 1) : 1; }
+  function renderPatStrip(fade) {
+    var el = $('#patStrip'); if (!el) return;
+    if (!turnPats.length) { el.innerHTML = ''; el.className = ''; return; }
+    var k = turnPats.length;
+    el.innerHTML = turnPats.map(function (p) { return '<span class="pchip" style="--c:' + D.EL[p.t].color + '">' + PAT_INFO[p.pat].short + '</span>'; }).join('') +
+      (k >= 2 ? '<span class="pchip chain">CHAIN ×' + k + ' · ×' + chainM(k).toFixed(1) + '</span>' : '');
+    el.className = 'on' + (fade ? ' fade' : '');
+  }
   async function resolveBoard() {
     var combos = [];
+    turnPats = []; renderPatStrip();
     for (var guard = 0; guard < 40; guard++) {
       var groups = findMatches();
       if (guard === 0) firstPass = groups.length;
       if (!groups.length) break;
       for (var i = 0; i < groups.length; i++) {
         var g = groups[i];
-        combos.push({ t: E[g.t], n: g.cells.length, rows: g.rows });
+        combos.push({ t: E[g.t], n: g.cells.length, rows: g.rows, pat: g.pat });
         var now = performance.now();
         g.cells.forEach(function (p) { clearing[p[0] + ',' + p[1]] = now; });
         var cx = 0, cy = 0;
@@ -270,8 +286,17 @@
         var elName = E[g.t], bR = canvas.getBoundingClientRect(), cw = bR.width / COLS;
         var cpts = g.cells.map(function (p) { return cellClient(p[0], p[1]); });
         var ctr = FX.detonate(cpts, elName, cw);
-        if (g.cells.length === 4) FX.tpa(ctr, elName, cw);
-        if (g.rows) { var rc = {}; g.cells.forEach(function (p) { rc[p[0]] = (rc[p[0]] || 0) + 1; }); for (var rk in rc) if (rc[rk] === COLS) FX.rowSweep(cellClient(+rk, 0).y, bR.left, bR.right, elName, cw); }
+        if (g.pat) {
+          FX.pattern(g.pat, cpts, elName, cw, ctr);
+          var prevP = turnPats[turnPats.length - 1];
+          turnPats.push({ pat: g.pat, t: elName, x: ctr.x, y: ctr.y });
+          var info = PAT_INFO[g.pat];
+          FX.callout(ctr.x, ctr.y, g.pat, elName, info.fx);
+          sfx('pattern', g.pat);
+          if (prevP) { FX.tether(prevP, ctr, elName, turnPats.length); FX.chainBanner(turnPats.length); sfx('chain', turnPats.length); }
+          renderPatStrip();
+        }
+        if (g.rows && g.pat !== 'line6') { var rc = {}; g.cells.forEach(function (p) { rc[p[0]] = (rc[p[0]] || 0) + 1; }); for (var rk in rc) if (rc[rk] === COLS) FX.rowSweep(cellClient(+rk, 0).y, bR.left, bR.right, elName, cw); }
         if (B) {
           if (elName === 'heal') FX.wisp(ctr, $('#hpbar'), 'heal', 60);
           else B.team.forEach(function (h, k) { if (h && h.el === elName) FX.wisp(ctr, document.querySelector('#teamRow .tslot[data-i="' + k + '"]'), elName, 40 + k * 50); });
@@ -650,6 +675,9 @@
     if (n >= 7) track('combo7', 1);
     if (n >= 4) bigCombo(n);
     var cm = 1 + 0.25 * Math.max(0, n - 1);
+    var pats = combos.filter(function (c) { return c.pat; }), chainN = pats.length, chM = chainM(chainN);
+    var LT = lastTurn = { combos: n, pats: pats.map(function (c) { return c.pat; }), chain: chainN >= 2 ? chainN : 0, chainM: chM, hits: [], dr: 0, broke: null };
+    patternEffects(pats, LT);
     var colors = {}; combos.forEach(function (c) { if (ATTR.indexOf(c.t) >= 0) colors[c.t] = 1; });
     var nColors = Object.keys(colors).length, leadM = 1, leadTags = [];
     B.leaders.forEach(function (L) {
@@ -685,26 +713,71 @@
       var mine = combos.filter(function (c) { return c.t === h.el; });
       if (!mine.length) continue;
       var t = currentTarget(); if (!t) break;
-      var base = 0;
-      mine.forEach(function (c) { base += (1 + 0.25 * (c.n - 3)) * (c.n === 4 ? Math.pow(1.5, h.tpa) : 1); });
+      var base = 0, crossN = 0, has = {};
+      mine.forEach(function (c) {
+        var bv = 1 + 0.25 * (c.n - 3);
+        if (c.pat) { has[c.pat] = 1; if (c.pat === 'cross') crossN++; else bv *= PAT_INFO[c.pat].m; }
+        if (c.n === 4) bv *= Math.pow(1.5, h.tpa);
+        base += bv;
+      });
       var rowM = 1 + 0.1 * (rowsBy[h.el] || 0) * (B.rowAw[h.el] || 0);
       var c7 = n >= 7 ? Math.pow(2, h.c7) : 1;
-      var em = elemMult(h.el, t.el), crit = Math.random() < h.crit;
-      var dmg = h.atk * base * cm * leadM * rowM * c7 * em * (crit ? 1.5 : 1);
-      var kind = crit ? 'crit' : em > 1 ? 'weak' : em < 1 ? 'resist' : '';
-      if (t.shieldT > 0 && n < t.shield) { dmg = 0; kind = 'shield'; sfx('shield'); }
-      else if (t.barrierT > 0) { dmg *= (1 - t.barrier); if (!crit) kind = 'resist'; }
+      var pierce = !!has.tshape, vdp = !!has.box3x3, mass = has.line5 || has.line6 || has.blob, two = has.line4;
+      var targets = mass ? aliveEnemies() : two ? [t].concat(aliveEnemies().filter(function (e) { return e !== t; }).slice(0, 1)) : [t];
+      var raw = h.atk * base * Math.pow(2.5, crossN) * cm * leadM * rowM * c7 * chM;
       var slot = document.querySelector('#teamRow .tslot[data-i="' + i + '"]');
       if (slot) { slot.classList.remove('atk'); void slot.offsetWidth; slot.classList.add('atk'); }
-      await FX.spell(h.el, slot, enemyEl(t));
-      if (dmg > 0) { sfx('hit', h.el); if (crit) sfx('crit'); }
-      await hitEnemy(t, dmg, D.EL[h.el].color, kind);
+      for (var ti = 1; ti < targets.length; ti++) FX.spell(h.el, slot, enemyEl(targets[ti]));
+      await FX.spell(h.el, slot, enemyEl(targets[0]));
+      for (ti = 0; ti < targets.length; ti++) {
+        var tt = targets[ti]; if (tt.hp <= 0) continue;
+        var em = elemMult(h.el, tt.el); if (pierce && em < 1) em = 1;
+        var crit = Math.random() < h.crit + (pierce ? 0.25 : 0);
+        var dmg = raw * em * (crit ? 1.5 : 1);
+        var kind = crit ? 'crit' : em > 1 ? 'weak' : em < 1 ? 'resist' : '';
+        if (vdp && ((tt.shieldT > 0 && n < tt.shield) || tt.barrierT > 0)) kind = 'void';
+        else if (tt.shieldT > 0 && n < tt.shield) { dmg = 0; kind = 'shield'; sfx('shield'); }
+        else if (tt.barrierT > 0) { dmg *= (1 - tt.barrier); if (!crit) kind = 'resist'; }
+        if (pierce && kind !== 'shield' && kind !== 'crit') kind = kind === 'void' ? 'void' : 'pierce';
+        LT.hits.push({ hero: h.id, el: h.el, target: tt.name, dmg: Math.round(dmg), kind: kind, mass: !!mass, two: !!two, vdp: vdp, pierce: pierce, crossN: crossN, targets: targets.length });
+        if (dmg > 0) { sfx('hit', h.el); if (crit) sfx('crit'); }
+        await hitEnemy(tt, dmg, D.EL[h.el].color, kind);
+      }
       await sleep(70);
     }
+    setTimeout(function () { renderPatStrip(true); }, 1600);
     await endOfTurn();
+  }
+  var lastTurn = null;
+  function patternEffects(pats, LT) {
+    var crosses = pats.filter(function (c) { return c.pat === 'cross'; });
+    if (crosses.length) {
+      var pct = crosses.some(function (c) { return c.t === 'heal'; }) ? 0.35 : 0.25;
+      B.dr = { pct: Math.max(pct, B.dr ? B.dr.pct : 0), t: 1 }; LT.dr = B.dr.pct;
+      FX.number($('#view-battle'), $('#hpbar'), '🛡 ' + Math.round(B.dr.pct * 100) + '% DR', 'buff');
+      renderHp();
+    }
+    if (pats.some(function (c) { return c.pat === 'lshape'; })) {
+      var t = currentTarget(), broke = 0;
+      aliveEnemies().forEach(function (e) {
+        if (e.barrierT > 0) {
+          if (e === t) { e.barrier = 0; e.barrierT = 0; } else e.barrier = e.barrier / 2;
+          broke++; FX.number($('#arena'), enemyEl(e), e === t ? 'BARRIER BROKEN!' : 'BARRIER HALVED', 'buff');
+        }
+      });
+      if (broke) { LT.broke = 'barrier'; sfx('crack'); }
+      else {
+        var lel = pats.filter(function (c) { return c.pat === 'lshape'; })[0].t, to = E.indexOf(lel), cleared = 0, now = performance.now();
+        if (to > 5) to = 0;
+        for (var r = 0; r < ROWS && cleared < 2; r++) for (var c = 0; c < COLS && cleared < 2; c++) if (grid[r][c] === JAM || grid[r][c] === POI) { grid[r][c] = to; flash[r + ',' + c] = now; cleared++; var q = cellClient(r, c); FX.burst(q.x, q.y, ['#ffffff', '#bff3ff'], 12, { speed: 4, layer: 'board' }); }
+        if (cleared) LT.broke = 'orbs:' + cleared;
+      }
+      renderEnemies();
+    }
   }
   async function hurtTeam(dmg, e) {
     dmg = Math.round(dmg);
+    if (B.dr && B.dr.t > 0) { dmg = Math.round(dmg * (1 - B.dr.pct)); FX.crossShield($('#hpbar'), B.dr.pct > 0.3); }
     B.hp = Math.max(0, B.hp - dmg); sfx('hurt');
     var el = enemyEl(e); if (el) { el.classList.remove('lunge'); void el.offsetWidth; el.classList.add('lunge'); }
     FX.shake($('#view-battle'), 7);
@@ -729,7 +802,7 @@
   async function endOfTurn() {
     B.turn++;
     B.team.forEach(function (h) { if (h && h.cd > 0) h.cd--; });
-    if (!aliveEnemies().length) { await sleep(380); await nextWave(); if (!B.over) phase = 'idle'; renderTeamRow(); return; }
+    if (!aliveEnemies().length) { if (B.dr) { B.dr = null; renderHp(); } await sleep(380); await nextWave(); if (!B.over) phase = 'idle'; renderTeamRow(); return; }
     for (var i = 0; i < B.enemies.length; i++) {
       var e = B.enemies[i]; if (e.hp <= 0) continue;
       e.cd--;
@@ -740,6 +813,7 @@
         if (B.hp <= 0) { defeat(); return; }
       }
     }
+    if (B.dr) { B.dr.t--; if (B.dr.t <= 0) B.dr = null; renderHp(); }
     B.enemies.forEach(function (e) {
       if (e.shieldT > 0) { e.shieldT--; if (!e.shieldT) e.shield = 0; }
       if (e.barrierT > 0) { e.barrierT--; if (!e.barrierT) e.barrier = 0; }
@@ -1058,11 +1132,13 @@
     } else bb.classList.add('hidden');
   }
   function renderHp() {
-    if (!B) { $('#hpfill').style.width = '100%'; $('#hptext').textContent = ''; return; }
+    if (!B) { $('#hpfill').style.width = '100%'; $('#hptext').textContent = ''; var bd0 = $('#drBadge'); if (bd0) { bd0.textContent = ''; bd0.className = ''; } $('#hpbar').classList.remove('dr'); return; }
     var p = B.hp / B.max;
     $('#hpfill').style.width = (p * 100) + '%';
     $('#hpfill').classList.toggle('low', p < 0.3);
     $('#hptext').textContent = fmt(B.hp) + ' / ' + fmt(B.max);
+    var bd = $('#drBadge'); if (bd) { bd.textContent = B.dr ? '🛡 ' + Math.round(B.dr.pct * 100) + '% DR' : ''; bd.className = B.dr ? 'on' : ''; }
+    $('#hpbar').classList.toggle('dr', !!B.dr);
   }
   function foil(st) { return ' foil' + Math.min(6, Math.max(3, st)); }
   function renderTeamRow() {
@@ -1240,8 +1316,30 @@
   save();
   requestAnimationFrame(frame);
 
+  var GUIDE = [
+    ['line4', '4-Line · TPA', 1, 4, [1, 1, 1, 1], '1.5× ATK and strikes up to 2 enemies. Stacks with TPA awakenings.'],
+    ['line5', '5-Line · Mass Sweep', 1, 5, [1, 1, 1, 1, 1], '1.75× ATK and a Mass Attack that hits every enemy.'],
+    ['line6', '6-Row · Full Sweep', 1, 6, [1, 1, 1, 1, 1, 1], '2.25× ATK and a Mass Attack. Stacks with Row Enhance awakenings.'],
+    ['cross', 'Cross (+)', 3, 3, [0, 1, 0, 1, 1, 1, 0, 1, 0], '2.5× ATK, multiplied again for every extra cross. Grants a 25% damage-reduction shield for 1 enemy turn (35% for a Heal cross).'],
+    ['lshape', 'L-Shape · Break', 3, 3, [1, 0, 0, 1, 0, 0, 1, 1, 1], '2× ATK. Strips the target’s Damage Barrier and halves the others. With no barriers, it clears up to 2 Jammer/Poison orbs.'],
+    ['tshape', 'T-Shape · Pierce', 3, 3, [1, 1, 1, 0, 1, 0, 0, 1, 0], '2× ATK and Armor Pierce: ignores elemental resistance and adds +25% crit chance.'],
+    ['box3x3', '3×3 Box · Void Pierce', 3, 3, [1, 1, 1, 1, 1, 1, 1, 1, 1], '3× ATK and Void Damage Pierce: that element ignores Combo Shields and Damage Barriers.'],
+    ['blob', 'Super Cluster (7+)', 3, 4, [1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0], '2× ATK and a Mass Attack for any connected match of 7+ orbs that isn’t a 3×3 box.']
+  ];
+  function patternGuide() {
+    var html = '<h2>✦ Match Patterns</h2><p class="hint">Shape your matches to trigger special effects. Exact shapes only; bigger shapes win.</p><div class="pguide">' +
+      GUIDE.map(function (g) {
+        var cells = g[4].map(function (v) { return '<i class="' + (v ? 'on' : '') + '"></i>'; }).join('');
+        return '<div class="pg p-' + g[0] + '"><div class="pgrid" style="grid-template-columns:repeat(' + g[3] + ',1fr);width:' + (g[3] * 14) + 'px">' + cells + '</div><div><b>' + g[1] + '</b><span class="ptag">' + PAT_INFO[g[0]].short + '</span><p>' + g[5] + '</p></div></div>';
+      }).join('') + '</div>' +
+      '<div class="pchainhelp"><b>Pattern Chains</b><p>Trigger 2 or more special patterns in one turn, including on skyfall cascades, to start a <b>Pattern Chain</b>. Each extra pattern adds +20% team damage: ×1.2 at Chain 2, ×1.4 at Chain 3, ×1.6 at Chain 4, and so on. Set ⚙ Settings → <i>Target pattern</i> to have the pather hunt for a shape or for chains.</p></div>' +
+      '<div class="modal-actions"><button id="pgClose">Got it</button></div>';
+    showModal(html, 'guide');
+    $('#pgClose').onclick = closeModal;
+  }
+  async function debugPlay() { if (!B || B.over) return null; phase = 'resolving'; await playTurn(); return lastTurn; }
   window.OrbSirens = { get state() { return S; }, get battle() { return B; }, get grid() { return grid; }, get phase() { return phase; }, rows: ROWS, cols: COLS, get dragPath() { return dragPath; }, get firstPass() { return firstPass; },
     autoBegin: autoBegin, autoStep: autoStep, autoPointer: autoPointer, autoRelease: autoRelease, autoAbort: autoAbort,
     get autoDriving() { return autoDrag; }, setIgnoreTimer: function (v) { ignoreTimer = !!v; }, moveTime: moveTime, teamInfo: teamInfo, findMatches: findMatches, save: save,
-    startBattle: startBattle, useSkill: useSkill, tryAutoSkill: tryAutoSkill, placeOrbs: placeOrbs, version: VERSION };
+    startBattle: startBattle, useSkill: useSkill, tryAutoSkill: tryAutoSkill, placeOrbs: placeOrbs, version: VERSION, patternGuide: patternGuide, debugPlay: debugPlay, get lastTurn() { return lastTurn; }, PAT_INFO: PAT_INFO };
 })();

@@ -1,10 +1,38 @@
-# Orb Sirens ♡ (v1.1)
+# Orb Sirens ♡ (v1.2)
 
 A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It is pure static HTML/CSS/JS with no build step and no installs, so it runs on GitHub Pages in any modern browser, desktop or phone.
 
 **Play:** https://0-ev3n0dd.github.io/orb-sirens/
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
+
+## v1.2: match patterns and Pattern Chains
+Shape your matches to trigger special effects. Only exact shapes count, and bigger shapes win.
+
+| Pattern | Shape | Effect |
+|---|---|---|
+| ⚡ 4-Line (TPA) | 4 in a straight line | 1.5× ATK; hits up to 2 enemies; stacks with TPA awakenings |
+| ➤ 5-Line (Mass Sweep) | 5 in a straight line | 1.75× ATK; Mass Attack |
+| ═ 6-Row (Full Sweep) | a full horizontal row | 2.25× ATK; Mass Attack; stacks with Row Enhance |
+| ✚ Cross | an exact 5-orb + | 2.5× ATK (multiplies per cross); 25% damage-reduction shield for the next enemy turn (35% for a Heal cross) |
+| ⌐ L-Shape (Break) | an exact 5-orb L (3 + 3 sharing a corner) | 2× ATK; strips the target's Damage Barrier and halves the others, or clears up to 2 Jammer/Poison orbs |
+| ⊤ T-Shape (Pierce) | an exact 5-orb T | 2× ATK; ignores elemental resistance; +25% crit chance |
+| ▦ 3×3 Box (Void Pierce) | an exact 3×3 square | 3× ATK; that element ignores Combo Shields and Damage Barriers |
+| ✸ Super Cluster | any connected 7+ (not a 3×3 box) | 2× ATK; Mass Attack |
+
+- **Pattern Chains:** trigger 2 or more patterns in one turn, including on cascades, and team damage gets +20% per extra pattern: ×1.2 at Chain 2, ×1.4 at Chain 3, and so on. A crackling energy tether links each pattern to the last, with a PATTERN CHAIN ×N banner and rising chimes.
+- **Visuals:** every pattern has its own effect:
+  - 4-Line: twin lightning prongs.
+  - 5-Line: a crescent wave across the arena.
+  - 6-Row: a full-width beam with edge shockwaves.
+  - Cross: a spinning star-cross with a hex shield over your HP bar.
+  - L-Shape: a 90° blade slash and shattering barrier shards.
+  - T-Shape: a hammer-slam shockwave and a laser spike.
+  - 3×3 Box: a prismatic cube implosion and a void flash.
+  - Super Cluster: a supernova ring.
+- **Callouts and HUD:** floating callouts appear over each shape, and a pattern/chain strip sits on the board.
+- **Pather:** the solver recognises every pattern and chain. A new **Target pattern** setting (Any/Auto, Cross, L, T, 5-Line, 6-Row, 3×3 Box, or Maximize Pattern Chains) tells it what to hunt for, and the prediction readout shows tags such as ✚Cross ⚡4L · Chain ×2.
+- **✦ Patterns** button: opens a visual guide to every shape and how chains work.
 
 ## v1.1: cinematic VFX overhaul
 - **VFX engine:** a layered, additive-blend, delta-time particle engine (board, arena, stage and overlay layers). It never blocks input, and the combo pather always stays on top while you drag.

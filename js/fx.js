@@ -1,4 +1,4 @@
-/* Orb Sirens v1.1 - cinematic VFX engine.
+/* Orb Sirens v1.2 - cinematic VFX engine.
    Layered canvases with additive blending and delta-time particle physics.
    Layers: arena (ambient realm life, behind enemies), board (detonations/trails, BELOW the SVG pather),
    stage (spells/wisps over arena + team, below the board), top (gacha / loot, above modals).
@@ -72,6 +72,7 @@ window.OSFX = (function () {
     if (L.parts.length > 1400 * Q() + 200) return null;
     p.x -= L.ox; p.y -= L.oy;
     if (p.x2 != null) { p.x2 -= L.ox; p.y2 -= L.oy; }
+    if (p.qx != null) { p.qx -= L.ox; p.qy -= L.oy; }
     p.vx = p.vx || 0; p.vy = p.vy || 0; p.g = p.g || 0; p.drag = p.drag == null ? 1 : p.drag;
     p.max = p.life = p.life || 0.6; p.t = 0; p.rot = p.rot || 0; p.vr = p.vr || 0; p.size = p.size || 4;
     p.c = p.c || '#ffffff';
@@ -198,6 +199,45 @@ window.OSFX = (function () {
           for (var j = 1; j < segs; j++) cx.lineTo(p.x + dx * j + rr(-jit, jit), p.y + dy * j + rr(-jit, jit));
           cx.lineTo(p.x2, p.y2); cx.stroke();
           cx.strokeStyle = '#ffffff'; cx.lineWidth = p.size * 0.35; cx.stroke(); cx.shadowBlur = 0; break;
+        case 'arc':
+          var gA = Math.min(1, k * 5), segA = 14, jA = p.jit == null ? 7 : p.jit;
+          cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.shadowColor = p.c; cx.shadowBlur = Q() >= 1 ? 18 : 0;
+          cx.beginPath();
+          for (var jq = 0; jq <= segA * gA; jq++) {
+            var u = jq / segA, v = 1 - u, qx = v * v * p.x + 2 * v * u * p.qx + u * u * p.x2, qy = v * v * p.y + 2 * v * u * p.qy + u * u * p.y2, jj = jq === 0 ? 0 : jA;
+            if (jq === 0) cx.moveTo(qx, qy); else cx.lineTo(qx + rr(-jj, jj), qy + rr(-jj, jj));
+          }
+          cx.strokeStyle = p.c; cx.lineWidth = p.size * (1 - k * 0.6); cx.stroke();
+          cx.strokeStyle = '#ffffff'; cx.lineWidth = p.size * 0.32 * (1 - k * 0.6); cx.stroke(); cx.shadowBlur = 0; break;
+        case 'poly':
+          var rp = p.r0 + (p.r1 - p.r0) * ease(k);
+          cx.save(); cx.translate(p.x, p.y); cx.rotate(p.rot); if (p.sy) cx.scale(1, p.sy);
+          cx.strokeStyle = p.c; cx.lineWidth = Math.max(0.6, p.size * (p.keep ? 1 : 1 - k * 0.8)); cx.shadowColor = p.c; cx.shadowBlur = Q() >= 1 ? 14 : 0;
+          cx.beginPath();
+          for (var q2 = 0; q2 <= p.sides; q2++) { var an = q2 / p.sides * TAU; if (q2 === 0) cx.moveTo(Math.cos(an) * rp, Math.sin(an) * rp); else cx.lineTo(Math.cos(an) * rp, Math.sin(an) * rp); }
+          if (p.fill) { cx.fillStyle = p.c; cx.globalAlpha = Math.min(1, a) * p.fill; cx.fill(); cx.globalAlpha = Math.min(1, a); }
+          cx.stroke(); cx.restore(); cx.shadowBlur = 0; break;
+        case 'cube':
+          var cs = p.r0 + (p.r1 - p.r0) * (p.implode ? k * k : ease(k)), ay = p.rot, ax = 0.62, V = [], vi;
+          for (vi = 0; vi < 8; vi++) {
+            var X = (vi & 1 ? 1 : -1) * cs, Y = (vi & 2 ? 1 : -1) * cs, Zz = (vi & 4 ? 1 : -1) * cs;
+            var X2 = X * Math.cos(ay) + Zz * Math.sin(ay), Z2 = -X * Math.sin(ay) + Zz * Math.cos(ay);
+            var Y2 = Y * Math.cos(ax) - Z2 * Math.sin(ax);
+            V.push([p.x + X2, p.y + Y2]);
+          }
+          var EDG = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+          cx.lineCap = 'round'; cx.shadowBlur = Q() >= 1 ? 16 : 0;
+          for (vi = 0; vi < EDG.length; vi++) {
+            var ce = p.cols[(vi + ((T * 8) | 0)) % p.cols.length]; cx.strokeStyle = ce; cx.shadowColor = ce; cx.lineWidth = p.size;
+            cx.beginPath(); cx.moveTo(V[EDG[vi][0]][0], V[EDG[vi][0]][1]); cx.lineTo(V[EDG[vi][1]][0], V[EDG[vi][1]][1]); cx.stroke();
+          }
+          cx.shadowBlur = 0;
+          cx.globalAlpha = Math.min(1, a) * 0.5; cx.drawImage(glow(p.cols[0]), p.x - cs * 1.6, p.y - cs * 1.6, cs * 3.2, cs * 3.2); break;
+        case 'hbeam':
+          var hb = p.size * Math.sin(Math.PI * Math.min(1, k * 1.1 + 0.04)), gh = cx.createLinearGradient(0, p.y - hb, 0, p.y + hb);
+          gh.addColorStop(0, p.c + '00'); gh.addColorStop(0.3, p.c); gh.addColorStop(0.5, '#ffffff'); gh.addColorStop(0.7, p.c); gh.addColorStop(1, p.c + '00');
+          var wx = Math.min(1, k * 3.5);
+          cx.fillStyle = gh; cx.fillRect(p.x, p.y - hb, (p.x2 - p.x) * wx, hb * 2); break;
         case 'proj':
           if (p.trail && p.trail.length > 4) {
             cx.lineCap = 'round'; cx.lineJoin = 'round';
@@ -488,7 +528,7 @@ window.OSFX = (function () {
     if (el) { var b = el.getBoundingClientRect(); x = b.left - cb.left + b.width / 2 + (R() * 30 - 15); y = b.top - cb.top + b.height * 0.35 + (R() * 14 - 7); }
     var d = document.createElement('div');
     d.className = 'dmgnum ' + (kind || '');
-    var tag = kind === 'crit' ? 'CRITICAL!' : kind === 'weak' ? 'WEAK!' : kind === 'resist' ? 'RESIST' : kind === 'shield' ? 'SHIELDED' : kind === 'heal' ? 'HEAL' : kind === 'poison' ? 'POISON' : '';
+    var tag = kind === 'crit' ? 'CRITICAL!' : kind === 'weak' ? 'WEAK!' : kind === 'resist' ? 'RESIST' : kind === 'shield' ? 'SHIELDED' : kind === 'heal' ? 'HEAL' : kind === 'poison' ? 'POISON' : kind === 'void' ? 'VOID PIERCE!' : kind === 'pierce' ? 'PIERCE!' : '';
     d.innerHTML = (tag ? '<i>' + tag + '</i>' : '') + '<b data-t="' + String(text).replace(/"/g, '') + '">' + text + '</b>';
     if (color) d.style.setProperty('--c', color);
     d.style.left = x + 'px'; d.style.top = y + 'px';
@@ -535,6 +575,111 @@ window.OSFX = (function () {
     if (r >= 4) ring(p.x, p.y, cols[0], p.w * 0.2, p.w * 1.6, 0.5, 4, 'top');
   }
 
+  // ---------------------------------------------------------------- v1.2 match-shape patterns
+  var PLABEL = { line4: '4-LINE TPA!', line5: '5-LINE MASS!', line6: '6-ROW SWEEP!', cross: 'CROSS ×2.5!', lshape: 'L-BREAK!', tshape: 'T-PIERCE!', box3x3: '3×3 VOID PIERCE!', blob: 'SUPER CLUSTER!' };
+  function farPair(pts) { var best = 0, A = pts[0], B2 = pts[0]; for (var i = 0; i < pts.length; i++) for (var j = i + 1; j < pts.length; j++) { var d = (pts[i].x - pts[j].x) * (pts[i].x - pts[j].x) + (pts[i].y - pts[j].y) * (pts[i].y - pts[j].y); if (d > best) { best = d; A = pts[i]; B2 = pts[j]; } } return [A, B2]; }
+  function boardRect() { var b = document.getElementById('boardWrap'); return b ? b.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight, width: innerWidth, height: innerHeight }; }
+  function pattern(id, pts, el, cell, c) {
+    var P = pal(el), br = boardRect(), i;
+    if (!pts || !pts.length) return;
+    c = c || pts[0];
+    if (id === 'line4') {
+      var fp = farPair(pts);
+      [[fp[0], fp[1]], [fp[1], fp[0]]].forEach(function (pr) {
+        var e = pr[0], o = pr[1], dx = e.x - o.x, dy = e.y - o.y, d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+        var tx = e.x + dx * cell * 3.2, ty = e.y + dy * cell * 3.2;
+        add(boardL || layerOf('board'), { type: 'proj', x: e.x, y: e.y, size: cell * 0.16, c: hex(P[1]), life: 0.32, trail: [], tl: 10, pulse: true, path: function (k) { return { x: e.x + (tx - e.x) * k, y: e.y + (ty - e.y) * k }; } });
+        for (var b = 0; b < N(3); b++) add(layerOf('board'), { type: 'bolt', x: e.x, y: e.y, x2: e.x + dx * cell * rr(1.5, 3), y2: e.y + dy * cell * rr(1.5, 3) + rr(-cell * 0.4, cell * 0.4), size: 2.5, c: hex(P[1]), life: 0.25 + b * 0.05, jit: cell * 0.12 });
+        sparks(e.x, e.y, P, 10, 420, 'board', { dir: Math.atan2(dy, dx), spread: 0.5, g: 0 });
+      });
+      flash(c.x, c.y, P[1], cell * 1.6, 0.3, 'board');
+    } else if (id === 'line5') {
+      var fp5 = farPair(pts); ring(c.x, c.y, P[1], cell * 0.4, cell * 3.5, 0.5, 6, 'board');
+      add(layerOf('board'), { type: 'slash', x: fp5[0].x, y: fp5[0].y, x2: fp5[1].x, y2: fp5[1].y, size: cell * 0.18, c: hex(P[1]), life: 0.4 });
+      var ar = document.getElementById('arena'), ab = ar ? ar.getBoundingClientRect() : br;
+      for (i = 0; i < N(6); i++) (function (i) { setTimeout(function () {
+        var x = ab.left + ab.width * (0.08 + i * 0.17), y = ab.top + ab.height * 0.55;
+        add(stage, { type: 'crescent', x: x, y: y, r: ab.height * 0.42, a0: -1.3, sweep: 2.6, size: 10, c: hex(P[i % 2]), life: 0.45 });
+        sparks(x + ab.height * 0.35, y, P, 6, 360, 'stage', { dir: 0, spread: 0.8, g: 200 });
+      }, 120 + i * 55); })(i);
+    } else if (id === 'line6') {
+      var y6 = c.y;
+      add(layerOf('board'), { type: 'hbeam', x: br.left, y: y6, x2: br.right, size: cell * 0.62, c: hex(P[0]), life: 0.6 });
+      add(stage, { type: 'hbeam', x: 0, y: y6, x2: innerWidth, size: cell * 0.35, c: hex(P[1]), life: 0.55 });
+      [br.left + 4, br.right - 4].forEach(function (x) { add(stage, { type: 'ring', x: x, y: y6, r0: 4, r1: cell * 2.6, sy: 1.6, life: 0.55, size: 7, c: hex(P[1]) }); flash(x, y6, P[0], cell * 2, 0.4); sparks(x, y6, P, 16, 520, 'stage', { g: 300 }); });
+      rowSweep(y6, br.left, br.right, el, cell);
+    } else if (id === 'cross') {
+      add(layerOf('board'), { type: 'star', x: c.x, y: c.y, size: cell * 2.4, life: 0.7, c: '#ffffff', rot: 0, vr: 5 });
+      add(layerOf('board'), { type: 'star', x: c.x, y: c.y, size: cell * 1.9, life: 0.65, c: hex(P[0]), rot: Math.PI / 4, vr: -6 });
+      ring(c.x, c.y, P[1], cell * 0.3, cell * 2.6, 0.55, 6, 'board'); flash(c.x, c.y, P[0], cell * 2.2, 0.4, 'board');
+      sparks(c.x, c.y, P.concat(['#ffffff']), 22, 520, 'board', { g: 0 });
+      crossShield(document.getElementById('hpbar'), el === 'heal');
+    } else if (id === 'lshape') {
+      var rs = {}, cs2 = {}; pts.forEach(function (q) { rs[Math.round(q.y)] = (rs[Math.round(q.y)] || 0) + 1; cs2[Math.round(q.x)] = (cs2[Math.round(q.x)] || 0) + 1; });
+      var ry = +Object.keys(rs).filter(function (k) { return rs[k] === 3; })[0], cx0 = +Object.keys(cs2).filter(function (k) { return cs2[k] === 3; })[0];
+      var corner = { x: cx0, y: ry }, hEnd = pts.filter(function (q) { return Math.abs(q.y - ry) < 2; }).sort(function (a, b) { return Math.abs(b.x - cx0) - Math.abs(a.x - cx0); })[0], vEnd = pts.filter(function (q) { return Math.abs(q.x - cx0) < 2; }).sort(function (a, b) { return Math.abs(b.y - ry) - Math.abs(a.y - ry); })[0];
+      [[vEnd, corner, 0], [corner, hEnd, 90]].forEach(function (s2) { setTimeout(function () { add(layerOf('board'), { type: 'slash', x: s2[0].x, y: s2[0].y, x2: s2[1].x, y2: s2[1].y, size: cell * 0.2, c: hex(P[1]), life: 0.35 }); }, s2[2]); });
+      setTimeout(function () {
+        flash(corner.x, corner.y, '#ffffff', cell * 1.5, 0.25, 'board');
+        for (var q = 0; q < N(22); q++) { var an = R() * TAU, sp = rr(160, 480); add(stage, { type: 'shard', x: corner.x, y: corner.y, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp - 100, g: 700, drag: 0.96, size: rr(5, 11), c: pick(['#bff3ff', '#ffffff', hex(P[1])]), life: rr(0.5, 0.9), rot: R() * 6, vr: rr(-14, 14), src: false }); }
+      }, 180);
+    } else if (id === 'tshape') {
+      var rsT = {}; pts.forEach(function (q) { var k = Math.round(q.y); rsT[k] = (rsT[k] || 0) + 1; });
+      var csT = {}; pts.forEach(function (q) { var k = Math.round(q.x); csT[k] = (csT[k] || 0) + 1; });
+      var horiz = Object.keys(rsT).some(function (k) { return rsT[k] === 3; }) && Object.keys(csT).some(function (k) { return csT[k] === 3 && Object.keys(csT).length === 3; });
+      add(layerOf('board'), { type: 'ring', x: c.x, y: c.y, r0: 4, r1: cell * 3, sy: 0.45, life: 0.5, size: 9, c: hex(P[1]) });
+      add(layerOf('board'), { type: 'ring', x: c.x, y: c.y, r0: 4, r1: cell * 2.2, life: 0.4, size: 5, c: '#ffffff' });
+      flash(c.x, c.y, P[0], cell * 2.6, 0.35, 'board');
+      add(layerOf('board'), { type: 'beam', x: c.x, y: c.y + cell * 1.4, len: cell * 4, size: cell * 0.38, c: hex(P[1]), life: 0.55 });
+      add(stage, { type: 'beam', x: c.x, y: br.top + 4, len: br.top + 30, size: cell * 0.22, c: '#ffffff', life: 0.45 });
+      shake(document.getElementById('boardWrap'), 7);
+      void horiz;
+    } else if (id === 'box3x3') {
+      add(layerOf('board'), { type: 'cube', x: c.x, y: c.y, r0: cell * 1.9, r1: cell * 0.05, implode: true, life: 0.62, size: 3.5, rot: 0, vr: 9, cols: ['#ff8ac4', '#ffd54a', '#8af1ff', '#b38cff', '#9dff8a'] });
+      add(layerOf('board'), { type: 'poly', x: c.x, y: c.y, sides: 4, r0: cell * 2.4, r1: cell * 0.2, life: 0.6, size: 4, rot: Math.PI / 4, vr: -4, c: hex(P[1]) });
+      setTimeout(function () {
+        flash(c.x, c.y, '#ffffff', cell * 4, 0.45, 'board'); flash(c.x, c.y, '#b38cff', cell * 3, 0.5);
+        ring(c.x, c.y, '#ffffff', cell * 0.2, cell * 4.2, 0.55, 8, 'board'); ring(c.x, c.y, '#b38cff', cell * 0.2, cell * 5, 0.7, 5);
+        for (var q = 0; q < N(30); q++) { var an = R() * TAU, sp = rr(200, 620); add(stage, { type: 'shard', x: c.x, y: c.y, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, g: 300, drag: 0.95, size: rr(5, 12), c: pick(['#ff8ac4', '#ffd54a', '#8af1ff', '#b38cff', '#ffffff']), life: rr(0.5, 1), rot: R() * 6, vr: rr(-14, 14) }); }
+        shake(document.getElementById('boardWrap'), 9);
+      }, 560);
+    } else if (id === 'blob') {
+      for (i = 0; i < 3; i++) (function (i) { setTimeout(function () { ring(c.x, c.y, P[i % 3], cell * 0.3, cell * (3.2 + i), 0.6, 7 - i, 'board'); }, i * 90); })(i);
+      flash(c.x, c.y, P[0], cell * 3.2, 0.45, 'board'); flash(c.x, c.y, '#ffffff', cell * 1.4, 0.25, 'board');
+      pts.forEach(function (q) { sparks(q.x, q.y, P, 5, 480, 'board', { g: 100 }); });
+      burst(c.x, c.y, P.concat(['#ffffff']), 50, { speed: 8, star: true, g: 0.02 });
+    }
+  }
+  function tether(a, b, el, n) {
+    if (!a || !b) return;
+    var P = pal(el), dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d, L = layerOf('board');
+    var bend = Math.max(40, d * 0.45) * (R() < 0.5 ? 1 : -1);
+    for (var i = 0; i < Math.max(1, N(3)); i++) add(L, { type: 'arc', x: a.x, y: a.y, x2: b.x, y2: b.y, qx: (a.x + b.x) / 2 + nx * bend * (1 + i * 0.15), qy: (a.y + b.y) / 2 + ny * bend * (1 + i * 0.15), size: 5 + Math.min(6, n || 2) - i * 1.5, c: hex(i === 1 ? '#ffffff' : P[i % 2]), life: 0.55 + i * 0.08, jit: 6 + i * 3 });
+    flash(a.x, a.y, P[1], 60, 0.3, 'board'); flash(b.x, b.y, '#ffffff', 90, 0.35, 'board');
+    ring(b.x, b.y, P[1], 10, 120 + (n || 2) * 20, 0.45, 5, 'board');
+  }
+  function crossShield(barEl, healCross) {
+    if (!barEl) return;
+    var p = el2pt(barEl), c = healCross ? '#9dff8a' : '#8af1ff';
+    for (var i = 0; i < 3; i++) (function (i) { setTimeout(function () { add(stage, { type: 'poly', x: p.x, y: p.y, sides: 6, r0: p.w * 0.1, r1: p.w * (0.32 + i * 0.07), sy: 0.22, life: 0.9, size: 3, rot: 0, vr: 0.8, c: c, fill: 0.15 }); }, i * 120); })(i);
+    flash(p.x, p.y, c, p.w * 0.5, 0.5);
+  }
+  function callout(x, y, id, el, extra) {
+    var host = document.getElementById('patLayer'); if (!host) return null;
+    var hb = host.getBoundingClientRect(), d = document.createElement('div');
+    d.className = 'patcall p-' + id; d.style.left = (x - hb.left) + 'px'; d.style.top = (y - hb.top) + 'px';
+    d.style.setProperty('--c', pal(el)[0]); d.style.setProperty('--c2', pal(el)[1]);
+    d.innerHTML = '<b>' + (PLABEL[id] || id) + '</b>' + (extra ? '<i>' + extra + '</i>' : '');
+    host.appendChild(d); setTimeout(function () { d.remove(); }, 1500);
+    return d;
+  }
+  function chainBanner(n) {
+    var host = document.getElementById('patLayer'); if (!host) return;
+    var d = document.createElement('div'); d.className = 'chainban c' + Math.min(5, n);
+    d.innerHTML = '<small>PATTERN</small><b>CHAIN ×' + n + '!</b><i>DMG ×' + (1 + 0.2 * (n - 1)).toFixed(1) + '</i>';
+    host.appendChild(d); setTimeout(function () { d.remove(); }, 1400);
+  }
+
   // ---------------------------------------------------------------- quality setting
   function setQuality(v) {
     if (!QMAP[v]) return; quality = v;
@@ -554,6 +699,7 @@ window.OSFX = (function () {
   document.addEventListener('DOMContentLoaded', injectPanel);
 
   return {
+    pattern: pattern, tether: tether, crossShield: crossShield, callout: callout, chainBanner: chainBanner, PLABEL: PLABEL,
     burst: burst, burstAt: burstAt, ring: ring, flash: flash, star: star, sparks: sparks, shake: shake, hitStop: hitStop, number: number, banner: banner, cutIn: cutIn,
     trail: trail, detonate: detonate, tpa: tpa, rowSweep: rowSweep, wisp: wisp, charge: charge, fever: fever, orbWave: orbWave, nova: nova,
     spell: spell, slash: slash, healFx: healFx, ko: ko, loot: loot, bossAura: bossAura, impactFlash: impactFlash, ambient: ambient,
