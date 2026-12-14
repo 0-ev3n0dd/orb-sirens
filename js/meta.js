@@ -188,7 +188,7 @@
   var PITY = 50;
   function poolFor(b, r) {
     var featured = D.HEROES.filter(function (h) { return h.featured; }).map(function (h) { return h.id; });
-    return D.HEROES.filter(function (h) { return h.rarity === r && (b === 'featured' || featured.indexOf(h.id) < 0); });
+    return D.HEROES.filter(function (h) { return h.rarity === r && !h.excl && (b === 'featured' || featured.indexOf(h.id) < 0); });
   }
   function roll(b, forceMin) {
     var s = S(), x = Math.random(), r = x < 0.05 ? 5 : x < 0.35 ? 4 : 3;

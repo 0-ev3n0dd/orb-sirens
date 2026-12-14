@@ -8,7 +8,10 @@
   var COLS = 6, ROWS = 5;
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
-  var VERSION = '1.2';
+  var VERSION = '2.0';
+  var MODES = {};
+  function MM() { return B && MODES[B.mode]; }
+  var clouds = {};
   var HERO = {}; D.HEROES.forEach(function (h) { HERO[h.id] = h; });
   var BEATS = { fire: 'wood', wood: 'water', water: 'fire', light: 'dark', dark: 'light' };
   var CAP = { 3: 40, 4: 60, 5: 80, 6: 99 };
@@ -47,13 +50,23 @@
       quests: { day: '', list: [], p: {}, claimed: {} }, ach: {}, vault: { day: '', runs: 0 },
       opts: { autoRepeat: false, autoSkills: true, sort: 'rarity', filter: 'all' },
       stats: { maxCombo: 0, battles: 0, wins: 0, orbs: 0, bosses: 0, skills: 0, evos: 0 },
-      last: Date.now(), migratedFrom: null, created: Date.now()
+      last: Date.now(), migratedFrom: null, created: Date.now(),
+      raid: { tokens: 0, clears: {}, best: {}, week: '', loot: {}, heroes: {} },
+      wb: { day: '', att: 0, bonus: 0, dmg: 0, best: 0, claimed: {}, total: 0, kills: 0, runs: 0 },
+      tower: { best: 0, claimed: {}, sel: 1 },
+      exp: { slots: [], done: 0, seed: 1 },
+      ev: { coins: {}, cleared: {}, bought: {} },
+      story: { seen: {}, bonds: {} },
+      login: { day: '', n: 0, streak: 0, total: 0 },
+      arena: { day: '', tix: 5, pts: 0, wins: 0, best: 0, rivals: [] },
+      codex: { seen: {}, claimed: {} },
+      titles: {}, title: '', medals: 0, v2seen: false
     };
   }
   function fixSave(o) {
     var d = defaultSave(), k;
     for (k in d) if (o[k] === undefined) o[k] = d[k];
-    ['mats', 'upg', 'pity', 'opts', 'stats', 'vault', 'quests'].forEach(function (g) { for (var k2 in d[g]) if (o[g][k2] === undefined) o[g][k2] = d[g][k2]; });
+    ['mats', 'upg', 'pity', 'opts', 'stats', 'vault', 'quests', 'raid', 'wb', 'tower', 'exp', 'ev', 'story', 'login', 'arena', 'codex'].forEach(function (g) { if (!o[g] || typeof o[g] !== 'object') o[g] = JSON.parse(JSON.stringify(d[g])); for (var k2 in d[g]) if (o[g][k2] === undefined) o[g][k2] = d[g][k2]; });
     Object.keys(o.roster).forEach(function (id) {
       if (!HERO[id]) { delete o.roster[id]; return; }
       var e = o.roster[id], ne = newEntry(id);
@@ -124,7 +137,9 @@
   function gearBonus(e) {
     var b = { atk: 0, hp: 0, rcv: 0, crit: 0 };
     if (!e.eq) return b;
-    for (var s in e.eq) { var g = gearById(e.eq[s]); if (!g) continue; b[g.stat] += g.main; if (g.sub) b[g.sub.k] += g.sub.v; b.crit += g.crit || 0; }
+    var sets = {};
+    for (var s in e.eq) { var g = gearById(e.eq[s]); if (!g) continue; b[g.stat] += g.main; if (g.sub) b[g.sub.k] += g.sub.v; b.crit += g.crit || 0; if (g.set) sets[g.set] = (sets[g.set] || 0) + 1; }
+    if (D.SETS) for (var k in sets) { var sd = D.SETS[k]; if (sd) sd.bonus.forEach(function (bn) { if (sets[k] >= bn.n) for (var st in bn.s) b[st] += bn.s[st]; }); }
     return b;
   }
   function statsFor(id, e) {
@@ -192,7 +207,7 @@
   var phase = 'idle';
   var flash = {};
 
-  function randOrb() { return rnd(6); }
+  function randOrb() { var m = B && !B.over && MODES[B.mode]; if (m && m.orbPool) { var pl = m.orbPool(B); if (pl && pl.length) return pl[rnd(pl.length)]; } return rnd(6); }
   function newBoard(types) {
     for (var tries = 0; tries < 200; tries++) {
       for (var r = 0; r < ROWS; r++) {
@@ -424,6 +439,14 @@
       if (flash[k]) { var fp = (now - flash[k]) / 450; if (fp > 1) delete flash[k]; else rr = R * (1 + Math.sin(fp * Math.PI) * 0.28); }
       if (y > -cell) drawOrb(x, y, rr, t, a);
     }
+    for (var ck in clouds) {
+      var cp = ck.split(','), cx = (+cp[1] + 0.5) * cell, cy = (+cp[0] + 0.5) * cell;
+      var cg = ctx.createRadialGradient(cx, cy, cell * 0.1, cx, cy, cell * 0.62);
+      cg.addColorStop(0, 'rgba(70,60,95,.97)'); cg.addColorStop(1, 'rgba(30,22,48,.93)');
+      ctx.fillStyle = cg; ctx.fillRect(+cp[1] * cell, +cp[0] * cell, cell, cell);
+      ctx.fillStyle = 'rgba(220,210,255,.55)'; ctx.font = 'bold ' + Math.round(cell * 0.42) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('?', cx, cy + Math.sin(now / 400 + +cp[1]) * 2);
+    }
     if (phase === 'idle' || phase === 'dragging') FX.fever(0);
     if (held && dragging && grid[held.r]) {
       var cb = canvas.getBoundingClientRect();
@@ -532,6 +555,7 @@
     return { t: t };
   }
   function intentHtml(e) {
+    if (e.customIntent) return e.customIntent;
     var i = e.intent, a = e.atk;
     switch (i.t) {
       case 'atk': return '<span class="int atk">⚔ ' + fmt(a) + '</span>';
@@ -590,7 +614,7 @@
   }
   function moveTime() {
     var base = 4.5 + 0.3 * S.upg.time;
-    if (B && !B.over) return base + B.timeBonus;
+    if (B && !B.over) { var mm = MODES[B.mode], tt = base + B.timeBonus; return mm && mm.moveTime ? mm.moveTime(tt, B) : tt; }
     if (!S) return base;
     try { return base + buildTeam().te; } catch (e) { return base; }
   }
@@ -602,8 +626,10 @@
       if (S.vault.day !== today()) { S.vault.day = today(); S.vault.runs = 0; }
       if (S.vault.runs >= 3) { toast('The Vault is sealed until tomorrow.'); return; }
     }
-    closeModal(); clearRepeat();
-    var f = battleFloorValue(), W = makeWaves(sel.mode, f), T = buildTeam();
+    var CM = MODES[sel.mode];
+    if (CM && CM.canStart) { var err = CM.canStart(sel.floor); if (err) { toast(err); return; } }
+    closeModal(); clearRepeat(); clouds = {};
+    var f = CM ? CM.floorValue(sel.floor) : battleFloorValue(), W = CM ? CM.makeWaves(sel.floor, f) : makeWaves(sel.mode, f), T = buildTeam();
     B = { id: Date.now() + Math.random(), mode: sel.mode, floor: sel.floor, f: f, realm: W.realm, matEl: W.el, waves: W.waves, wave: 0, target: 0, over: false, gold: 0, xp: 0, turn: 0,
       team: T.team, leaders: T.leaders, rowAw: T.rowAw, timeBonus: T.te, autoHeal: T.autoHeal, best: 0, bossKills: 0 };
     B.max = B.team.reduce(function (s, h) { return s + (h ? h.hp : 0); }, 0);
@@ -614,7 +640,9 @@
     phase = 'idle';
     $('#boardOverlay').classList.add('hidden');
     $('#retreatBtn').classList.remove('hidden');
+    if (CM && CM.onStart) CM.onStart(B);
     renderBattle();
+    if (CM && CM.intro) CM.intro(B);
   }
   function aliveEnemies() { return B.enemies.filter(function (e) { return e.hp > 0; }); }
   function currentTarget() {
@@ -643,7 +671,9 @@
   async function hitEnemy(e, dmg, color, kind, ms) {
     dmg = Math.max(0, Math.round(dmg));
     if (e.hp <= 0) return;
+    if (e.invuln && dmg > 0) { dmg = 0; kind = 'shield'; FX.number($('#arena'), enemyEl(e), 'IMMUNE', 'shield'); }
     e.hp = Math.max(0, e.hp - dmg);
+    if (e.hpFloor && e.hp < e.hpFloor) e.hp = e.hpFloor;
     var el = enemyEl(e);
     if (el) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
     FX.number($('#arena'), el, fmt(dmg), kind, color);
@@ -653,6 +683,7 @@
       if (big) { FX.impactFlash(); await FX.hitStop(ms || 90); }
     }
     if (e.hp <= 0) {
+      if (MM() && MM().onKill) MM().onKill(e, B);
       var g = Math.round(14 * Math.pow(1.16, B.f - 1) * (e.boss ? 8 : 1) * goldMult());
       var xp = Math.round(16 * Math.pow(1.14, B.f - 1) * (e.boss ? 5 : 1));
       S.gold += g; B.gold += g; B.xp += xp;
@@ -667,6 +698,8 @@
   async function playTurn() {
     var combos = await resolveBoard();
     if (!B || B.over) { phase = 'idle'; return; }
+    B.lastCombos = combos; clouds = {};
+    var PM = MODES[B.mode];
     var n = combos.length, orbsCleared = 0;
     combos.forEach(function (c) { orbsCleared += c.n; });
     track('orbs', orbsCleared);
@@ -725,6 +758,7 @@
       var pierce = !!has.tshape, vdp = !!has.box3x3, mass = has.line5 || has.line6 || has.blob, two = has.line4;
       var targets = mass ? aliveEnemies() : two ? [t].concat(aliveEnemies().filter(function (e) { return e !== t; }).slice(0, 1)) : [t];
       var raw = h.atk * base * Math.pow(2.5, crossN) * cm * leadM * rowM * c7 * chM;
+      if (PM && PM.heroMult) { var hmul = PM.heroMult(h, n, combos, B); if (!hmul) continue; raw *= hmul; }
       var slot = document.querySelector('#teamRow .tslot[data-i="' + i + '"]');
       if (slot) { slot.classList.remove('atk'); void slot.offsetWidth; slot.classList.add('atk'); }
       for (var ti = 1; ti < targets.length; ti++) FX.spell(h.el, slot, enemyEl(targets[ti]));
@@ -803,8 +837,15 @@
     B.turn++;
     B.team.forEach(function (h) { if (h && h.cd > 0) h.cd--; });
     if (!aliveEnemies().length) { if (B.dr) { B.dr = null; renderHp(); } await sleep(380); await nextWave(); if (!B.over) phase = 'idle'; renderTeamRow(); return; }
+    var EM = MODES[B.mode];
+    if (EM && EM.beforeEnemies) {
+      await EM.beforeEnemies(B);
+      if (!B || B.over) return;
+      if (B.hp <= 0) { defeat(); return; }
+      if (!aliveEnemies().length) { await sleep(380); await nextWave(); if (!B.over) phase = 'idle'; renderTeamRow(); return; }
+    }
     for (var i = 0; i < B.enemies.length; i++) {
-      var e = B.enemies[i]; if (e.hp <= 0) continue;
+      var e = B.enemies[i]; if (e.hp <= 0 || e.noAct) continue;
       e.cd--;
       if (e.cd <= 0) {
         e.cd = e.cdMax;
@@ -820,6 +861,7 @@
     });
     renderEnemies(); renderTeamRow();
     FX.fever(0);
+    if (EM && EM.afterTurn) { await EM.afterTurn(B); if (!B || B.over) return; }
     phase = 'idle';
     save();
   }
@@ -941,6 +983,8 @@
   function victory() {
     B.over = true; phase = 'idle'; FX.fever(0);
     sfx('victory');
+    var VM = MODES[B.mode];
+    if (VM && VM.victory) { S.stats.wins++; track('win', 1); var vb = B; VM.victory(vb); save(); renderAll(); checkAch(); return; }
     var f = B.f, mode = B.mode, gems = 0, lines = [], first = false;
     if (mode === 'realm') {
       first = B.floor > S.highest;
@@ -996,6 +1040,7 @@
   }
   function defeat() {
     B.over = true; phase = 'idle';
+    var DM = MODES[B.mode]; if (DM && DM.defeat) { DM.defeat(B); save(); renderAll(); return; }
     sfx('defeat');
     var ups = grantXp(Math.round(B.xp / 2));
     save(); renderAll();
@@ -1127,8 +1172,8 @@
     if (boss) {
       bb.classList.remove('hidden');
       var p = boss.hp / boss.max, ph = p > 0.6 ? 1 : p > 0.3 ? 2 : 3;
-      bb.innerHTML = '<div class="bb-name"><b>' + boss.name + '</b> <small>' + boss.title + '</small><span class="ph">Phase ' + ph + '/3</span></div>' +
-        '<div class="bb-bar"><div class="bb-fill" style="width:' + (p * 100) + '%;background:linear-gradient(90deg,' + D.EL[boss.el].color + ',#fff0)"></div><i style="left:30%"></i><i style="left:60%"></i><span>' + fmt(boss.hp) + ' / ' + fmt(boss.max) + '</span></div>';
+      bb.innerHTML = '<div class="bb-name"><b>' + boss.name + '</b> <small>' + boss.title + '</small><span class="ph">' + (boss.phaseTxt || ('Phase ' + ph + '/3')) + '</span></div>' +
+        '<div class="bb-bar"><div class="bb-fill" style="width:' + (p * 100) + '%;background:linear-gradient(90deg,' + D.EL[boss.el].color + ',#fff0)"></div>' + (boss.ticks || [30, 60]).map(function (x) { return '<i style="left:' + x + '%"></i>'; }).join('') + '<span>' + fmt(boss.hp) + ' / ' + fmt(boss.max) + '</span></div>';
     } else bb.classList.add('hidden');
   }
   function renderHp() {
@@ -1162,6 +1207,7 @@
     });
   }
   function selLabel() {
+    if (MODES[sel.mode] && MODES[sel.mode].label) return MODES[sel.mode].label(sel.floor);
     if (sel.mode === 'abyss') return { title: 'Endless Abyss · Depth ' + sel.floor, realm: D.REALMS[(sel.floor - 1) % 5], boss: sel.floor % 5 === 0 };
     if (sel.mode === 'vault') { var el = ATTR[new Date().getDay() % 5]; return { title: 'Daily Vault · ' + D.EL[el].name + ' Essence', realm: D.REALMS[ATTR.indexOf(el)], boss: false }; }
     var r = realmOf(S.floor), fi = ((S.floor - 1) % 5) + 1;
@@ -1172,19 +1218,20 @@
     var vb = $('#view-battle');
     FX.ambient(realm.id);
     if (vb.dataset.bg !== realm.bg) { vb.dataset.bg = realm.bg; vb.style.setProperty('--bg', 'url("' + new URL(realm.bg, location.href).href + '")'); }
-    var lab = B ? (B.mode === 'abyss' ? 'Abyss · Depth ' + B.floor : B.mode === 'vault' ? 'Daily Vault' : B.realm.name + ' · ' + (((B.floor - 1) % 5) + 1) + '/5') : L.title;
+    var LM = MODES[sel.mode];
+    var lab = B && MODES[B.mode] ? MODES[B.mode].label(B.floor).title : B ? (B.mode === 'abyss' ? 'Abyss · Depth ' + B.floor : B.mode === 'vault' ? 'Daily Vault' : B.realm.name + ' · ' + (((B.floor - 1) % 5) + 1) + '/5') : L.title;
     $('#floorLabel').innerHTML = lab + ((B ? B.waves.length && B.waves[B.waves.length - 1][0].boss : L.boss) ? ' <span class="bosstag">BOSS</span>' : '');
-    $('#waveLabel').textContent = B ? 'Wave ' + (B.wave + 1) + '/' + B.waves.length + ' · Turn ' + (B.turn + 1) : (sel.mode === 'realm' ? 'Cleared ' + S.highest + '/25 floors' : sel.mode === 'abyss' ? 'Best depth ' + S.abyssBest : 'Runs left today: ' + (S.vault.day === today() ? 3 - S.vault.runs : 3));
+    $('#waveLabel').textContent = B ? 'Wave ' + (B.wave + 1) + '/' + B.waves.length + ' · Turn ' + (B.turn + 1) + (MODES[B.mode] && MODES[B.mode].waveExtra ? MODES[B.mode].waveExtra(B) : '') : LM ? (L.sub || '') : (sel.mode === 'realm' ? 'Cleared ' + S.highest + '/25 floors' : sel.mode === 'abyss' ? 'Best depth ' + S.abyssBest : 'Runs left today: ' + (S.vault.day === today() ? 3 - S.vault.runs : 3));
     var inB = B && !B.over;
-    $('#prevFloor').disabled = !!inB || sel.mode === 'vault' || (sel.mode === 'realm' ? S.floor <= 1 : sel.floor <= 1);
-    $('#nextFloor').disabled = !!inB || sel.mode === 'vault' || (sel.mode === 'realm' ? S.floor >= Math.min(25, S.highest + 1) : sel.floor >= S.abyssBest + 1);
+    $('#prevFloor').disabled = !!inB || sel.mode === 'vault' || !!LM || (sel.mode === 'realm' ? S.floor <= 1 : sel.floor <= 1);
+    $('#nextFloor').disabled = !!inB || sel.mode === 'vault' || !!LM || (sel.mode === 'realm' ? S.floor >= Math.min(25, S.highest + 1) : sel.floor >= S.abyssBest + 1);
     $('#repeatBtn').classList.toggle('on', !!S.opts.autoRepeat);
     $('#repeatBtn').textContent = '⟳ Repeat' + (S.opts.autoRepeat ? ' ON' : '');
     if (!B) {
       $('#boardOverlay').classList.remove('hidden');
       $('#ovTitle').textContent = L.title + (L.boss ? ' — Boss!' : '');
       var bossName = L.boss ? (sel.mode === 'realm' ? D.BOSSES[L.realm.boss].name + ', ' + D.BOSSES[L.realm.boss].title : 'A random Realm Boss') : '';
-      $('#ovSub').innerHTML = (bossName ? '<b class="bosstag">BOSS</b> ' + bossName + '<br>' : '') + 'Drag orbs to match 3+. Chain combos, ♥ heals, avoid ☠ poison.';
+      if (L.desc) $('#ovSub').innerHTML = L.desc + '<br><button class="small ghost" id="ovBack">↩ Back to Realms</button>'; else $('#ovSub').innerHTML = (bossName ? '<b class="bosstag">BOSS</b> ' + bossName + '<br>' : '') + 'Drag orbs to match 3+. Chain combos, ♥ heals, avoid ☠ poison.';
       var hs = helpers();
       $('#ovHelpers').innerHTML = '<small>Helper</small>' + hs.map(function (h, i) {
         return '<button class="hchip' + (S.helper === i ? ' on' : '') + '" data-h="' + i + '" title="' + leadDesc(h.id, h.e).replace(/"/g, '') + '">' + ART.portrait(HERO[h.id]) + '<span><b>' + HERO[h.id].name + '</b><i>' + HERO[h.id].lead.name + '</i></span></button>';
@@ -1197,6 +1244,7 @@
       $('#enemies').innerHTML = ''; $('#enemies').dataset.wave = '';
     }
     renderEnemies(); renderHp(); renderTeamRow();
+    Core.hooks.forEach(function (fn) { try { fn(B, sel); } catch (e) { console.warn(e); } });
   }
 
   // ================================================================ modal / toast / views
@@ -1207,7 +1255,7 @@
   var VIEWS = {}, currentView = 'battle';
   function switchView(v) {
     currentView = v;
-    ['battle', 'realms', 'heroines', 'summon', 'forge', 'quests'].forEach(function (x) { $('#view-' + x).classList.toggle('hidden', x !== v); });
+    ['battle', 'hub', 'realms', 'heroines', 'summon', 'forge', 'quests'].forEach(function (x) { $('#view-' + x).classList.toggle('hidden', x !== v); });
     $$('#tabs button').forEach(function (b) { b.classList.toggle('active', b.dataset.view === v); });
     if (v === 'battle') resize();
     renderAll();
@@ -1295,7 +1343,11 @@
     bondNeed: bondNeed, bondLine: bondLine, gainBond: gainBond, gearById: gearById, makeGear: makeGear, rollRarity: rollRarity, addGear: addGear, salvageValue: salvageValue,
     goldMult: goldMult, idleRate: idleRate, newEntry: newEntry, track: track, claimable: claimable, achValue: achValue, ensureQuests: ensureQuests, updateBadges: updateBadges, checkAch: checkAch,
     startBattle: startBattle, endBattleUI: endBattleUI, helpers: helpers, defaultSave: defaultSave, fixSave: fixSave, migrateV1: migrateV1, SAVE_KEY: SAVE_KEY, OLD_KEY: OLD_KEY, VERSION: VERSION,
-    heroModal: null
+    heroModal: null, hooks: [], MODES: MODES,
+    hurtTeam: hurtTeam, placeOrbs: placeOrbs, aliveEnemies: aliveEnemies, enemyEl: enemyEl, renderEnemies: renderEnemies, renderHp: renderHp, renderBattle: renderBattle, renderTeamRow: renderTeamRow,
+    mkEnemy: mkEnemy, scaleHp: scaleHp, scaleAtk: scaleAtk, grantXp: grantXp, buildTeam: buildTeam, defeatFn: function () { defeat(); }, victoryFn: function () { victory(); },
+    setClouds: function (list) { clouds = {}; (list || []).forEach(function (k) { clouds[k] = 1; }); }, get clouds() { return clouds; }, gearBonus: gearBonus,
+    get grid() { return grid; }, JAM: JAM, POI: POI, ROWS: ROWS, COLS: COLS, cellClient: cellClient, bossIntroFn: bossIntro, get phase() { return phase; }, set phase(v) { phase = v; }, clearRepeat: clearRepeat
   };
   window.OSCore = Core;
 
