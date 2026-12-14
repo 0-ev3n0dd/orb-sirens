@@ -1,10 +1,24 @@
-# Orb Sirens ♡ (v1.2)
+# Orb Sirens ♡ (v2.0)
 
 A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It is pure static HTML/CSS/JS with no build step and no installs, so it runs on GitHub Pages in any modern browser, desktop or phone.
 
 **Play:** https://0-ev3n0dd.github.io/orb-sirens/
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
+
+## v2.0: the Adventure Hub (content expansion)
+
+A new **✦ Hub** tab collects every new mode, with red dots when something is ready.
+
+- **⚔ Raids:** 4 tiers (Abyssal Reef, Ember Coliseum, Verdant Labyrinth, Eclipse Citadel) × 4 multi-phase bosses. Normal and Savage. Mechanics are telegraphed 1–3 turns ahead on a cast bar and the boss intent badge: tankbusters (make a Cross for 🛡 DR or keep HP high), raidwides, orb checks ("clear N Wood orbs or wipe"), combo checks, blinding clouds, orb seals, combo shields, barriers, add phases (boss immune), cinematic phase transitions and a hard enrage. Savage loot (Mythic set gear + Sigils) is locked weekly per encounter (resets Monday). Sigil shop, 4 gear sets with 2/3-piece bonuses, raid heroines, titles, best-turn records and a "Savage cleared" badge.
+- **☄ World Boss:** a shared daily HP pool that resets at local midnight, 3 attempts a day (+ bonus), 6–7 turn damage races, 6 personal damage milestones, medal shop, and a leaderboard of **simulated, local-only** rival hunters whose damage grows through the day. A different boss each weekday; weekends are Calamity bosses.
+- **🗼 Tower of Trials:** 120 floors with per-floor modifiers (no heal orbs, 3-second moves, single-element damage, combo gates, jammer rain, halved HP, toxic floors), bosses every 10 floors and milestone rewards.
+- **🧭 Expeditions:** 30 m–12 h idle missions that finish while the game is closed, with team-requirement bonuses.
+- **🎉 Events:** Winter Festival, Harvest Moon Matsuri and Starfall Gala rotate weekly by real date, each with 6 stages, a currency shop and an exclusive heroine.
+- **📜 Story:** 13 visual-novel chapters unlocked by realm and raid progress, plus a flirty bond story for every heroine (Bond 4).
+- **Also:** 📅 7-day login calendar, 🏟 Arena vs simulated rivals, 📖 Codex with completion rewards, titles, new quests and achievements.
+- **16 new heroines** (9 exclusive to raids, events, world boss and tower) and **12 new enemies**.
+- v1.2 saves migrate automatically.
 
 ## v1.2: match patterns and Pattern Chains
 Shape your matches to trigger special effects. Only exact shapes count, and bigger shapes win.

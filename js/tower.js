@@ -70,8 +70,9 @@
       if (B.tower.mods.indexOf('fragile') >= 0) { B.max = Math.round(B.max / 2); B.hp = B.max; }
       if (B.tower.mods.indexOf('poison') >= 0) setTimeout(function () { if (C.B === B) C.placeOrbs(C.POI, 6); }, 50);
     },
-    moveTime: function (t, B) { return B.tower.mods.indexOf('fast') >= 0 ? 3 : t; },
+    moveTime: function (t, B) { return B.tower && B.tower.mods.indexOf('fast') >= 0 ? 3 : t; },
     orbPool: function (B) {
+      if (!B.tower) return null;
       var m = B.tower.mods, p = [0, 1, 2, 3, 4, 5];
       if (m.indexOf('noheal') >= 0) p = [0, 1, 2, 3, 4];
       if (m.indexOf('jamrain') >= 0) p = p.concat([C.JAM]);
@@ -79,12 +80,12 @@
       return p;
     },
     heroMult: function (h, n, combos, B) {
-      var d = B.tower;
+      var d = B.tower; if (!d) return 1;
       if (d.mods.indexOf('elem') >= 0 && h.el !== d.el) return 0;
       if (d.mods.indexOf('combo') >= 0 && n < d.need) { if (!B.__gateMsg || B.__gateMsg !== B.turn) { B.__gateMsg = B.turn; FX.banner($('#boardWrap'), '<b>Combo Gate</b><small>' + n + '/' + d.need + ' combos: no damage</small>', 'warn', 900); } return 0; }
       return 1;
     },
-    waveExtra: function (B) { return ' · ' + B.tower.mods.map(function (k) { return MODS[k].icon; }).join(''); },
+    waveExtra: function (B) { return !B.tower ? '' : ' · ' + B.tower.mods.map(function (k) { return MODS[k].icon; }).join(''); },
     victory: function (B) {
       var s = S(), n = B.floor, first = n > s.tower.best, lines = [];
       if (first) { s.tower.best = n; s.stats.towerBest = Math.max(s.stats.towerBest || 0, n); }

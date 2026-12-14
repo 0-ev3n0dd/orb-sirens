@@ -34,8 +34,9 @@
   function today() { var d = new Date(M.now()); return BOSSES.filter(function (b) { return b.day === d.getDay(); })[0]; }
   function W() {
     var w = S().wb, k = M.dkey();
-    if (w.day !== k) { w.day = k; w.att = 0; w.bonus = 0; w.dmg = 0; w.claimed = {}; w.est = M.estDamage(); w.felled = false; }
+    if (w.day !== k) { w.day = k; w.att = 0; w.bonus = 0; w.dmg = 0; w.claimed = {}; w.est = Math.max(M.estDamage(), S().stats.dpt || 0); w.felled = false; }
     if (!w.est) w.est = M.estDamage();
+    if (w.est < (S().stats.dpt || 0)) w.est = S().stats.dpt;
     return w;
   }
   function boss() { return today(); }

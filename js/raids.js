@@ -22,7 +22,7 @@
   // ---------------------------------------------------------------- raid data
   function enc(id, name, title, el, hp, enrage, ult, m, phases) { return { id: id, name: name, title: title, el: el, hp: hp, enrage: enrage, ult: ult, m: m, phases: phases, art: 'assets/raids/' + id + '.jpg' }; }
   var TIERS = [
-    { id: 'reef', name: 'Abyssal Reef', el: 'water', bg: 'assets/bg/raid_reef.jpg', req: 8, f: [12, 17], set: 'reef', hero: 'nerissa', color: '#2b8cff',
+    { id: 'reef', name: 'Abyssal Reef', el: 'water', bg: 'assets/bg/raid_reef.jpg', req: 8, f: [12, 15], set: 'reef', hero: 'nerissa', color: '#2b8cff',
       blurb: 'A drowned palace of sirens. Teaches tankbusters, raidwides, orb checks and add phases.',
       encs: [
         enc('scylla', 'Scylla', 'Siren of the Sunken Reef', 'water', 14, 14, 'Song of Drowning',
@@ -39,7 +39,7 @@
           [{ at: 1, name: 'Audience with the Queen', tl: ['scep', 'decree', 'pearl', 'req'] }, { at: 0.7, name: 'Coral Court', adds: ['coral_knight', 'siren_shade'], addHp: 1.4, tl: ['court', 'scep', 'mist'] },
            { at: 0.4, name: 'Drowned Throne', tl: ['depth', 'decree', 'req', 'guard', 'scep'] }, { at: 0.15, name: 'Final Tide', tl: ['req', 'depth', 'decree', 'court'] }])
       ] },
-    { id: 'coliseum', name: 'Ember Coliseum', el: 'fire', bg: 'assets/bg/raid_coliseum.jpg', req: 13, f: [17, 22], set: 'coliseum', hero: 'valka', color: '#ff4d3a',
+    { id: 'coliseum', name: 'Ember Coliseum', el: 'fire', bg: 'assets/bg/raid_coliseum.jpg', req: 13, f: [17, 20], set: 'coliseum', hero: 'valka', color: '#ff4d3a',
       blurb: 'A blazing arena of champions. Shields, barriers, heal seals and brutal busters.',
       encs: [
         enc('brutus', 'Brutus', 'The Iron Bull', 'fire', 15, 14, 'Stampede of Iron',
@@ -56,7 +56,7 @@
           [{ at: 1, name: 'Opening Ceremony', tl: ['lash', 'verdict', 'ash', 'gala'] }, { at: 0.72, name: 'Gladiator Games', adds: ['flame_gladiator', 'flame_gladiator'], addHp: 1.4, tl: ['encore', 'lash', 'ash'] },
            { at: 0.42, name: 'Empress Ascendant', tl: ['seal', 'quench', 'verdict', 'gala', 'wall'] }, { at: 0.15, name: 'Coronation', tl: ['gala', 'quench', 'verdict', 'encore'] }])
       ] },
-    { id: 'labyrinth', name: 'Verdant Labyrinth', el: 'wood', bg: 'assets/bg/raid_labyrinth.jpg', req: 18, f: [22, 27], set: 'labyrinth', hero: 'sylvie', color: '#3fcf4a',
+    { id: 'labyrinth', name: 'Verdant Labyrinth', el: 'wood', bg: 'assets/bg/raid_labyrinth.jpg', req: 18, f: [22, 25], set: 'labyrinth', hero: 'sylvie', color: '#3fcf4a',
       blurb: 'A living maze. Blinding spores, poison, orb seals that set up your next check.',
       encs: [
         enc('mandragora', 'Mandragora', 'Root Shrieker', 'wood', 16, 15, 'Thousand Screams',
@@ -73,7 +73,7 @@
           [{ at: 1, name: 'Deep Roots', tl: ['branch', 'root', 'sap', 'bloom'] }, { at: 0.72, name: 'The Grove Wakes', adds: ['thorn_wolf', 'mandrake', 'thorn_wolf'], addHp: 1.2, tl: ['rings', 'branch', 'fog'] },
            { at: 0.42, name: 'Withering', tl: ['bark', 'ash', 'root', 'bloom', 'fog'] }, { at: 0.15, name: 'Ragnarok', tl: ['bloom', 'ash', 'root', 'rings'] }])
       ] },
-    { id: 'citadel', name: 'Eclipse Citadel', el: 'dark', bg: 'assets/bg/raid_citadel.jpg', req: 23, f: [27, 32], set: 'citadel', hero: 'nocturne', color: '#a24bff',
+    { id: 'citadel', name: 'Eclipse Citadel', el: 'dark', bg: 'assets/bg/raid_citadel.jpg', req: 23, f: [27, 30], set: 'citadel', hero: 'nocturne', color: '#a24bff',
       blurb: 'Light and dark collide. Every mechanic, stacked. The ultimate raid.',
       encs: [
         enc('seraphine', 'Seraphine', 'Sword of Dawn', 'light', 17, 15, 'Dawnbreaker',
@@ -115,6 +115,12 @@
   function lootReady(encObj) { return S().raid.loot[encObj.id] !== M.wkey(); }
   function tierSavageDone(ti) { return TIERS[ti].encs.every(function (e) { return cleared(e, true); }); }
   function recPower(ti, sav) { return Math.round(C.scaleAtk(TIERS[ti].f[sav ? 1 : 0]) * 60); }
+  // boss HP: tier baseline (item-level style) blended with the team's measured damage per turn, so a fight lasts ~7 turns (Normal) / ~10 (Savage) at par
+  function raidHp(t, ei, sav) {
+    var T = TIERS[t], e = T.encs[ei], base = C.scaleHp(T.f[sav ? 1 : 0]) * e.hp * (sav ? 1.15 : 1) * 4;
+    var dyn = (S().stats.dpt || 0) * (e.hp / 14) * (sav ? 10 : 7);
+    return Math.round(Math.min(base * 12, Math.max(base, dyn)));
+  }
   function nextReset() { return M.weekStart() + 7 * M.DAY; }
 
   // ---------------------------------------------------------------- battle mode
@@ -124,6 +130,7 @@
     makeWaves: function (c, f) {
       var d = decode(c), T = TIERS[d.t], e = T.encs[d.e];
       var boss = C.mkEnemy({ id: e.id, name: e.name, title: e.title + (d.sav ? ' · SAVAGE' : ''), el: e.el, art: e.art, hp: e.hp * (d.sav ? 1.15 : 1), atk: 1, cd: 1, pat: ['atk'] }, f, { hp: 1, atk: d.sav ? 1.3 : 1 }, true);
+      boss.hp = boss.max = raidHp(d.t, d.e, d.sav);
       return { waves: [[boss]], realm: M.realmFor(T.el, T.bg, T.name), el: e.el };
     },
     label: function (c) {
@@ -147,7 +154,7 @@
     beforeEnemies: async function (B) { await Mech.step(B); phaseDeco(B); },
     orbPool: function (B) { return Mech.orbPool(B); },
     onKill: function (e, B) { Mech.onKill(e, B); },
-    waveExtra: function (B) { var Mx = B.mech; return Mx ? ' · P' + (Mx.pi + 1) + '/' + Mx.phases.length + (Mx.enrage ? ' · Enrage T' + Mx.enrage : '') : ''; },
+    waveExtra: function () { return ''; },
     victory: function (B) {
       var d = B.raid, T = TIERS[d.t], e = T.encs[d.e], s = S(), k = key(e, d.sav), turns = B.turn, lines = [], extra = '', firstClear = !s.raid.clears[k];
       s.raid.clears[k] = (s.raid.clears[k] || 0) + 1;
@@ -269,5 +276,5 @@
       $$('[data-buy]').forEach(function (b) { b.onclick = function () { buy(b.dataset.buy); }; });
     }
   });
-  window.OSRaids = { TIERS: TIERS, code: code, decode: decode, key: key, lockReason: lockReason, lootReady: lootReady, setGear: setGear, guide: guide, setDiff: function (d) { diff = d; }, nextReset: nextReset };
+  window.OSRaids = { TIERS: TIERS, raidHp: raidHp, code: code, decode: decode, key: key, lockReason: lockReason, lootReady: lootReady, setGear: setGear, guide: guide, setDiff: function (d) { diff = d; }, nextReset: nextReset };
 })();

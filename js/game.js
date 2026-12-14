@@ -60,11 +60,12 @@
       login: { day: '', n: 0, streak: 0, total: 0 },
       arena: { day: '', tix: 5, pts: 0, wins: 0, best: 0, rivals: [] },
       codex: { seen: {}, claimed: {} },
-      titles: {}, title: '', medals: 0, v2seen: false
+      titles: {}, title: '', medals: 0, v2seen: true
     };
   }
   function fixSave(o) {
     var d = defaultSave(), k;
+    if (o.v2seen === undefined) o.v2seen = false;
     for (k in d) if (o[k] === undefined) o[k] = d[k];
     ['mats', 'upg', 'pity', 'opts', 'stats', 'vault', 'quests', 'raid', 'wb', 'tower', 'exp', 'ev', 'story', 'login', 'arena', 'codex'].forEach(function (g) { if (!o[g] || typeof o[g] !== 'object') o[g] = JSON.parse(JSON.stringify(d[g])); for (var k2 in d[g]) if (o[g][k2] === undefined) o[g][k2] = d[g][k2]; });
     Object.keys(o.roster).forEach(function (id) {
@@ -779,6 +780,8 @@
       }
       await sleep(70);
     }
+    var turnDmg = LT.hits.reduce(function (a, x) { return a + (x.dmg || 0); }, 0);
+    if (turnDmg > 0 && /^(realm|abyss|tower|vault|event)$/.test(B.mode)) S.stats.dpt = S.stats.dpt ? Math.round(S.stats.dpt * 0.9 + turnDmg * 0.1) : Math.round(turnDmg);
     setTimeout(function () { renderPatStrip(true); }, 1600);
     await endOfTurn();
   }
@@ -836,13 +839,13 @@
   async function endOfTurn() {
     B.turn++;
     B.team.forEach(function (h) { if (h && h.cd > 0) h.cd--; });
-    if (!aliveEnemies().length) { if (B.dr) { B.dr = null; renderHp(); } await sleep(380); await nextWave(); if (!B.over) phase = 'idle'; renderTeamRow(); return; }
+    if (!aliveEnemies().length) { if (B.dr) { B.dr = null; renderHp(); } await sleep(380); if (!B || B.over) return; await nextWave(); if (!B.over) phase = 'idle'; renderTeamRow(); return; }
     var EM = MODES[B.mode];
     if (EM && EM.beforeEnemies) {
       await EM.beforeEnemies(B);
       if (!B || B.over) return;
       if (B.hp <= 0) { defeat(); return; }
-      if (!aliveEnemies().length) { await sleep(380); await nextWave(); if (!B.over) phase = 'idle'; renderTeamRow(); return; }
+      if (!aliveEnemies().length) { await sleep(380); if (!B || B.over) return; await nextWave(); if (!B.over) phase = 'idle'; renderTeamRow(); return; }
     }
     for (var i = 0; i < B.enemies.length; i++) {
       var e = B.enemies[i]; if (e.hp <= 0 || e.noAct) continue;
