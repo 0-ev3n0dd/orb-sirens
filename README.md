@@ -92,6 +92,15 @@ Shape your matches to trigger special effects. Only exact shapes count, and bigg
 - **Combo pather and Auto:** the SVG path overlay stays visible while you drag. ⚡ Auto, Auto-play, speed and instant settings and the A/S hotkeys all still work. The solver accounts for TPA, rows, leader combo thresholds, combo shields and poison orbs.
 - **Saves:** v0.1–v0.5 saves migrate automatically to v1.0. The old save key is kept as a backup.
 
+## v2.1: Event multipliers and a bigger upgrade panel
+- **Event reward multiplier** (shown on the event screen, team select, and results; click the chip for a breakdown). Team bonuses add up to a +350% cap. The Festival Planner upgrade and the Grand Archive prestige then multiply that total.
+  - Exclusive heroine +30%, other featured heroine +12% (×1.5 as leader, ×0.5 as helper, +15% per awakening level).
+  - Event-element heroine +4% each. Featured Trio +15%. Perfect Theme +25%.
+  - Boost Charm +50% (consumed only on victory). Daily streak +3% per day, up to 7 days.
+  - Festival Fund shop upgrade +5% per level. Lucky Lanterns +5% event drops per level.
+- **Upgrade panel:** 4 tabs (Battle, Economy, Modes, Prestige) with 25 upgrades. Prestige upgrades cost gems, survive Rebirth, and unlock after 25 floors or one rebirth.
+- Saves from v2.0 migrate automatically.
+
 ## Files
 - `js/data.js`, `js/content.js`: heroines, leader skills, awakenings, bond lines, realms, enemies, bosses, gear and quests.
 - `js/game.js`: save and migration, board, battle engine and battle UI.
