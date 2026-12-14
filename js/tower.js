@@ -90,10 +90,10 @@
       var s = S(), n = B.floor, first = n > s.tower.best, lines = [];
       if (first) { s.tower.best = n; s.stats.towerBest = Math.max(s.stats.towerBest || 0, n); }
       C.track('tower', 1);
-      var g = Math.round(60 * Math.pow(1.16, B.f - 1) * C.goldMult()); s.gold += g;
+      var TM2 = C.modeMult('tower'), g = Math.round(60 * Math.pow(1.16, B.f - 1) * C.goldMult() * TM2); s.gold += g;
       lines.push(M.rw('gold', '+' + fmt(B.gold + g) + ' ●'));
-      if (first) { var gm = B.tower.boss ? 30 : 8; s.gems += gm; lines.push(M.rw('gems', '+' + gm + ' ◆ first clear')); }
-      var el = B.tower.enemyEl, mat = 3 + Math.floor(n / 6); s.mats[el] += mat; lines.push(M.rw('mat', '+' + mat + ' ' + D.EL[el].name + ' Essence', D.EL[el].color));
+      if (first) { var gm = Math.round((B.tower.boss ? 30 : 8) * TM2 * C.gemMult()); s.gems += gm; lines.push(M.rw('gems', '+' + gm + ' ◆ first clear')); }
+      var el = B.tower.enemyEl, mat = Math.round((3 + Math.floor(n / 6)) * TM2); s.mats[el] += mat; lines.push(M.rw('mat', '+' + mat + ' ' + D.EL[el].name + ' Essence', D.EL[el].color));
       var ms = MILESTONES[n] && !s.tower.claimed[n] ? claim(n) : null;
       if (ms) lines.push(M.rw('gems', '🏆 Milestone ' + n + ': ' + ms.join(', ')));
       var next = Math.min(TOP, n + 1);

@@ -741,3 +741,35 @@ html[data-vfx=reduced] .egg-wrap.holo .card::after{animation:none;opacity:.5}
 .v2news ul{text-align:left;font-size:13px;line-height:1.5;padding-left:18px}
 @media (max-width:420px){.hub-grid{grid-template-columns:1fr 1fr;gap:7px}.hub-card{min-height:84px}#castBar{font-size:11px}#castBar .cb-row.meta{font-size:10px}.wb-hero img{width:80px;height:80px}.wb-info b{font-size:18px}.raid-enc img{width:40px;height:40px}.vn-pic{width:150px;height:150px}}
 
+
+/* ================================================================ v2.1: event multipliers, upgrade tabs */
+.evm{display:flex;flex-direction:column;gap:2px;font-size:12px;margin:6px 0;text-align:left}
+.evm-row{display:flex;justify-content:space-between;gap:8px;padding:2px 8px;border-radius:7px;background:rgba(255,255,255,.05)}
+.evm-row b{color:#ffd54a;white-space:nowrap}.evm-row.head{opacity:.7}.evm-row.sub{background:rgba(255,255,255,.1)}
+.evm-row.tot{background:linear-gradient(90deg,rgba(255,213,74,.25),rgba(255,95,162,.15));font-weight:800}
+.evm-chip{display:inline-block;margin-top:4px;padding:2px 10px;border-radius:12px;background:linear-gradient(180deg,#ffd54a,#ff8a3d);color:#2a1200;font-weight:900;font-size:12px;box-shadow:0 0 10px rgba(255,170,60,.6)}
+.evm-chip i{font-style:normal;opacity:.7}
+.evm-panel{margin:8px 0}.evm-top{display:flex;justify-content:space-between;align-items:center}
+.evm-top small{display:block;font-size:10px;letter-spacing:1.5px;opacity:.75}
+.evm-big{font-size:34px;color:#ffd54a;text-shadow:0 0 14px rgba(255,170,60,.8);line-height:1;display:block}
+.evm-result{margin:8px 0;padding:6px 8px;border-radius:12px;background:rgba(0,0,0,.3);border:1px solid rgba(255,213,74,.4)}
+.evm-head{font-weight:900;color:#ffd54a;text-align:center}
+.fbadge{position:absolute;left:2px;bottom:16px;z-index:3;font-size:9px;font-weight:900;line-height:1.1;padding:1px 4px;border-radius:6px;background:linear-gradient(180deg,#ffd54a,#ff8a3d);color:#2a1200;box-shadow:0 0 6px rgba(255,170,60,.8);pointer-events:none;white-space:nowrap}
+.fbadge.ex{background:linear-gradient(180deg,#ff8ac4,#ff3b7a);color:#fff}
+.card,.tslot{position:relative}
+.ev-team{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#evTeamSlots{display:flex;gap:5px}
+#evTeamSlots .tslot{width:58px;height:58px;border-radius:12px;overflow:hidden;position:relative;flex:none}
+#evTeamSlots .tslot img,#evTeamSlots .tslot svg{width:100%;height:100%;object-fit:cover}
+#evTeamSlots .tslot.empty{background:rgba(255,255,255,.06);border:1px dashed var(--line)}
+#evTeamSlots .fbadge{bottom:2px;font-size:8px}
+.ev-team-ctl{display:flex;gap:5px;flex-wrap:wrap}
+.feat-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
+.feat{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--c);text-align:center}
+.feat.unowned{opacity:.6}.feat.on{box-shadow:0 0 12px var(--c);background:rgba(255,255,255,.12)}
+.feat small{font-size:10px;opacity:.85}.feat .mini-pic{width:52px;height:52px}
+.charm-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}.charm-row small{flex:1;min-width:140px;opacity:.8}
+.upg-tabs{margin-bottom:4px}.upg-tabs .pchip.aff{box-shadow:inset 0 0 0 1px #7dffb0,0 0 8px rgba(125,255,176,.5)}
+.upg-tabs small{opacity:.6}
+.upg .uico{width:26px;text-align:center;font-size:18px;flex:none}
+.upg.lock{opacity:.55}

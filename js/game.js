@@ -8,7 +8,8 @@
   var COLS = 6, ROWS = 5;
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
-  var VERSION = '2.0';
+  function offCap() { return (12 + (S.upg.offcap || 0)) * 3600; }
+  var VERSION = '2.1';
   var MODES = {};
   function MM() { return B && MODES[B.mode]; }
   var clouds = {};
@@ -45,7 +46,7 @@
       roster: { akane: newEntry('akane'), shizuku: newEntry('shizuku'), midori: newEntry('midori') },
       gear: [], gearSeq: 1,
       presets: [['akane', 'shizuku', 'midori', null, null], [null, null, null, null, null], [null, null, null, null, null]], pi: 0,
-      helper: 0, upg: { time: 0, gold: 0, idle: 0, hp: 0 },
+      helper: 0, upg: { time: 0, gold: 0, idle: 0, hp: 0, atk: 0, rcv: 0, crit: 0, combo: 0, chain: 0, skill: 0, xp: 0, offcap: 0, offrate: 0, evcur: 0, raidsig: 0, wbmed: 0, towerrw: 0, expspeed: 0, expslot: 0, gem: 0 }, pup: { forge: 0, hearth: 0, chrono: 0, archive: 0, dilate: 0 },
       pity: { featured: 0, standard: 0 }, pulls: 0,
       quests: { day: '', list: [], p: {}, claimed: {} }, ach: {}, vault: { day: '', runs: 0 },
       opts: { autoRepeat: false, autoSkills: true, sort: 'rarity', filter: 'all' },
@@ -55,7 +56,7 @@
       wb: { day: '', att: 0, bonus: 0, dmg: 0, best: 0, claimed: {}, total: 0, kills: 0, runs: 0 },
       tower: { best: 0, claimed: {}, sel: 1 },
       exp: { slots: [], done: 0, seed: 1 },
-      ev: { coins: {}, cleared: {}, bought: {} },
+      ev: { coins: {}, cleared: {}, bought: {}, perm: { cur: 0, drop: 0 }, charges: 0, arm: true, streak: { day: '', n: 0 }, best: {} },
       story: { seen: {}, bonds: {} },
       login: { day: '', n: 0, streak: 0, total: 0 },
       arena: { day: '', tix: 5, pts: 0, wins: 0, best: 0, rivals: [] },
@@ -67,7 +68,7 @@
     var d = defaultSave(), k;
     if (o.v2seen === undefined) o.v2seen = false;
     for (k in d) if (o[k] === undefined) o[k] = d[k];
-    ['mats', 'upg', 'pity', 'opts', 'stats', 'vault', 'quests', 'raid', 'wb', 'tower', 'exp', 'ev', 'story', 'login', 'arena', 'codex'].forEach(function (g) { if (!o[g] || typeof o[g] !== 'object') o[g] = JSON.parse(JSON.stringify(d[g])); for (var k2 in d[g]) if (o[g][k2] === undefined) o[g][k2] = d[g][k2]; });
+    ['mats', 'upg', 'pup', 'pity', 'opts', 'stats', 'vault', 'quests', 'raid', 'wb', 'tower', 'exp', 'ev', 'story', 'login', 'arena', 'codex'].forEach(function (g) { if (!o[g] || typeof o[g] !== 'object') o[g] = JSON.parse(JSON.stringify(d[g])); for (var k2 in d[g]) if (o[g][k2] === undefined) o[g][k2] = d[g][k2]; });
     Object.keys(o.roster).forEach(function (id) {
       if (!HERO[id]) { delete o.roster[id]; return; }
       var e = o.roster[id], ne = newEntry(id);
@@ -129,7 +130,14 @@
   function xpNeed(l) { return Math.round(30 * Math.pow(l, 1.6)); }
   function trainCost(l) { return Math.round(25 * Math.pow(1.15, l)); }
   function soulMult() { return 1 + 0.03 * S.souls; }
-  function goldMult() { return (1 + 0.25 * S.upg.gold) * (1 + 0.05 * S.souls); }
+  function U(k) { return (S && S.upg && S.upg[k]) || 0; }
+  function PU(k) { return (S && S.pup && S.pup[k]) || 0; }
+  function gemMult() { return 1 + 0.03 * U('gem'); }
+  function modeMult(kind) {
+    var u = kind === 'ev' ? 0.04 * U('evcur') : kind === 'raid' ? 0.04 * U('raidsig') : kind === 'wb' ? 0.04 * U('wbmed') : kind === 'tower' ? 0.05 * U('towerrw') : 0;
+    return (1 + u) * (1 + 0.1 * PU('archive'));
+  }
+  function goldMult() { return (1 + 0.25 * S.upg.gold) * (1 + 0.05 * S.souls) * (1 + 0.5 * PU('hearth')); }
   function idleRate() { return (0.3 + S.highest * 0.4 + S.abyssBest * 0.6) * (1 + 0.5 * S.upg.idle) * goldMult(); }
   function bondNeed(r) { return 3 + r * 2; }
   function gearById(gid) { for (var i = 0; i < S.gear.length; i++) if (S.gear[i].id === gid) return S.gear[i]; return null; }
@@ -146,12 +154,12 @@
   function statsFor(id, e) {
     var d = HERO[id];
     var lm = 1 + 0.1 * (e.lvl - 1), am = 1 + 0.15 * (e.aw || 0), em = Math.pow(1.25, (e.stars || d.rarity) - d.rarity), bm = 1 + 0.02 * ((e.bond || 1) - 1);
-    var g = gearBonus(e), m = lm * am * em * bm * soulMult();
+    var g = gearBonus(e), m = lm * am * em * bm * soulMult() * (1 + 0.1 * PU('forge'));
     return {
       hp: Math.round(d.hp * m * (1 + g.hp / 100) * (1 + 0.1 * S.upg.hp)),
-      atk: Math.round(d.atk * m * (1 + g.atk / 100)),
-      rcv: Math.round(d.rcv * m * (1 + g.rcv / 100)),
-      crit: 0.08 + g.crit / 100
+      atk: Math.round(d.atk * m * (1 + g.atk / 100) * (1 + 0.05 * U('atk'))),
+      rcv: Math.round(d.rcv * m * (1 + g.rcv / 100) * (1 + 0.08 * U('rcv'))),
+      crit: 0.08 + g.crit / 100 + 0.01 * U('crit')
     };
   }
   function heroStats(id) { return statsFor(id, S.roster[id]); }
@@ -607,14 +615,14 @@
     members.forEach(function (m) {
       var d = HERO[m.id], st = statsFor(m.id, m.e), atk = st.atk, hp = st.hp, rcv = st.rcv;
       leaders.forEach(function (L) { if (!L.el || L.el === d.el) { atk *= L.atk; hp *= L.hp; rcv *= L.rcv; } });
-      out[m.slot] = { id: m.id, el: d.el, atk: Math.round(atk), hp: Math.round(hp), rcv: Math.round(rcv), crit: st.crit, cd: Math.max(0, Math.ceil(d.skill.cd / 2) - sb), slot: m.slot, helper: m.helper, owner: m.owner,
+      out[m.slot] = { id: m.id, el: d.el, atk: Math.round(atk), hp: Math.round(hp), rcv: Math.round(rcv), crit: st.crit, cd: Math.max(0, Math.ceil(d.skill.cd / 2) - sb - U('skill')), slot: m.slot, helper: m.helper, owner: m.owner,
         tpa: awCount(m.aw, 'tpa'), c7: awCount(m.aw, 'combo7'), aw: m.aw };
     });
     for (var i = 0; i < 6; i++) if (!out[i]) out[i] = null;
     return { team: out, leaders: leaders, rowAw: rowAw, te: awCount(allAw, 'te') * 0.5 + time, autoHeal: awCount(allAw, 'heal') };
   }
   function moveTime() {
-    var base = 4.5 + 0.3 * S.upg.time;
+    var base = 4.5 + 0.3 * S.upg.time + 0.2 * PU('chrono');
     if (B && !B.over) { var mm = MODES[B.mode], tt = base + B.timeBonus; return mm && mm.moveTime ? mm.moveTime(tt, B) : tt; }
     if (!S) return base;
     try { return base + buildTeam().te; } catch (e) { return base; }
@@ -708,8 +716,8 @@
     if (n > B.best) B.best = n;
     if (n >= 7) track('combo7', 1);
     if (n >= 4) bigCombo(n);
-    var cm = 1 + 0.25 * Math.max(0, n - 1);
-    var pats = combos.filter(function (c) { return c.pat; }), chainN = pats.length, chM = chainM(chainN);
+    var cm = 1 + (0.25 + 0.01 * U('combo')) * Math.max(0, n - 1);
+    var pats = combos.filter(function (c) { return c.pat; }), chainN = pats.length, chM = chainM(chainN) * (chainN >= 2 ? 1 + 0.03 * U('chain') : 1);
     var LT = lastTurn = { combos: n, pats: pats.map(function (c) { return c.pat; }), chain: chainN >= 2 ? chainN : 0, chainM: chM, hits: [], dr: 0, broke: null };
     patternEffects(pats, LT);
     var colors = {}; combos.forEach(function (c) { if (ATTR.indexOf(c.t) >= 0) colors[c.t] = 1; });
@@ -937,7 +945,7 @@
   }
   function bondLine(id) { var e = S.roster[id], tier = e.bond <= 3 ? 0 : e.bond <= 7 ? 1 : 2; return HERO[id].lines[tier]; }
   function grantXp(total) {
-    var ups = [];
+    var ups = []; total = Math.round(total * (1 + 0.1 * U('xp')));
     team().forEach(function (id) {
       if (!id) return;
       var o = S.roster[id], cap = capOf(id); if (o.lvl >= cap) return;
@@ -997,7 +1005,7 @@
       if (B.floor > S.abyssBest) { S.abyssBest = B.floor; gems = B.floor % 5 === 0 ? 40 : 10; first = true; }
       S.abyssSel = B.floor + 1;
     } else if (mode === 'vault') { S.vault.runs++; track('vault', 1); }
-    S.gems += gems;
+    gems = Math.round(gems * gemMult()); S.gems += gems;
     var clearGold = Math.round(45 * Math.pow(1.16, f - 1) * goldMult() * (mode === 'vault' ? 4 : 1));
     S.gold += clearGold; B.gold += clearGold;
     var matN = mode === 'vault' ? 25 + Math.floor(S.highest * 1.5) : 2 + ((B.floor - 1) % 5) + B.bossKills * 10 + (mode === 'abyss' ? Math.floor(B.floor / 3) : 0);
@@ -1267,6 +1275,7 @@
   function renderAll() {
     renderTop(); renderBattle(); updateBadges();
     if (VIEWS[currentView]) VIEWS[currentView]();
+    Core.viewHooks.forEach(function (fn) { try { fn(currentView); } catch (e) { console.warn(e); } });
   }
   $$('#tabs button').forEach(function (b) { b.addEventListener('click', function () { sfx('click'); switchView(b.dataset.view); }); });
   $('#startBtn').onclick = function () { sfx('click'); startBattle(); };
@@ -1295,10 +1304,10 @@
   setInterval(save, 10000);
 
   function applyOffline() {
-    var secs = Math.min(OFFLINE_CAP, (Date.now() - (S.last || Date.now())) / 1000);
+    var secs = Math.min(offCap(), (Date.now() - (S.last || Date.now())) / 1000);
     lastTick = Date.now();
     if (secs < 60) return false;
-    var g = idleRate() * secs;
+    var g = idleRate() * secs * (1 + 0.1 * U('offrate')) * (1 + 0.25 * PU('dilate'));
     S.gold += g;
     var cleared = ATTR.filter(function (el, i) { return S.highest >= i * 5 + 1; });
     if (!cleared.length) cleared = ['fire'];
@@ -1311,7 +1320,7 @@
     var h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), cl = claimable();
     var lead = team()[0];
     showModal('<div class="result offline"><div class="rbanner">WELCOME BACK</div>' + (lead ? '<div class="ofl-pic">' + ART.portrait(HERO[lead]) + '</div><p class="bondline">“' + bondLine(lead) + '” <small>— ' + HERO[lead].name + '</small></p>' : '') +
-      '<p>Away for <b>' + (h ? h + 'h ' : '') + m + 'm</b>' + (secs >= OFFLINE_CAP ? ' (capped at 12h)' : '') + '. Your heroines ran the maid café:</p>' +
+      '<p>Away for <b>' + (h ? h + 'h ' : '') + m + 'm</b>' + (secs >= offCap() ? ' (capped at ' + Math.round(offCap() / 3600) + 'h)' : '') + '. Your heroines ran the maid café:</p>' +
       '<div class="rewards"><span class="rw gold">+' + fmt(g) + ' ●</span>' + matHtml + '</div>' +
       '<p class="hint">Idle rate ' + fmt(idleRate()) + ' ●/s · Daily Vault runs: ' + (S.vault.day === today() ? 3 - S.vault.runs : 3) + '/3' + (cl ? ' · ' + cl + ' reward(s) to claim in Quests' : '') + '</p>' +
       '<div class="modal-actions"><button id="oClose" class="big">Nice! ♡</button></div></div>');
@@ -1346,7 +1355,7 @@
     bondNeed: bondNeed, bondLine: bondLine, gainBond: gainBond, gearById: gearById, makeGear: makeGear, rollRarity: rollRarity, addGear: addGear, salvageValue: salvageValue,
     goldMult: goldMult, idleRate: idleRate, newEntry: newEntry, track: track, claimable: claimable, achValue: achValue, ensureQuests: ensureQuests, updateBadges: updateBadges, checkAch: checkAch,
     startBattle: startBattle, endBattleUI: endBattleUI, helpers: helpers, defaultSave: defaultSave, fixSave: fixSave, migrateV1: migrateV1, SAVE_KEY: SAVE_KEY, OLD_KEY: OLD_KEY, VERSION: VERSION,
-    heroModal: null, hooks: [], MODES: MODES,
+    heroModal: null, hooks: [], viewHooks: [], U: U, PU: PU, gemMult: gemMult, modeMult: modeMult, offCap: offCap, helperNow: function () { return curHelper(); }, MODES: MODES,
     hurtTeam: hurtTeam, placeOrbs: placeOrbs, aliveEnemies: aliveEnemies, enemyEl: enemyEl, renderEnemies: renderEnemies, renderHp: renderHp, renderBattle: renderBattle, renderTeamRow: renderTeamRow,
     mkEnemy: mkEnemy, scaleHp: scaleHp, scaleAtk: scaleAtk, grantXp: grantXp, buildTeam: buildTeam, defeatFn: function () { defeat(); }, victoryFn: function () { victory(); },
     setClouds: function (list) { clouds = {}; (list || []).forEach(function (k) { clouds[k] = 1; }); }, get clouds() { return clouds; }, gearBonus: gearBonus,

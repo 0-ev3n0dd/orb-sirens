@@ -114,7 +114,7 @@
     var rankBefore = rankOfYou();
     w.dmg += dmg; w.total = (w.total || 0) + dmg; if (dmg > w.best) w.best = dmg;
     var medals = Math.round(Math.min(80, 10 + Math.floor(dmg / w.est) * 2) * (boss().calamity ? 1.5 : 1));
-    s.medals += medals;
+    medals = Math.round(medals * C.modeMult('wb')); s.medals += medals;
     var lines = [M.rw('gems', '💥 ' + fmt(dmg) + ' damage'), M.rw('gems', '+' + medals + ' ☄ Medals')];
     if (why === 'kill') { w.kills = (w.kills || 0) + 1; w.felled = true; s.gems += 200; lines.push(M.rw('gems', 'FINAL BLOW +200 ◆')); M.giveTitle('wb_slayer', 'Calamity Slayer'); }
     grantMilestones(lines);

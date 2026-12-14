@@ -349,22 +349,14 @@
       return '<div class="quest' + (cl ? ' claimed' : done ? ' done' : '') + '"><div><b>' + q.name + '</b><div class="qbar"><i style="width:' + (p / q.need * 100) + '%"></i></div><small>' + fmt(p) + '/' + fmt(q.need) + '</small></div>' +
         '<button class="small" data-q="' + id + '"' + (done && !cl ? '' : ' disabled') + '>' + (cl ? 'Claimed' : '+' + q.gems + ' ◆') + '</button></div>';
     }).join('');
-    on('#questList [data-q]', function (n) { var q = D.QUESTS.filter(function (x) { return x.id === n.dataset.q; })[0]; if (s.quests.claimed[q.id]) return; s.quests.claimed[q.id] = 1; s.gems += q.gems; C.sfx('coin'); C.save(); C.renderAll(); });
+    on('#questList [data-q]', function (n) { var q = D.QUESTS.filter(function (x) { return x.id === n.dataset.q; })[0]; if (s.quests.claimed[q.id]) return; s.quests.claimed[q.id] = 1; s.gems += Math.round(q.gems * C.gemMult()); C.sfx('coin'); C.save(); C.renderAll(); });
     $('#achList').innerHTML = D.ACH.map(function (a) {
       var v = C.achValue(a.stat), done = v >= a.need, cl = s.ach[a.id];
       return '<div class="quest ach' + (cl ? ' claimed' : done ? ' done' : '') + '"><div><b>' + (cl ? '🏆 ' : '') + a.name + '</b><small>' + a.desc + ' · ' + fmt(Math.min(v, a.need)) + '/' + fmt(a.need) + '</small></div>' +
         '<button class="small" data-a="' + a.id + '"' + (done && !cl ? '' : ' disabled') + '>' + (cl ? 'Done' : '+' + a.gems + ' ◆') + '</button></div>';
     }).join('');
-    on('#achList [data-a]', function (n) { var a = D.ACH.filter(function (x) { return x.id === n.dataset.a; })[0]; if (s.ach[a.id] || C.achValue(a.stat) < a.need) return; s.ach[a.id] = 1; s.gems += a.gems; C.sfx('fanfare', 4); C.save(); C.renderAll(); });
-    $('#upgrades').innerHTML = UPGRADES.map(function (u) {
-      var l = s.upg[u.key], maxed = l >= u.max, cost = u.cost(l);
-      return '<div class="upg"><div><b>' + u.name + '</b> <span class="hint">Lv ' + l + '</span><br><small>' + (maxed ? 'MAX' : u.desc(l)) + '</small></div>' +
-        '<button class="small" data-u="' + u.key + '"' + (maxed || s.gold < cost ? ' disabled' : '') + '>' + (maxed ? 'MAX' : fmt(cost) + ' ●') + '</button></div>';
-    }).join('');
-    on('#upgrades [data-u]', function (b) {
-      var u = UPGRADES.filter(function (x) { return x.key === b.dataset.u; })[0], l = s.upg[u.key], cost = u.cost(l);
-      if (s.gold >= cost && l < u.max) { s.gold -= cost; s.upg[u.key]++; C.save(); C.renderAll(); C.toast(u.name + ' upgraded!'); }
-    });
+    on('#achList [data-a]', function (n) { var a = D.ACH.filter(function (x) { return x.id === n.dataset.a; })[0]; if (s.ach[a.id] || C.achValue(a.stat) < a.need) return; s.ach[a.id] = 1; s.gems += Math.round(a.gems * C.gemMult()); C.sfx('fanfare', 4); C.save(); C.renderAll(); });
+    if (window.OSUpg) window.OSUpg.render();
     var sg = soulsGain();
     $('#rebirthBox').innerHTML = '<p>Souls: <b>' + s.souls + '</b> (rebirths ' + s.rebirths + ') · each Soul Shard gives <b>+3% ATK/HP/RCV</b> and <b>+5% gold</b> forever.</p>' +
       '<p class="hint">Rebirth resets gold, upgrades, realm and Abyss progress. You keep heroines, levels, stars, bond, gear, gems and Essence.</p>' +
@@ -400,7 +392,7 @@
   }
   C.view('quests', renderQuests, function () {
     var s = S();
-    C.$$('#upgrades [data-u]').forEach(function (b) { var u = UPGRADES.filter(function (x) { return x.key === b.dataset.u; })[0]; b.disabled = s.upg[u.key] >= u.max || s.gold < u.cost(s.upg[u.key]); });
+    if (window.OSUpg) window.OSUpg.tick();
   });
   $('#exportSave').onclick = function () {
     C.save();

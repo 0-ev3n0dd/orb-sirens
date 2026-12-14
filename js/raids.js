@@ -176,6 +176,7 @@
         s.gems += 60; lines.push(M.rw('gems', '+60 ◆ first clear'));
         if (d.e === 3) { var hmsg = M.giveHero(T.hero); s.raid.heroes[T.hero] = 1; lines.push(M.rw('gems', '♡ ' + hmsg)); M.giveTitle('raid_' + T.id, T.name + ' Delver'); }
       }
+      tok = Math.round(tok * C.modeMult('raid'));
       s.raid.tokens += tok; if (tok) lines.unshift(M.rw('gems', '+' + tok + ' ✠ Raid Sigils'));
       var g2 = Math.round(80 * Math.pow(1.16, B.f - 1) * C.goldMult() * (d.sav ? 3 : 1.5)); s.gold += g2; lines.unshift(M.rw('gold', '+' + fmt(B.gold + g2) + ' ●'));
       lines.push(M.rw('', '⏱ ' + turns + ' turns' + (prevBest && turns < prevBest ? ' · NEW RECORD' : !prevBest ? ' · record set' : ' · best ' + prevBest)));

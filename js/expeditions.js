@@ -19,7 +19,7 @@
     { id: 'sky', name: 'Sky Citadel Recon', mins: 720, req: { el: 'light', n: 1, rarity: 5 }, desc: 'Fly over the Eclipse Citadel. Bring snacks.' }
   ];
   function mById(id) { return MISSIONS.filter(function (m) { return m.id === id; })[0]; }
-  function slotsMax() { return S().highest >= 15 ? 4 : 3; }
+  function slotsMax() { return (S().highest >= 15 ? 4 : 3) + C.U('expslot'); }
   function offered() {
     var R = M.rng(M.hash('exp:' + M.dkey())), ids = MISSIONS.map(function (m) { return m.id; }), out = [];
     while (out.length < 6) { var k = ids[Math.floor(R() * ids.length)]; if (out.indexOf(k) < 0) out.push(k); }
@@ -52,7 +52,7 @@
     var b = busyIds(); if (team.some(function (id) { return b[id] || !s.roster[id]; })) return 'A heroine is already away.';
     if (s.exp.slots.some(function (x) { return x.id === mid; })) return 'That mission is already running.';
     var bonus = meets(m.req, team);
-    s.exp.slots.push({ id: mid, team: team.slice(), start: t, end: t + m.mins * MIN, bonus: bonus, el: (HERO[team[0]] || {}).el || 'fire' });
+    s.exp.slots.push({ id: mid, team: team.slice(), start: t, end: t + Math.round(m.mins * MIN * (1 - 0.03 * C.U('expspeed'))), bonus: bonus, el: (HERO[team[0]] || {}).el || 'fire' });
     C.save(); return null;
   }
   function claim(i) {
@@ -91,7 +91,7 @@
     dot: function () { return readyCount() > 0 || S().exp.slots.length < slotsMax(); },
     render: function (host) {
       var s = S(), offer = offered();
-      host.innerHTML = '<div class="glass">Send heroines on timed missions. They keep going while the game is closed, so claim when you come back. Slots: <b>' + s.exp.slots.length + '/' + slotsMax() + '</b>' + (slotsMax() < 4 ? ' (4th slot at floor 15)' : '') + ' · completed ' + s.exp.done + '</div>' +
+      host.innerHTML = '<div class="glass">Send heroines on timed missions. They keep going while the game is closed, so claim when you come back. Slots: <b>' + s.exp.slots.length + '/' + slotsMax() + '</b>' + (S().highest < 15 ? ' (4th slot at floor 15)' : '') + (C.U('expspeed') ? ' · speed +' + 3 * C.U('expspeed') + '%' : '') + ' · completed ' + s.exp.done + '</div>' +
         '<h3>Active</h3><div class="exp-list">' + (s.exp.slots.length ? s.exp.slots.map(function (x, i) {
           var m = mById(x.id), done = M.now() >= x.end, p = Math.min(100, (M.now() - x.start) / (x.end - x.start) * 100);
           return '<div class="exp-row glass' + (done ? ' done' : '') + '"><div class="ar-team">' + x.team.map(M.heroPic).join('') + '</div><div class="ex-info"><b>' + m.name + (x.bonus ? ' <span class="xbonus">×1.5</span>' : '') + '</b><div class="ex-bar"><i style="width:' + p + '%"></i></div><small>' + (done ? 'Complete!' : '<span data-until="' + x.end + '">' + M.dur(x.end - M.now()) + '</span> left') + '</small></div>' +
