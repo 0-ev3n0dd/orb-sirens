@@ -403,6 +403,15 @@
   }
   function codexPct() { var L = codexLists(), s = S(), h = L.heroes.filter(function (x) { return s.roster[x.id]; }).length, f = L.foes.filter(function (x) { return s.codex.seen[x.id]; }).length; return { h: h, f: f, ht: L.heroes.length, ft: L.foes.length, pct: Math.floor((h + f) / (L.heroes.length + L.foes.length) * 100) }; }
   var CODEX_R = [{ p: 25, gems: 100 }, { p: 50, gems: 200 }, { p: 75, gems: 300 }, { p: 100, gems: 600, title: 'Siren Archivist' }];
+  function orbCodexHtml() {
+    var OB = window.OSOrbs; if (!OB) return '';
+    var fx = OB.ORDER.map(function (k) {
+      var src = OB.sources(k);
+      return '<div class="fxg"><img src="' + OB.icon(k, 44) + '" alt=""><div><b>' + OB.DEF[k].name + '</b><p>' + OB.DEF[k].desc + '</p><p class="hint">' + (src.length ? 'From: ' + src.join(', ') : 'From: awakenings, upgrades & skills') + '</p></div></div>';
+    }).join('');
+    var sky = D.ATTR.concat(['heal']).map(function (e) { var l = OB.skyHeroes(e); return l.length ? '<div class="fxg"><div><b style="color:' + D.EL[e].color + '">' + D.EL[e].name + ' skyfall</b><p class="hint">' + l.join(', ') + '</p></div></div>' : ''; }).join('');
+    return '<h3>Orb Effects</h3><div class="fxcodex">' + fx + '</div><h3>Skyfall Buffs &amp; Purity</h3><div class="fxcodex">' + sky + '<div class="fxg"><div><b>Jammer/Poison −</b><p class="hint">' + OB.cutHeroes().join(', ') + '</p></div></div></div>';
+  }
   page('codex', {
     name: 'Codex', icon: '📖', order: 80, color: '#8af1ff',
     sub: function () { var c = codexPct(); return c.pct + '% · ' + c.h + '/' + c.ht + ' heroines'; },
@@ -412,6 +421,7 @@
       host.innerHTML = '<div class="glass">Collection <b>' + c.pct + '%</b> · Heroines ' + c.h + '/' + c.ht + ' · Bestiary ' + c.f + '/' + c.ft + '</div><div class="chiprow">' +
         CODEX_R.map(function (r) { var ok = c.pct >= r.p, got = s.codex.claimed[r.p]; return '<button class="small' + (got ? ' ghost' : '') + '" data-cx="' + r.p + '"' + (!ok || got ? ' disabled' : '') + '>' + r.p + '% · ◆' + r.gems + (r.title ? ' + title' : '') + (got ? ' ✓' : '') + '</button>'; }).join('') + '</div>' +
         '<h3>Heroines</h3><div class="codex-grid">' + L.heroes.map(function (h) { var own = s.roster[h.id]; return '<div class="cx' + (own ? '' : ' unk') + '" title="' + h.name + ' · ' + h.title + (h.excl ? ' (' + h.excl + ' exclusive)' : '') + '">' + ART.portrait(h) + '<small>' + (own ? h.name : '???') + '</small>' + (h.excl ? '<i class="cx-ex">' + h.excl + '</i>' : '') + '</div>'; }).join('') + '</div>' +
+        orbCodexHtml() +
         '<h3>Bestiary</h3><div class="codex-grid foes">' + L.foes.map(function (f) { var seen = s.codex.seen[f.id]; return '<div class="cx' + (seen ? '' : ' unk') + '" title="' + (seen ? f.name : 'Unknown') + '"><img src="' + f.art + '" alt="" loading="lazy"><small>' + (seen ? f.name : '???') + '</small></div>'; }).join('') + '</div>';
       $$('[data-cx]').forEach(function (b) { b.onclick = function () { var r = CODEX_R.filter(function (x) { return x.p === +b.dataset.cx; })[0]; s.codex.claimed[r.p] = 1; s.gems += r.gems; if (r.title) giveTitle('codex', r.title); C.save(); C.renderAll(); C.toast('+' + r.gems + ' ◆'); }; });
     }

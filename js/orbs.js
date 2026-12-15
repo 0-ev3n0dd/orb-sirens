@@ -265,5 +265,27 @@
   });
   NEW.forEach(function (n) { var h = D.HEROES.filter(function (x) { return x.id === n.id; })[0]; if (h && !h.lines) h.lines = n.lines; });
 
-  window.OSOrbs = { KEYS: KEYS, ID: ID, K: K, DEF: DEF, ORDER: ORDER, WILD: WILD, drawFx: drawFx, drawWild: drawWild, drawTint: drawTint, icon: icon, vfxClear: vfxClear, describe: describe, RIDERS: RIDERS, NEW_IDS: NEW.map(function (n) { return n.id; }) };
+  // which heroines grant what (for the Codex and tooltips)
+  function sources(key) {
+    var out = [];
+    D.HEROES.forEach(function (h) {
+      var hit = (h.skill.fx || []).some(function (f) { return (f.k === 'orb' && f.fx === key) || (f.k === 'skyfx' && f.fx === key) || (f.k === 'wild' && key === 'wild'); }) || (h.lead && h.lead.skyfx && h.lead.skyfx.fx === key);
+      if (hit) out.push(h.name);
+    });
+    return out;
+  }
+  function skyHeroes(el) {
+    var out = [];
+    D.HEROES.forEach(function (h) {
+      var act = (h.skill.fx || []).some(function (f) { return f.k === 'sky' && f.el.indexOf(el) >= 0; }), lead = h.lead && h.lead.sky && h.lead.sky.el.indexOf(el) >= 0;
+      if (act) out.push(h.name + ' (skill)'); else if (lead) out.push(h.name + ' (leader)');
+    });
+    return out;
+  }
+  function cutHeroes() {
+    var out = [];
+    D.HEROES.forEach(function (h) { if ((h.skill.fx || []).some(function (f) { return f.k === 'cut'; }) || (h.lead && h.lead.cut)) out.push(h.name); });
+    return out;
+  }
+  window.OSOrbs = { KEYS: KEYS, ID: ID, K: K, DEF: DEF, ORDER: ORDER, WILD: WILD, drawFx: drawFx, drawWild: drawWild, drawTint: drawTint, icon: icon, vfxClear: vfxClear, describe: describe, sources: sources, skyHeroes: skyHeroes, cutHeroes: cutHeroes, RIDERS: RIDERS, NEW_IDS: NEW.map(function (n) { return n.id; }) };
 })();

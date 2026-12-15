@@ -107,3 +107,11 @@ Shape your matches to trigger special effects. Only exact shapes count, and bigg
 - `js/meta.js`: Realms, Heroines, Summon, Forge and Quests screens.
 - `js/audio.js`, `js/fx.js`: sound and visual effects.
 - `js/pather-*.js`, `js/auto.js`: combo pather (Web Worker beam search) and auto-move.
+
+## v2.2 - Skyfall control and effect orbs
+
+- **Skyfall buffs**: active skills (and many leaders / awakenings / upgrades) raise the chance that chosen elements fall, shown as chips with turns left under the enemy bar; new orbs spawned under a buff glow with the element tint. Capped at 60% total. Other skills cut jammer / poison / heal orbs.
+- **Effect orbs** (animated overlays + clear VFX): Enhanced, Locked, Bomb, Row/Column Spark, Combo+, Charge, Heal-burst, Shield, Cleanse, Golden, plus Prism (wild) orbs. Skills can create them and skyfall can enhance new orbs.
+- 5 new heroines (Saffron, Perla, Juniper, Prisma, Morrigan), new awakenings, 3 battle upgrades + 1 prestige upgrade.
+- The Combo Pather and Auto understand effect orbs and prism wilds. Raid / world boss / tower checks ignore Combo+ extras and Prism orbs.
+- See the in-game Codex ("Orb Effects") and Pattern Guide for numbers.

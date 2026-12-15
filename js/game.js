@@ -359,7 +359,7 @@
       for (r = ROWS - 1; r >= 0; r--) if (grid[r][c] == null) nulls.push(r);
       var missing = nulls.length;
       nulls.forEach(function (r2, k) {
-        var tt = randOrb(true); grid[r2][c] = tt; fxg[r2][c] = rollFx(tt);
+        var hk = window.__osFill, tt = hk ? hk(r2, c) : randOrb(true); grid[r2][c] = tt; fxg[r2][c] = hk ? 0 : rollFx(tt);
         bt[r2][c] = (tt <= 5 && sw.w[tt] > 0) ? now : 0;
         fall[r2][c] = missing * cell + 6 + k * 4; fv[r2][c] = cell * 0.0015;
       });
@@ -980,7 +980,7 @@
       }
       await sleep(70);
     }
-    LT.fx = { extra: n - nRaw, enh: TF.enh, chg: TF.chg, hb: TF.hb, shd: TF.shd, cln: TF.cln, gld: TF.gld, blast: TF.blast, bombs: TF.bombs, nRaw: nRaw };
+    LT.fx = { extra: n - nRaw, enh: TF.enh, chg: TF.chg, hb: TF.hb, shd: TF.shd, cln: TF.cln, gld: TF.gold, blast: TF.blast, bombs: TF.bombs, nRaw: nRaw };
     var turnDmg = LT.hits.reduce(function (a, x) { return a + (x.dmg || 0); }, 0);
     if (turnDmg > 0 && /^(realm|abyss|tower|vault|event)$/.test(B.mode)) S.stats.dpt = S.stats.dpt ? Math.round(S.stats.dpt * 0.9 + turnDmg * 0.1) : Math.round(turnDmg);
     setTimeout(function () { renderPatStrip(true); }, 1600);
