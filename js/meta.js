@@ -335,12 +335,7 @@
   C.view('forge', renderForge);
 
   // ================================================================ quests / upgrades / rebirth / settings
-  var UPGRADES = [
-    { key: 'time', name: 'Steady Hands', desc: function (l) { return 'Orb move time +' + (0.3 * l).toFixed(1) + 's → +' + (0.3 * (l + 1)).toFixed(1) + 's'; }, cost: function (l) { return Math.round(120 * Math.pow(2.2, l)); }, max: 10 },
-    { key: 'gold', name: 'Tip Jar', desc: function (l) { return 'All gold +' + (25 * l) + '% → +' + (25 * (l + 1)) + '%'; }, cost: function (l) { return Math.round(150 * Math.pow(2, l)); }, max: 60 },
-    { key: 'idle', name: 'Maid Café Franchise', desc: function (l) { return 'Idle gold +' + (50 * l) + '% → +' + (50 * (l + 1)) + '%'; }, cost: function (l) { return Math.round(200 * Math.pow(2.1, l)); }, max: 60 },
-    { key: 'hp', name: 'Spa Day', desc: function (l) { return 'Team HP +' + (10 * l) + '% → +' + (10 * (l + 1)) + '%'; }, cost: function (l) { return Math.round(130 * Math.pow(2, l)); }, max: 60 }
-  ];
+
   function soulsGain() { var s = S(); return Math.floor((s.highest + 2 * s.abyssBest) / 5); }
   function renderQuests() {
     var s = S(); C.ensureQuests();

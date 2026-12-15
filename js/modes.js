@@ -212,7 +212,7 @@
           C.setClouds(cells.slice(0, m.n)); break;
         case 'check': case 'combos':
           var lc = B.lastCombos || [];
-          if (m.k === 'check') { cnt = 0; lc.forEach(function (x) { if (x.t === m.el) cnt += x.n; }); } else cnt = lc.length;
+          if (m.k === 'check') { cnt = 0; lc.forEach(function (x) { if (x.t === m.el) cnt += (x.nw != null ? x.nw : x.n); }); } else cnt = lc.length;
           pass = cnt >= m.need;
           if (pass) { M.passed++; C.sfx('crit'); FX.banner(arena, '<small>MECHANIC CLEARED</small><b>' + m.name + ' ✓ ' + cnt + '/' + m.need + '</b>', 'lead', 1100); }
           else {

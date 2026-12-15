@@ -1,15 +1,15 @@
 /* Orb Sirens v1.2 - core: save/migration, formulas, board, battle engine, battle rendering. */
 (function () {
   'use strict';
-  var D = window.OS_DATA, ART = window.OS_ART, AU = window.OSAudio, FX = window.OSFX;
+  var D = window.OS_DATA, ART = window.OS_ART, AU = window.OSAudio, FX = window.OSFX, OB = window.OSOrbs;
   var E = D.ELEMENTS; // 0 fire 1 water 2 wood 3 light 4 dark 5 heal 6 jammer 7 poison
   var ATTR = D.ATTR;
-  var JAM = 6, POI = 7;
+  var JAM = 6, POI = 7, WILD = 8, FXK = OB.K, FXID = OB.ID;
   var COLS = 6, ROWS = 5;
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
   function offCap() { return (12 + (S.upg.offcap || 0)) * 3600; }
-  var VERSION = '2.1';
+  var VERSION = '2.2';
   var MODES = {};
   function MM() { return B && MODES[B.mode]; }
   var clouds = {};
@@ -46,7 +46,7 @@
       roster: { akane: newEntry('akane'), shizuku: newEntry('shizuku'), midori: newEntry('midori') },
       gear: [], gearSeq: 1,
       presets: [['akane', 'shizuku', 'midori', null, null], [null, null, null, null, null], [null, null, null, null, null]], pi: 0,
-      helper: 0, upg: { time: 0, gold: 0, idle: 0, hp: 0, atk: 0, rcv: 0, crit: 0, combo: 0, chain: 0, skill: 0, xp: 0, offcap: 0, offrate: 0, evcur: 0, raidsig: 0, wbmed: 0, towerrw: 0, expspeed: 0, expslot: 0, gem: 0 }, pup: { forge: 0, hearth: 0, chrono: 0, archive: 0, dilate: 0 },
+      helper: 0, upg: { time: 0, gold: 0, idle: 0, hp: 0, atk: 0, rcv: 0, crit: 0, combo: 0, chain: 0, skill: 0, xp: 0, offcap: 0, offrate: 0, evcur: 0, raidsig: 0, wbmed: 0, towerrw: 0, expspeed: 0, expslot: 0, gem: 0, skyamp: 0, enhpow: 0, fxrate: 0 }, pup: { forge: 0, hearth: 0, chrono: 0, archive: 0, dilate: 0, fxplus: 0 },
       pity: { featured: 0, standard: 0 }, pulls: 0,
       quests: { day: '', list: [], p: {}, claimed: {} }, ach: {}, vault: { day: '', runs: 0 },
       opts: { autoRepeat: false, autoSkills: true, sort: 'rarity', filter: 'all' },
@@ -168,7 +168,7 @@
   function leadOf(id, e) {
     var d = HERO[id], L = d.lead, up = 1 + 0.15 * (((e && e.stars) || d.rarity) - d.rarity);
     function b(v) { return v ? 1 + (v - 1) * up : 1; }
-    return { name: L.name, el: L.el, atk: b(L.atk), hp: b(L.hp), rcv: b(L.rcv), combo: L.combo ? [L.combo[0], b(L.combo[1])] : null, rainbow: L.rainbow ? [L.rainbow[0], b(L.rainbow[1])] : null, time: (L.time || 0) * up };
+    return { name: L.name, el: L.el, atk: b(L.atk), hp: b(L.hp), rcv: b(L.rcv), combo: L.combo ? [L.combo[0], b(L.combo[1])] : null, rainbow: L.rainbow ? [L.rainbow[0], b(L.rainbow[1])] : null, time: (L.time || 0) * up, sky: L.sky || null, skyfx: L.skyfx || null, cut: L.cut || 0 };
   }
   function leadDesc(id, e) {
     var L = leadOf(id, e), parts = [], who = L.el ? D.EL[L.el].name : 'All';
@@ -180,6 +180,9 @@
     if (L.combo) parts.push('ATK ×' + L.combo[1].toFixed(2).replace(/\.?0+$/, '') + ' at ' + L.combo[0] + '+ combos');
     if (L.rainbow) parts.push('ATK ×' + L.rainbow[1].toFixed(2).replace(/\.?0+$/, '') + ' when ' + L.rainbow[0] + '+ colors are matched');
     if (L.time) parts.push('+' + L.time.toFixed(1) + 's move time');
+    if (L.sky) parts.push('Skyfall +' + L.sky.pct + '% ' + L.sky.el.map(function (e) { return D.EL[e].name; }).join('/') + ' orbs (always)');
+    if (L.skyfx) parts.push('+' + L.skyfx.pct + '% ' + OB.DEF[L.skyfx.fx].name + ' orb skyfall');
+    if (L.cut) parts.push('Enemy Jammer/Poison orbs -' + L.cut + '%');
     return parts.join('; ') + '.';
   }
   function elemMult(a, d) {
@@ -215,41 +218,119 @@
   var held = null, dragging = false, pointer = { x: 0, y: 0 }, moveStart = 0, moved = false;
   var phase = 'idle';
   var flash = {};
+  var fxg = [], bt = [], turnFx = null;   // effect-orb ids per cell (0 = none), buff-tint timestamps
 
-  function randOrb() { var m = B && !B.over && MODES[B.mode]; if (m && m.orbPool) { var pl = m.orbPool(B); if (pl && pl.length) return pl[rnd(pl.length)]; } return rnd(6); }
-  function newBoard(types) {
+  // ---------------------------------------------------------------- orb spawning, skyfall buffs and effect orbs (v2.2)
+  function modePool() { var m = B && !B.over && MODES[B.mode]; if (m && m.orbPool) { var pl = m.orbPool(B); if (pl && pl.length) return pl; } return [0, 1, 2, 3, 4, 5]; }
+  function skyAmp() { return 0.02 * U('skyamp'); }
+  function jpCut() { if (!B || B.over) return 0; var p = B.pass ? B.pass.cut : 0; (B.sky || []).forEach(function (b) { if (b.kind === 'cut' && b.what === 'jp') p += b.pct / 100; }); return Math.min(0.75, p); }
+  function healCut() { if (!B || B.over) return 0; var p = 0; (B.sky || []).forEach(function (b) { if (b.kind === 'cut' && b.what === 'heal') p += b.pct / 100; }); return Math.min(0.9, p); }
+  function skyWeights(pool) {
+    var w = {}, tot = 0, t;
+    if (!B || B.over) return { w: w, tot: 0 };
+    var amp = skyAmp();
+    function add(el, p) { var ti = E.indexOf(el); if (ti < 0 || ti > 5 || pool.indexOf(ti) < 0 || p <= 0) return; w[ti] = (w[ti] || 0) + p; }
+    if (B.pass) for (var el in B.pass.sky) add(el, B.pass.sky[el] + amp);
+    (B.sky || []).forEach(function (b) { if (b.kind === 'sky') b.el.forEach(function (e) { add(e, b.pct / 100 + amp); }); });
+    for (t in w) tot += w[t];
+    if (tot > FXK.skyCap) { for (t in w) w[t] *= FXK.skyCap / tot; tot = FXK.skyCap; }
+    return { w: w, tot: tot };
+  }
+  function randOrb(skyfall) {
+    var pool = modePool(), t;
+    if (skyfall && B && !B.over) {
+      var sw = skyWeights(pool);
+      if (sw.tot > 0 && Math.random() < sw.tot) {
+        var rr = Math.random() * sw.tot, acc = 0;
+        for (var k in sw.w) { acc += sw.w[k]; if (rr < acc) return +k; }
+      }
+      t = pool[rnd(pool.length)];
+      var hc = healCut(), jc = jpCut();
+      if (t === 5 && hc > 0 && Math.random() < hc) { var np = pool.filter(function (x) { return x !== 5; }); if (np.length) t = np[rnd(np.length)]; }
+      if ((t === JAM || t === POI) && jc > 0 && Math.random() < jc) { var np2 = pool.filter(function (x) { return x !== JAM && x !== POI; }); if (np2.length) t = np2[rnd(np2.length)]; }
+      return t;
+    }
+    return pool[rnd(pool.length)];
+  }
+  function fxChance(t) {
+    var m = {};
+    if (!B || B.over || t > 5) return m;
+    function add(k, p) { if (p > 0) m[k] = (m[k] || 0) + p; }
+    if (B.pass) for (var k in B.pass.skyfx) add(k, B.pass.skyfx[k]);
+    (B.sky || []).forEach(function (b) { if (b.kind === 'skyfx' && (!b.el || b.el.indexOf(E[t]) >= 0)) add(b.fx, b.pct / 100); });
+    return m;
+  }
+  function rollFx(t) {
+    var m = fxChance(t), tot = 0, k;
+    for (k in m) tot += m[k];
+    if (tot <= 0) return 0;
+    if (tot > 0.7) for (k in m) m[k] *= 0.7 / tot;
+    var r = Math.random(), acc = 0;
+    for (k in m) { acc += m[k]; if (r < acc) return k === 'spkr' && Math.random() < 0.5 ? FXID.spkc : FXID[k]; }
+    return 0;
+  }
+  function newBoard(types, keep) {
+    var locks = [];
+    if (keep) for (var r0 = 0; r0 < ROWS; r0++) for (var c0 = 0; c0 < COLS; c0++) if (fxg[r0] && grid[r0] && grid[r0][c0] != null && fxg[r0][c0] === 2) locks.push([r0, c0, grid[r0][c0]]);
     for (var tries = 0; tries < 200; tries++) {
       for (var r = 0; r < ROWS; r++) {
-        grid[r] = []; fall[r] = []; fv[r] = [];
+        grid[r] = []; fall[r] = []; fv[r] = []; fxg[r] = []; bt[r] = [];
         for (var c = 0; c < COLS; c++) {
           grid[r][c] = types ? E.indexOf(types[rnd(types.length)]) : randOrb();
-          fall[r][c] = 0; fv[r][c] = 0;
+          fall[r][c] = 0; fv[r][c] = 0; fxg[r][c] = 0; bt[r][c] = 0;
         }
       }
+      locks.forEach(function (L) { grid[L[0]][L[1]] = L[2]; fxg[L[0]][L[1]] = 2; });
       if (types || findMatches().length === 0) return;
     }
   }
   function findMatches() {
-    var m = [], r, c;
-    for (r = 0; r < ROWS; r++) { m[r] = []; for (c = 0; c < COLS; c++) m[r][c] = false; }
-    for (r = 0; r < ROWS; r++) for (c = 0; c < COLS - 2; c++) {
-      var t = grid[r][c];
-      if (t != null && t === grid[r][c + 1] && t === grid[r][c + 2]) m[r][c] = m[r][c + 1] = m[r][c + 2] = true;
-    }
-    for (c = 0; c < COLS; c++) for (r = 0; r < ROWS - 2; r++) {
-      var t2 = grid[r][c];
-      if (t2 != null && t2 === grid[r + 1][c] && t2 === grid[r + 2][c]) m[r][c] = m[r + 1][c] = m[r + 2][c] = true;
+    var m = [], gt = [], r, c, t, hasWild = false;
+    for (r = 0; r < ROWS; r++) { m[r] = []; gt[r] = []; for (c = 0; c < COLS; c++) { m[r][c] = false; gt[r][c] = -1; if (grid[r][c] === WILD) hasWild = true; } }
+    if (!hasWild) {
+      for (r = 0; r < ROWS; r++) for (c = 0; c < COLS - 2; c++) {
+        t = grid[r][c];
+        if (t != null && t === grid[r][c + 1] && t === grid[r][c + 2]) { m[r][c] = m[r][c + 1] = m[r][c + 2] = true; gt[r][c] = gt[r][c + 1] = gt[r][c + 2] = t; }
+      }
+      for (c = 0; c < COLS; c++) for (r = 0; r < ROWS - 2; r++) {
+        t = grid[r][c];
+        if (t != null && t === grid[r + 1][c] && t === grid[r + 2][c]) { m[r][c] = m[r + 1][c] = m[r + 2][c] = true; gt[r][c] = gt[r + 1][c] = gt[r + 2][c] = t; }
+      }
+    } else {
+      // Prism (wild) orbs join any element's run, but a run needs at least one real orb of that element
+      var okW = function (rr, cc, tt) { var v = grid[rr][cc]; return v === tt || (v === WILD && (gt[rr][cc] === -1 || gt[rr][cc] === tt)); };
+      for (t = 0; t < 6; t++) {
+        var s, real, q;
+        for (r = 0; r < ROWS; r++) {
+          c = 0;
+          while (c < COLS) {
+            if (!okW(r, c, t)) { c++; continue; }
+            s = c; real = 0;
+            while (c < COLS && okW(r, c, t)) { if (grid[r][c] === t) real++; c++; }
+            if (c - s >= 3 && real >= 1) for (q = s; q < c; q++) { m[r][q] = true; gt[r][q] = t; }
+          }
+        }
+        for (c = 0; c < COLS; c++) {
+          r = 0;
+          while (r < ROWS) {
+            if (!okW(r, c, t)) { r++; continue; }
+            s = r; real = 0;
+            while (r < ROWS && okW(r, c, t)) { if (grid[r][c] === t) real++; r++; }
+            if (r - s >= 3 && real >= 1) for (q = s; q < r; q++) { m[q][c] = true; gt[q][c] = t; }
+          }
+        }
+      }
     }
     var seen = {}, groups = [];
     for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) {
       if (!m[r][c] || seen[r + ',' + c]) continue;
-      var t3 = grid[r][c], stack = [[r, c]], cells = [];
+      var t3 = gt[r][c], stack = [[r, c]], cells = [];
       seen[r + ',' + c] = 1;
       while (stack.length) {
         var p = stack.pop(); cells.push(p);
         [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
           var nr = p[0] + d[0], nc = p[1] + d[1], k = nr + ',' + nc;
-          if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && m[nr][nc] && !seen[k] && grid[nr][nc] === t3) { seen[k] = 1; stack.push([nr, nc]); }
+          if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && m[nr][nc] && !seen[k] && gt[nr][nc] === t3) { seen[k] = 1; stack.push([nr, nc]); }
         });
       }
       var rc = {}, rows = 0; cells.forEach(function (x) { rc[x[0]] = (rc[x[0]] || 0) + 1; });
@@ -260,18 +341,31 @@
     return groups;
   }
   function gravity() {
+    var now = performance.now(), sw = skyWeights(modePool());
     for (var c = 0; c < COLS; c++) {
-      var write = ROWS - 1;
-      for (var r = ROWS - 1; r >= 0; r--) {
-        if (grid[r][c] != null) {
-          if (write !== r) { grid[write][c] = grid[r][c]; grid[r][c] = null; fall[write][c] = (write - r) * cell; fv[write][c] = cell * 0.0015; }
-          write--;
+      var wr = ROWS - 1, r;
+      var isLocked = function (rr) { return grid[rr][c] != null && fxg[rr][c] === 2; };
+      for (r = ROWS - 1; r >= 0; r--) {
+        if (isLocked(r) || grid[r][c] == null) continue;
+        while (wr >= 0 && isLocked(wr)) wr--;
+        if (wr !== r) {
+          grid[wr][c] = grid[r][c]; fxg[wr][c] = fxg[r][c]; bt[wr][c] = bt[r][c];
+          grid[r][c] = null; fxg[r][c] = 0; bt[r][c] = 0;
+          fall[wr][c] = (wr - r) * cell; fv[wr][c] = cell * 0.0015;
         }
+        wr--;
       }
-      var missing = write + 1;
-      for (var r2 = write; r2 >= 0; r2--) { grid[r2][c] = randOrb(); fall[r2][c] = missing * cell + 6 + (write - r2) * 4; fv[r2][c] = cell * 0.0015; }
+      var nulls = [];
+      for (r = ROWS - 1; r >= 0; r--) if (grid[r][c] == null) nulls.push(r);
+      var missing = nulls.length;
+      nulls.forEach(function (r2, k) {
+        var tt = randOrb(true); grid[r2][c] = tt; fxg[r2][c] = rollFx(tt);
+        bt[r2][c] = (tt <= 5 && sw.w[tt] > 0) ? now : 0;
+        fall[r2][c] = missing * cell + 6 + k * 4; fv[r2][c] = cell * 0.0015;
+      });
     }
   }
+
   function cellClient(r, c) {
     var b = canvas.getBoundingClientRect();
     return { x: b.left + (c + 0.5) * b.width / COLS, y: b.top + (r + 0.5) * b.height / ROWS };
@@ -291,22 +385,65 @@
       (k >= 2 ? '<span class="pchip chain">CHAIN ×' + k + ' · ×' + chainM(k).toFixed(1) + '</span>' : '');
     el.className = 'on' + (fade ? ' fade' : '');
   }
+  function newTF() { return { enh: {}, extra: 0, chg: 0, hb: 0, shd: 0, cln: 0, gld: 0, blast: {}, bombs: 0, gold: 0 }; }
+  function fxPop(r, c, text, color) {
+    var d = document.createElement('div'); d.className = 'fxpop'; d.textContent = text; d.style.color = color || '#fff';
+    d.style.left = ((c + 0.5) / COLS * 100) + '%'; d.style.top = ((r + 0.5) / ROWS * 100) + '%';
+    $('#comboLayer').appendChild(d); setTimeout(function () { d.remove(); }, 1100);
+  }
+  // cells destroyed by bomb / spark orbs among 'sources' (chains into other blasting orbs). Locked orbs are never blasted.
+  function blastSet(sources, skip) {
+    var out = [], seenB = {}, q = sources.slice(), guard = 0;
+    sources.forEach(function (p) { seenB[p[0] + ',' + p[1]] = 1; });
+    while (q.length && guard++ < 40) {
+      var p = q.shift(), f = fxg[p[0]][p[1]], area = [], rr, cc;
+      if (f === 3) { for (rr = p[0] - 1; rr <= p[0] + 1; rr++) for (cc = p[1] - 1; cc <= p[1] + 1; cc++) area.push([rr, cc]); }
+      else if (f === 4) { for (cc = 0; cc < COLS; cc++) area.push([p[0], cc]); }
+      else if (f === 5) { for (rr = 0; rr < ROWS; rr++) area.push([rr, p[1]]); }
+      area.forEach(function (a) {
+        if (a[0] < 0 || a[0] >= ROWS || a[1] < 0 || a[1] >= COLS) return;
+        var k = a[0] + ',' + a[1]; if (seenB[k] || skip[k]) return;
+        if (grid[a[0]][a[1]] == null || fxg[a[0]][a[1]] === 2) return;
+        seenB[k] = 1; out.push(a);
+        var fa = fxg[a[0]][a[1]]; if (fa === 3 || fa === 4 || fa === 5) q.push(a);
+      });
+    }
+    return out;
+  }
   async function resolveBoard() {
     var combos = [];
     turnPats = []; renderPatStrip();
+    turnFx = newTF();
+    var TF = turnFx;
     for (var guard = 0; guard < 40; guard++) {
       var groups = findMatches();
       if (guard === 0) firstPass = groups.length;
       if (!groups.length) break;
+      var passCells = {};
+      groups.forEach(function (g0) { g0.cells.forEach(function (p) { passCells[p[0] + ',' + p[1]] = 1; }); });
       for (var i = 0; i < groups.length; i++) {
         var g = groups[i];
-        combos.push({ t: E[g.t], n: g.cells.length, rows: g.rows, pat: g.pat });
+        var gs = { enh: 0, cmb: 0, chg: 0, hb: 0, shd: 0, cln: 0, gld: 0, wild: 0 }, srcB = [], fxCells = [];
+        g.cells.forEach(function (p) {
+          var f = fxg[p[0]][p[1]];
+          if (grid[p[0]][p[1]] === WILD) { gs.wild++; fxCells.push([p, 'wild']); }
+          if (f) {
+            fxCells.push([p, OB.KEYS[f]]);
+            if (f === 1) gs.enh++; else if (f === 6) gs.cmb++; else if (f === 7) gs.chg++; else if (f === 8) gs.hb++; else if (f === 9) gs.shd++; else if (f === 10) gs.cln++; else if (f === 11) gs.gld++;
+            else if (f === 3 || f === 4 || f === 5) srcB.push(p);
+          }
+        });
+        combos.push({ t: E[g.t], n: g.cells.length, nw: g.cells.length - gs.wild, wild: gs.wild, rows: g.rows, pat: g.pat, fx: gs });
+        if (gs.enh) TF.enh[E[g.t]] = (TF.enh[E[g.t]] || 0) + gs.enh;
+        if (gs.cmb && TF.extra < FXK.cmbMax) TF.extra++;
+        TF.chg += gs.chg; TF.hb += gs.hb; TF.shd += gs.shd;
         var now = performance.now();
         g.cells.forEach(function (p) { clearing[p[0] + ',' + p[1]] = now; });
         var cx = 0, cy = 0;
         g.cells.forEach(function (p) { cx += p[1]; cy += p[0]; });
-        comboPop((cx / g.cells.length + 0.5) * cell, (cy / g.cells.length + 0.5) * cell, combos.length);
-        sfx('combo', combos.length);
+        var shownCombo = combos.length + Math.min(FXK.cmbMax, TF.extra);
+        comboPop((cx / g.cells.length + 0.5) * cell, (cy / g.cells.length + 0.5) * cell, shownCombo);
+        sfx('combo', shownCombo);
         var elName = E[g.t], bR = canvas.getBoundingClientRect(), cw = bR.width / COLS;
         var cpts = g.cells.map(function (p) { return cellClient(p[0], p[1]); });
         var ctr = FX.detonate(cpts, elName, cw);
@@ -325,10 +462,48 @@
           if (elName === 'heal') FX.wisp(ctr, $('#hpbar'), 'heal', 60);
           else B.team.forEach(function (h, k) { if (h && h.el === elName) FX.wisp(ctr, document.querySelector('#teamRow .tslot[data-i="' + k + '"]'), elName, 40 + k * 50); });
         }
+        // ---- effect orbs cleared in this match
+        fxCells.forEach(function (x) { OB.vfxClear(x[1], cellClient(x[0][0], x[0][1]), cw, elName); });
+        if (gs.cmb) fxPop(Math.round(cy / g.cells.length), Math.round(cx / g.cells.length), '+1 COMBO', '#59f0d0');
+        if (B && gs.hb) FX.wisp(ctr, $('#hpbar'), 'heal', 90);
+        if (B && gs.chg) B.team.forEach(function (h, k) { if (h) FX.wisp(ctr, document.querySelector('#teamRow .tslot[data-i="' + k + '"]'), 'dark', 60 + k * 40); });
+        if (B && gs.cln) {
+          var want = Math.min(FXK.clnMax - TF.cln, FXK.clnN * gs.cln), done = 0;
+          for (var cr = 0; cr < ROWS && done < want; cr++) for (var cc2 = 0; cc2 < COLS && done < want; cc2++) {
+            if ((grid[cr][cc2] === JAM || grid[cr][cc2] === POI) && !passCells[cr + ',' + cc2]) {
+              grid[cr][cc2] = g.t; fxg[cr][cc2] = 0; flash[cr + ',' + cc2] = now; done++;
+              var qq = cellClient(cr, cc2); FX.burst(qq.x, qq.y, ['#e9fff7', '#ffffff', '#7ff0cf'], 12, { speed: 3.5, star: true, layer: 'board' }); FX.ring(qq.x, qq.y, '#e9fff7', cw * 0.2, cw * 1.2, 0.45, 3, 'board');
+            }
+          }
+          TF.cln += done; if (done) fxPop(Math.round(cy / g.cells.length), Math.round(cx / g.cells.length), 'CLEANSED ' + done, '#e9fff7');
+        }
+        if (B && gs.gld) {
+          var gg = Math.round(14 * Math.pow(1.16, B.f - 1) * goldMult() * FXK.gldGold) * gs.gld, gx = Math.round(16 * Math.pow(1.14, B.f - 1) * FXK.gldXp) * gs.gld;
+          S.gold += gg; B.gold += gg; B.xp += gx; TF.gold += gg; renderTop();
+          fxPop(Math.round(cy / g.cells.length), Math.round(cx / g.cells.length), '+' + fmt(gg) + ' ●', '#ffd23e');
+        }
+        var extraCells = srcB.length ? blastSet(srcB, passCells) : [];
+        if (srcB.length) {
+          TF.bombs += srcB.length;
+          srcB.forEach(function (p) {
+            var f = fxg[p[0]][p[1]], sc = cellClient(p[0], p[1]);
+            if (f === 4) FX.rowSweep(sc.y, bR.left, bR.right, 'light', cw);
+            else if (f === 5) { for (var rr2 = 0; rr2 < ROWS; rr2++) (function (rr3) { setTimeout(function () { var q = cellClient(rr3, p[1]); FX.sparks(q.x, q.y, ['#7fe9ff', '#ffffff'], 8, 380, 'board', { g: 0 }); FX.ring(q.x, q.y, '#7fe9ff', cw * 0.2, cw * 0.9, 0.3, 3, 'board'); }, Math.abs(rr3 - p[0]) * 45); })(rr2); }
+            else if (f === 3) FX.nova(sc.x, sc.y, 'fire', cw * 1.7);
+          });
+          extraCells.forEach(function (p) {
+            var t0 = grid[p[0]][p[1]], q = cellClient(p[0], p[1]), col = D.EL[E[t0]] ? D.EL[E[t0]].color : '#ffffff';
+            clearing[p[0] + ',' + p[1]] = now;
+            if (t0 <= 4) TF.blast[E[t0]] = (TF.blast[E[t0]] || 0) + 1;
+            setTimeout(function () { FX.burst(q.x, q.y, [col, '#ffffff'], 8, { speed: 3, layer: 'board' }); }, 60);
+          });
+          if (extraCells.length) fxPop(Math.round(cy / g.cells.length), Math.round(cx / g.cells.length), 'BLAST ×' + extraCells.length, '#ff9a4a');
+        }
         FX.fever(combos.length);
         await sleep(170);
-        g.cells.forEach(function (p) { grid[p[0]][p[1]] = null; delete clearing[p[0] + ',' + p[1]]; });
-        S.stats.orbs += g.cells.length;
+        g.cells.forEach(function (p) { grid[p[0]][p[1]] = null; fxg[p[0]][p[1]] = 0; bt[p[0]][p[1]] = 0; delete clearing[p[0] + ',' + p[1]]; });
+        extraCells.forEach(function (p) { grid[p[0]][p[1]] = null; fxg[p[0]][p[1]] = 0; bt[p[0]][p[1]] = 0; delete clearing[p[0] + ',' + p[1]]; });
+        S.stats.orbs += g.cells.length + extraCells.length;
       }
       gravity();
       await sleep(360);
@@ -369,6 +544,8 @@
         ctx.arc(0, 0, 0.4, 0.15 * Math.PI, 1.85 * Math.PI); ctx.arc(0.16, -0.06, 0.3, 1.6 * Math.PI, 0.45 * Math.PI, true); ctx.closePath(); break;
       case 'heal':
         ctx.moveTo(0, 0.4); ctx.bezierCurveTo(-0.55, 0, -0.35, -0.48, 0, -0.18); ctx.bezierCurveTo(0.35, -0.48, 0.55, 0, 0, 0.4); break;
+      case 'wild':
+        ctx.moveTo(0, -0.5); ctx.lineTo(0.4, -0.05); ctx.lineTo(0, 0.5); ctx.lineTo(-0.4, -0.05); ctx.closePath(); break;
       case 'poison':
         ctx.arc(0, -0.06, 0.34, Math.PI * 0.85, Math.PI * 2.15); ctx.lineTo(0.2, 0.36); ctx.lineTo(-0.2, 0.36); ctx.closePath(); break;
     }
@@ -446,7 +623,13 @@
       if (clearing[k]) { var p = clamp((now - clearing[k]) / 160, 0, 1); a = 1 - p; rr = R * (1 + p * 0.35); }
       if (held && dragging && held.r === r2 && held.c === c2) a = 0.3;
       if (flash[k]) { var fp = (now - flash[k]) / 450; if (fp > 1) delete flash[k]; else rr = R * (1 + Math.sin(fp * Math.PI) * 0.28); }
-      if (y > -cell) drawOrb(x, y, rr, t, a);
+      if (y > -cell) {
+        var tk = bt[r2][c2];
+        if (tk && (fall[r2][c2] > 0 || now - tk < 1600)) { OB.drawTint(ctx, x, y, rr, D.EL[E[t]].color, fall[r2][c2] > 0 ? 1 : clamp(1 - (now - tk) / 1600, 0.2, 1), now, fall[r2][c2] > 0); }
+        drawOrb(x, y, rr, t, a);
+        if (t === WILD) { ctx.globalAlpha = a; OB.drawWild(ctx, x, y, rr, now); ctx.globalAlpha = 1; }
+        if (fxg[r2][c2]) { ctx.globalAlpha = a; OB.drawFx(ctx, x, y, rr, fxg[r2][c2], now, E[t]); ctx.globalAlpha = 1; }
+      }
     }
     for (var ck in clouds) {
       var cp = ck.split(','), cx = (+cp[1] + 0.5) * cell, cy = (+cp[0] + 0.5) * cell;
@@ -461,7 +644,7 @@
       var cb = canvas.getBoundingClientRect();
       FX.trail(cb.left + pointer.x * cb.width / (cell * COLS), cb.top + pointer.y * cb.height / (cell * ROWS), D.EL[E[grid[held.r][held.c]]].color);
       ctx.save(); ctx.shadowColor = D.EL[E[grid[held.r][held.c]]].color; ctx.shadowBlur = 18;
-      drawOrb(pointer.x, pointer.y, R * 1.15, grid[held.r][held.c], 0.95); ctx.restore();
+      drawOrb(pointer.x, pointer.y, R * 1.15, grid[held.r][held.c], 0.95); if (fxg[held.r][held.c]) OB.drawFx(ctx, pointer.x, pointer.y, R * 1.15, fxg[held.r][held.c], now, E[grid[held.r][held.c]]); ctx.restore();
     }
     var mf = $('#movefill');
     if (dragging && moveStart && !(autoDrag && ignoreTimer)) {
@@ -487,6 +670,7 @@
   }
   function swapTo(nr, nc) {
     var tmp = grid[nr][nc]; grid[nr][nc] = grid[held.r][held.c]; grid[held.r][held.c] = tmp;
+    var tf = fxg[nr][nc]; fxg[nr][nc] = fxg[held.r][held.c]; fxg[held.r][held.c] = tf; var tb = bt[nr][nc]; bt[nr][nc] = bt[held.r][held.c]; bt[held.r][held.c] = tb;
     fall[held.r][held.c] = 0; fv[held.r][held.c] = 0;
     held = { r: nr, c: nc }; moved = true;
     dragPath.push([nr, nc]);
@@ -642,7 +826,7 @@
     B = { id: Date.now() + Math.random(), mode: sel.mode, floor: sel.floor, f: f, realm: W.realm, matEl: W.el, waves: W.waves, wave: 0, target: 0, over: false, gold: 0, xp: 0, turn: 0,
       team: T.team, leaders: T.leaders, rowAw: T.rowAw, timeBonus: T.te, autoHeal: T.autoHeal, best: 0, bossKills: 0 };
     B.max = B.team.reduce(function (s, h) { return s + (h ? h.hp : 0); }, 0);
-    B.hp = B.max;
+    B.hp = B.max; B.sky = []; B.pass = computePass();
     B.enemies = B.waves[0];
     S.stats.battles++;
     newBoard();
@@ -663,10 +847,11 @@
   function enemyEl(e) { return document.querySelector('.enemy[data-i="' + B.enemies.indexOf(e) + '"]'); }
   function placeOrbs(type, n) {
     var cand = [], now = performance.now();
-    for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) if (grid[r][c] !== type) cand.push([r, c]);
+    if (type === JAM || type === POI) { var jc = jpCut(), kept = 0; for (var q0 = 0; q0 < n; q0++) if (Math.random() >= jc) kept++; n = kept; }
+    for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) if (grid[r][c] !== type && grid[r][c] != null && fxg[r][c] !== 2) cand.push([r, c]);
     for (var i = 0; i < n && cand.length; i++) {
       var k = rnd(cand.length), p = cand.splice(k, 1)[0];
-      grid[p[0]][p[1]] = type; flash[p[0] + ',' + p[1]] = now;
+      grid[p[0]][p[1]] = type; fxg[p[0]][p[1]] = 0; bt[p[0]][p[1]] = 0; flash[p[0] + ',' + p[1]] = now;
       var q = cellClient(p[0], p[1]); FX.burst(q.x, q.y, D.EL[E[type]].color, 8, { speed: 2.5, size: 2.5 });
     }
   }
@@ -709,7 +894,8 @@
     if (!B || B.over) { phase = 'idle'; return; }
     B.lastCombos = combos; clouds = {};
     var PM = MODES[B.mode];
-    var n = combos.length, orbsCleared = 0;
+    var nRaw = combos.length, TF = turnFx || newTF(), n = nRaw + Math.min(FXK.cmbMax, TF.extra), orbsCleared = 0;
+    var nSh = /^(realm|abyss|vault|event)$/.test(B.mode) ? n : nRaw;
     combos.forEach(function (c) { orbsCleared += c.n; });
     track('orbs', orbsCleared);
     if (n > S.stats.maxCombo) S.stats.maxCombo = n;
@@ -718,7 +904,7 @@
     if (n >= 4) bigCombo(n);
     var cm = 1 + (0.25 + 0.01 * U('combo')) * Math.max(0, n - 1);
     var pats = combos.filter(function (c) { return c.pat; }), chainN = pats.length, chM = chainM(chainN) * (chainN >= 2 ? 1 + 0.03 * U('chain') : 1);
-    var LT = lastTurn = { combos: n, pats: pats.map(function (c) { return c.pat; }), chain: chainN >= 2 ? chainN : 0, chainM: chM, hits: [], dr: 0, broke: null };
+    var LT = lastTurn = { combos: n, extra: n - nRaw, pats: pats.map(function (c) { return c.pat; }), chain: chainN >= 2 ? chainN : 0, chainM: chM, hits: [], dr: 0, broke: null };
     patternEffects(pats, LT);
     var colors = {}; combos.forEach(function (c) { if (ATTR.indexOf(c.t) >= 0) colors[c.t] = 1; });
     var nColors = Object.keys(colors).length, leadM = 1, leadTags = [];
@@ -741,6 +927,8 @@
     var rcvT = B.team.reduce(function (s, h) { return s + (h ? h.rcv : 0); }, 0), amt = 0;
     heals.forEach(function (c) { amt += rcvT * (1 + 0.25 * (c.n - 3)); });
     amt *= cm;
+    amt *= 1 + Math.min(FXK.enhCap, enhPer() * (TF.enh.heal || 0));
+    if (TF.hb) amt += B.max * FXK.hbPer * Math.min(FXK.hbMax, TF.hb);
     if (n > 0 && B.autoHeal) amt += B.max * 0.03 * B.autoHeal;
     amt = Math.round(amt);
     if (amt > 0) {
@@ -748,6 +936,8 @@
       FX.number(view, $('#hpbar'), '+' + fmt(amt), 'heal'); FX.healFx($('#hpbar'));
       renderHp();
     }
+    if (TF.shd) { var spct = Math.min(FXK.shdCap, FXK.shdPer * TF.shd); if (!B.dr || B.dr.pct < spct) B.dr = { pct: spct, t: 1 }; LT.dr = Math.max(LT.dr || 0, spct); FX.number(view, $('#hpbar'), '🛡 ' + Math.round(spct * 100) + '% DR', 'buff'); renderHp(); }
+    if (TF.chg) { var cgn = Math.min(FXK.chgMax, TF.chg); B.team.forEach(function (hh) { if (hh && hh.cd > 0) hh.cd = Math.max(0, hh.cd - cgn); }); renderTeamRow(); FX.number(view, $('#hpbar'), '⏩ Skills −' + cgn + ' CD', 'buff'); }
     // attacks
     var rowsBy = {}; combos.forEach(function (c) { rowsBy[c.t] = (rowsBy[c.t] || 0) + c.rows; });
     for (var i = 0; i < B.team.length; i++) {
@@ -762,12 +952,14 @@
         if (c.n === 4) bv *= Math.pow(1.5, h.tpa);
         base += bv;
       });
+      base += (TF.blast[h.el] || 0) * FXK.blast;
+      var enhX = 1 + Math.min(FXK.enhCap, enhPer() * (TF.enh[h.el] || 0));
       var rowM = 1 + 0.1 * (rowsBy[h.el] || 0) * (B.rowAw[h.el] || 0);
       var c7 = n >= 7 ? Math.pow(2, h.c7) : 1;
       var pierce = !!has.tshape, vdp = !!has.box3x3, mass = has.line5 || has.line6 || has.blob, two = has.line4;
       var targets = mass ? aliveEnemies() : two ? [t].concat(aliveEnemies().filter(function (e) { return e !== t; }).slice(0, 1)) : [t];
-      var raw = h.atk * base * Math.pow(2.5, crossN) * cm * leadM * rowM * c7 * chM;
-      if (PM && PM.heroMult) { var hmul = PM.heroMult(h, n, combos, B); if (!hmul) continue; raw *= hmul; }
+      var raw = h.atk * base * Math.pow(2.5, crossN) * cm * leadM * rowM * c7 * chM * enhX;
+      if (PM && PM.heroMult) { var hmul = PM.heroMult(h, nRaw, combos, B); if (!hmul) continue; raw *= hmul; }
       var slot = document.querySelector('#teamRow .tslot[data-i="' + i + '"]');
       if (slot) { slot.classList.remove('atk'); void slot.offsetWidth; slot.classList.add('atk'); }
       for (var ti = 1; ti < targets.length; ti++) FX.spell(h.el, slot, enemyEl(targets[ti]));
@@ -778,8 +970,8 @@
         var crit = Math.random() < h.crit + (pierce ? 0.25 : 0);
         var dmg = raw * em * (crit ? 1.5 : 1);
         var kind = crit ? 'crit' : em > 1 ? 'weak' : em < 1 ? 'resist' : '';
-        if (vdp && ((tt.shieldT > 0 && n < tt.shield) || tt.barrierT > 0)) kind = 'void';
-        else if (tt.shieldT > 0 && n < tt.shield) { dmg = 0; kind = 'shield'; sfx('shield'); }
+        if (vdp && ((tt.shieldT > 0 && nSh < tt.shield) || tt.barrierT > 0)) kind = 'void';
+        else if (tt.shieldT > 0 && nSh < tt.shield) { dmg = 0; kind = 'shield'; sfx('shield'); }
         else if (tt.barrierT > 0) { dmg *= (1 - tt.barrier); if (!crit) kind = 'resist'; }
         if (pierce && kind !== 'shield' && kind !== 'crit') kind = kind === 'void' ? 'void' : 'pierce';
         LT.hits.push({ hero: h.id, el: h.el, target: tt.name, dmg: Math.round(dmg), kind: kind, mass: !!mass, two: !!two, vdp: vdp, pierce: pierce, crossN: crossN, targets: targets.length });
@@ -788,6 +980,7 @@
       }
       await sleep(70);
     }
+    LT.fx = { extra: n - nRaw, enh: TF.enh, chg: TF.chg, hb: TF.hb, shd: TF.shd, cln: TF.cln, gld: TF.gld, blast: TF.blast, bombs: TF.bombs, nRaw: nRaw };
     var turnDmg = LT.hits.reduce(function (a, x) { return a + (x.dmg || 0); }, 0);
     if (turnDmg > 0 && /^(realm|abyss|tower|vault|event)$/.test(B.mode)) S.stats.dpt = S.stats.dpt ? Math.round(S.stats.dpt * 0.9 + turnDmg * 0.1) : Math.round(turnDmg);
     setTimeout(function () { renderPatStrip(true); }, 1600);
@@ -845,7 +1038,7 @@
     renderEnemies();
   }
   async function endOfTurn() {
-    B.turn++;
+    B.turn++; tickSky();
     B.team.forEach(function (h) { if (h && h.cd > 0) h.cd--; });
     if (!aliveEnemies().length) { if (B.dr) { B.dr = null; renderHp(); } await sleep(380); if (!B || B.over) return; await nextWave(); if (!B.over) phase = 'idle'; renderTeamRow(); return; }
     var EM = MODES[B.mode];
@@ -1070,6 +1263,106 @@
   }
 
   // ---------------------------------------------------------------- skills
+  // ---------------------------------------------------------------- skill riders: skyfall buffs and orb effects (v2.2)
+  var ELG = { fire: '🔥', water: '💧', wood: '🌿', light: '✨', dark: '🌙', heal: '♥' };
+  function enhPer() { return FXK.enhPer * (1 + 0.05 * U('enhpow') + (B && B.pass ? B.pass.enh : 0)); }
+  function computePass() {
+    var p = { sky: {}, skyfx: {}, cut: 0, enh: 0 };
+    B.leaders.forEach(function (L) {
+      if (L.sky) L.sky.el.forEach(function (e) { p.sky[e] = (p.sky[e] || 0) + L.sky.pct / 100; });
+      if (L.skyfx) p.skyfx[L.skyfx.fx] = (p.skyfx[L.skyfx.fx] || 0) + L.skyfx.pct / 100;
+      if (L.cut) p.cut += L.cut / 100;
+    });
+    B.team.forEach(function (h) {
+      if (!h) return; var a = h.aw || [];
+      var n1 = awCount(a, 'skyel'); if (n1) p.sky[h.el] = (p.sky[h.el] || 0) + 0.04 * n1;
+      var n2 = awCount(a, 'enhsky'); if (n2) p.skyfx.enh = (p.skyfx.enh || 0) + 0.03 * n2;
+      p.cut += 0.12 * awCount(a, 'purify'); p.enh += 0.2 * awCount(a, 'fxpow');
+    });
+    var fr = 0.015 * U('fxrate'); if (fr) p.skyfx.enh = (p.skyfx.enh || 0) + fr;
+    p.cut = Math.min(0.75, p.cut);
+    return p;
+  }
+  function buffKey(f) { return f.k + ':' + (f.el ? f.el.join('+') : '') + ':' + (f.fx || '') + ':' + (f.what || ''); }
+  function addBuff(f, src) {
+    var key = buffKey(f), ex = null;
+    if (!B.sky) B.sky = [];
+    B.sky.forEach(function (b) { if (b.key === key) ex = b; });
+    if (ex) { ex.turns = Math.max(ex.turns, f.turns); ex.pct = Math.max(ex.pct, f.pct); ex.src = src; }
+    else B.sky.push({ key: key, kind: f.k, el: f.el, fx: f.fx, what: f.what, pct: f.pct, turns: f.turns, src: src });
+    renderSky();
+  }
+  function tickSky() { if (!B || !B.sky || !B.sky.length) return; B.sky.forEach(function (b) { b.turns--; }); B.sky = B.sky.filter(function (b) { return b.turns > 0; }); renderSky(); }
+  function buffText(b) {
+    if (b.kind === 'sky') return '+' + Math.round(b.pct + skyAmp() * 100) + '% ' + b.el.map(function (e) { return D.EL[e].name; }).join(' & ') + ' skyfall';
+    if (b.kind === 'skyfx') return '+' + b.pct + '% ' + OB.DEF[b.fx].name + ' skyfall' + (b.el ? ' (' + b.el.map(function (e) { return D.EL[e].name; }).join('/') + ')' : '');
+    return b.what === 'heal' ? 'Heal-orb skyfall −' + b.pct + '%' : 'Enemy Jammer/Poison −' + b.pct + '%';
+  }
+  function renderSky() {
+    var bar = $('#skyBar'); if (!bar) return;
+    var live = B && !B.over, act = live ? (B.sky || []) : [], html = '';
+    act.forEach(function (b) {
+      var col, lab;
+      if (b.kind === 'sky') { col = D.EL[b.el[0]].color; lab = b.el.map(function (e) { return ELG[e] || ''; }).join('') + ' +' + Math.round(b.pct + skyAmp() * 100) + '%'; }
+      else if (b.kind === 'skyfx') { col = OB.DEF[b.fx].color; lab = OB.DEF[b.fx].icon + ' +' + b.pct + '%'; }
+      else { col = '#9fe8c8'; lab = (b.what === 'heal' ? '♥' : '☠') + ' −' + b.pct + '%'; }
+      html += '<span class="skchip" style="--c:' + col + '" title="' + buffText(b) + ' · ' + b.turns + ' turn' + (b.turns === 1 ? '' : 's') + ' left (' + (b.src || '') + ')"><i>' + lab + '</i><b>' + b.turns + 'T</b></span>';
+    });
+    if (live && B.pass) {
+      var bits = [];
+      for (var e in B.pass.sky) bits.push((ELG[e] || '') + ' +' + Math.round((B.pass.sky[e] + skyAmp()) * 100) + '%');
+      for (var f in B.pass.skyfx) bits.push(OB.DEF[f].icon + ' +' + Math.round(B.pass.skyfx[f] * 100) + '%');
+      if (B.pass.cut) bits.push('☠ −' + Math.round(jpCut() * 100) + '%');
+      if (bits.length) html += '<span class="skchip pas" title="Always on, from leader skills, awakenings and upgrades: ' + bits.join(', ') + '"><i>∞ ' + bits.slice(0, 3).join(' ') + '</i></span>';
+    }
+    bar.innerHTML = html || '<span class="skidle">Skyfall buffs: none</span>';
+    bar.classList.toggle('on', act.length > 0);
+  }
+  function shuffled(a) { for (var i = a.length - 1; i > 0; i--) { var j = rnd(i + 1), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function fxFlashAt(p, key, i) {
+    var q = cellClient(p[0], p[1]), col = OB.DEF[key] ? OB.DEF[key].color : '#fff';
+    flash[p[0] + ',' + p[1]] = performance.now();
+    setTimeout(function () { FX.burst(q.x, q.y, [col, '#ffffff'], 10, { speed: 3, star: true, layer: 'board' }); FX.ring(q.x, q.y, col, 3, canvas.getBoundingClientRect().width / COLS * 0.9, 0.45, 3, 'board'); }, i * 55);
+  }
+  // convert n orbs into effect orbs; from = element names to prefer. Returns how many were changed.
+  function applyOrbFx(key, n, from) {
+    n += Math.floor(PU('fxplus') / 2);
+    var id = FXID[key], fromIdx = from ? from.map(function (e) { return E.indexOf(e); }) : null, pri = [], rest = [];
+    for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) {
+      var t = grid[r][c];
+      if (t == null || t > 5 || fxg[r][c] === id) continue;
+      if (key !== 'lock' && fxg[r][c] === 2) continue;
+      var free = !fxg[r][c];
+      if (!fromIdx || fromIdx.indexOf(t) >= 0) (free ? pri : rest).push([r, c]); else if (free) rest.push([r, c]);
+    }
+    var cand = shuffled(pri).concat(shuffled(rest)).slice(0, n);
+    cand.forEach(function (p, i) { fxg[p[0]][p[1]] = id; fxFlashAt(p, key, i); });
+    return cand.length;
+  }
+  function applyWild(n) {
+    n += Math.floor(PU('fxplus') / 2);
+    var cand = [], have = 0;
+    for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) { var t = grid[r][c]; if (t === WILD) have++; else if (t != null && t <= 5 && fxg[r][c] !== 2) cand.push([r, c]); }
+    var take = shuffled(cand).slice(0, Math.max(0, Math.min(n, FXK.wildMax - have)));
+    take.forEach(function (p, i) { grid[p[0]][p[1]] = WILD; fxg[p[0]][p[1]] = 0; bt[p[0]][p[1]] = 0; fxFlashAt(p, 'wild', i); });
+    return take.length;
+  }
+  async function applySkillFx(sk, h) {
+    if (!sk.fx || !sk.fx.length || !B || B.over) return;
+    var name = HERO[h.id].name, lines = [];
+    sk.fx.forEach(function (f) {
+      if (f.k === 'sky' || f.k === 'skyfx' || f.k === 'cut') { addBuff(f, name); lines.push(buffText({ kind: f.k, el: f.el, fx: f.fx, what: f.what, pct: f.pct }) + ' · ' + f.turns + 'T'); }
+      else if (f.k === 'orb') { var cnt = applyOrbFx(f.fx, f.n, f.from); lines.push(cnt + ' ' + OB.DEF[f.fx].name + ' orb' + (cnt === 1 ? '' : 's')); }
+      else if (f.k === 'wild') { var w = applyWild(f.n); lines.push(w + ' Prism orb' + (w === 1 ? '' : 's')); }
+    });
+    sfx('shield');
+    FX.banner($('#boardWrap'), '<small>' + name + '</small><b>' + lines.join(' · ') + '</b>', 'lead', 1500);
+    await sleep(320);
+  }
+  function supportUseful(sk) {
+    return (sk.fx || []).some(function (f) { if (f.k === 'orb' || f.k === 'wild') return true; var key = buffKey(f); return !(B.sky || []).some(function (b) { return b.key === key; }); });
+  }
+
   async function useSkill(i) {
     if (!B || B.over || phase !== 'idle') return;
     var h = B.team[i]; if (!h || h.cd > 0) return;
@@ -1087,12 +1380,12 @@
       for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) if (from.indexOf(grid[r][c]) >= 0) { grid[r][c] = to; flash[r + ',' + c] = now; wave.push(cellClient(r, c)); }
       FX.orbWave(wave, sk.to, origin, cwv);
     } else if (sk.type === 'board') {
-      newBoard(sk.types);
+      newBoard(sk.types, true);
       for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) { flash[r + ',' + c] = now; wave.push(cellClient(r, c)); }
       FX.orbWave(wave, d.el, origin, cwv);
       var bb2 = canvas.getBoundingClientRect(); FX.nova(bb2.left + bb2.width / 2, bb2.top + bb2.height / 2, d.el, bb2.width * 0.5);
     } else if (sk.type === 'shuffle') {
-      newBoard();
+      newBoard(null, true);
       for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) { fall[r][c] = (ROWS - r) * cell * 0.6 + 10; fv[r][c] = 0; }
     } else if (sk.type === 'heal') {
       var amt = Math.round(B.max * sk.pct); B.hp = Math.min(B.max, B.hp + amt); sfx('heal');
@@ -1108,7 +1401,8 @@
       if (t) { await FX.spell(h.el, slotEl, enemyEl(t)); var tb = enemyEl(t).getBoundingClientRect(); FX.nova(tb.left + tb.width / 2, tb.top + tb.height / 2, h.el, tb.width); sfx('hit', h.el); await hitEnemy(t, h.atk * sk.mult * elemMult(h.el, t.el), D.EL[h.el].color, elemMult(h.el, t.el) > 1 ? 'weak' : 'crit', 120); }
       if (!aliveEnemies().length) { await sleep(450); await nextWave(); }
     }
-    renderTeamRow(); renderEnemies();
+    if (B && !B.over) await applySkillFx(sk, h);
+    renderTeamRow(); renderEnemies(); renderSky();
     await sleep(200);
     if (phase === 'locked') phase = 'idle';
   }
@@ -1124,6 +1418,7 @@
       else if (sk.type === 'nuke') go = true;
       else if (sk.type === 'delay') go = B.enemies.some(function (e) { return e.hp > 0 && e.cd <= 1; });
       else if (sk.type === 'board') go = true;
+      else if (sk.type === 'support') go = supportUseful(sk);
       else if (sk.type === 'change') { var from = sk.from.map(function (x) { return E.indexOf(x); }), cnt = 0; grid.forEach(function (row) { row.forEach(function (v) { if (from.indexOf(v) >= 0) cnt++; }); }); go = cnt >= 4; }
       if (go) { useSkill(i); return true; }
     }
@@ -1254,7 +1549,7 @@
       $('#ovLead').innerHTML = (team()[0] ? '<b>' + HERO[team()[0]].lead.name + '</b>: ' + leadDesc(team()[0], S.roster[team()[0]]) : 'No leader') + (hl ? '<br><b>' + HERO[hl.id].lead.name + '</b> (helper): ' + leadDesc(hl.id, hl.e) : '');
       $('#enemies').innerHTML = ''; $('#enemies').dataset.wave = '';
     }
-    renderEnemies(); renderHp(); renderTeamRow();
+    renderEnemies(); renderHp(); renderTeamRow(); renderSky();
     Core.hooks.forEach(function (fn) { try { fn(B, sel); } catch (e) { console.warn(e); } });
   }
 
@@ -1344,7 +1639,7 @@
     }
     list.forEach(function (h) { if (h) { atk[h.el] += h.atk; tpaW[h.el] += h.atk * Math.pow(1.5, h.tpa || 0); rcv += h.rcv; } });
     var tpaM = {}; for (var e2 in atk) tpaM[e2] = atk[e2] ? tpaW[e2] / atk[e2] : 1;
-    return { atk: atk, rcv: rcv, target: target, tpaM: tpaM, rowM: rowM, shield: shield, combo: combo };
+    return { atk: atk, rcv: rcv, target: target, tpaM: tpaM, rowM: rowM, shield: shield, combo: combo, enhP: enhPer() };
   }
   var Core = {
     D: D, HERO: HERO, E: E, ATTR: ATTR, CAP: CAP, EVO: EVO, $: $, $$: $$, fmt: fmt, stars: stars, elDot: elDot, rnd: rnd, pick: pick, sleep: sleep, sfx: sfx, today: today, foil: foil,
@@ -1359,7 +1654,7 @@
     hurtTeam: hurtTeam, placeOrbs: placeOrbs, aliveEnemies: aliveEnemies, enemyEl: enemyEl, renderEnemies: renderEnemies, renderHp: renderHp, renderBattle: renderBattle, renderTeamRow: renderTeamRow,
     mkEnemy: mkEnemy, scaleHp: scaleHp, scaleAtk: scaleAtk, grantXp: grantXp, buildTeam: buildTeam, defeatFn: function () { defeat(); }, victoryFn: function () { victory(); },
     setClouds: function (list) { clouds = {}; (list || []).forEach(function (k) { clouds[k] = 1; }); }, get clouds() { return clouds; }, gearBonus: gearBonus,
-    get grid() { return grid; }, JAM: JAM, POI: POI, ROWS: ROWS, COLS: COLS, cellClient: cellClient, bossIntroFn: bossIntro, get phase() { return phase; }, set phase(v) { phase = v; }, clearRepeat: clearRepeat
+    get grid() { return grid; }, get fxg() { return fxg; }, WILD: WILD, applyOrbFx: applyOrbFx, applyWild: applyWild, addBuff: addBuff, renderSky: renderSky, JAM: JAM, POI: POI, ROWS: ROWS, COLS: COLS, cellClient: cellClient, bossIntroFn: bossIntro, get phase() { return phase; }, set phase(v) { phase = v; }, clearRepeat: clearRepeat
   };
   window.OSCore = Core;
 
@@ -1397,12 +1692,15 @@
         return '<div class="pg p-' + g[0] + '"><div class="pgrid" style="grid-template-columns:repeat(' + g[3] + ',1fr);width:' + (g[3] * 14) + 'px">' + cells + '</div><div><b>' + g[1] + '</b><span class="ptag">' + PAT_INFO[g[0]].short + '</span><p>' + g[5] + '</p></div></div>';
       }).join('') + '</div>' +
       '<div class="pchainhelp"><b>Pattern Chains</b><p>Trigger 2 or more special patterns in one turn, including on skyfall cascades, to start a <b>Pattern Chain</b>. Each extra pattern adds +20% team damage: ×1.2 at Chain 2, ×1.4 at Chain 3, ×1.6 at Chain 4, and so on. Set ⚙ Settings → <i>Target pattern</i> to have the pather hunt for a shape or for chains.</p></div>' +
+      '<div class="fxguide"><b>Effect Orbs &amp; Skyfall</b><p class="hint">Skills, leader skills and awakenings can raise skyfall odds (tinted orbs, shown above the board) and add effects to orbs.</p>' +
+      OB.ORDER.map(function (k) { return '<div class="fxg"><img src="' + OB.icon(k, 44) + '" alt=""><div><b>' + OB.DEF[k].name + '</b><p>' + OB.DEF[k].desc + '</p></div></div>'; }).join('') + '</div>' +
       '<div class="modal-actions"><button id="pgClose">Got it</button></div>';
     showModal(html, 'guide');
     $('#pgClose').onclick = closeModal;
   }
   async function debugPlay() { if (!B || B.over) return null; phase = 'resolving'; await playTurn(); return lastTurn; }
-  window.OrbSirens = { get state() { return S; }, get battle() { return B; }, get grid() { return grid; }, get phase() { return phase; }, rows: ROWS, cols: COLS, get dragPath() { return dragPath; }, get firstPass() { return firstPass; },
+  window.OrbSirens = { get state() { return S; }, get battle() { return B; }, get grid() { return grid; }, get fxg() { return fxg; }, get turnFx() { return turnFx; },
+    codes: function () { var f = []; for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) f.push(grid[r][c] | ((fxg[r][c] || 0) << 4)); return f; }, applyOrbFx: applyOrbFx, applyWild: applyWild, addBuff: addBuff, skyWeights: function () { return skyWeights(modePool()); }, rollFx: rollFx, gravity: gravity, newBoard: newBoard, renderSky: renderSky, jpCut: jpCut, enhPer: enhPer, get phase() { return phase; }, rows: ROWS, cols: COLS, get dragPath() { return dragPath; }, get firstPass() { return firstPass; },
     autoBegin: autoBegin, autoStep: autoStep, autoPointer: autoPointer, autoRelease: autoRelease, autoAbort: autoAbort,
     get autoDriving() { return autoDrag; }, setIgnoreTimer: function (v) { ignoreTimer = !!v; }, moveTime: moveTime, teamInfo: teamInfo, findMatches: findMatches, save: save,
     startBattle: startBattle, useSkill: useSkill, tryAutoSkill: tryAutoSkill, placeOrbs: placeOrbs, version: VERSION, patternGuide: patternGuide, debugPlay: debugPlay, get lastTurn() { return lastTurn; }, PAT_INFO: PAT_INFO };

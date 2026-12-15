@@ -1,4 +1,4 @@
-/* Orb Sirens v2.1 - Upgrade panel: 4 categories, 24 gold upgrades + 5 gem-paid Prestige tiers that survive Rebirth. */
+/* Orb Sirens v2.2 - Upgrade panel: 4 categories, 27 gold upgrades + 6 gem-paid Prestige tiers that survive Rebirth. */
 (function () {
   'use strict';
   var C = window.OSCore, $ = C.$, $$ = C.$$, fmt = C.fmt;
@@ -16,6 +16,9 @@
     { key: 'combo', cat: 'battle', icon: '❖', name: 'Combo Choreography', max: 15, cost: pw(300, 1.85), fx: function (l) { return 'Per-combo bonus +' + l + '% (×' + (1 + 0.25 + 0.01 * l).toFixed(2) + ' each)'; } },
     { key: 'chain', cat: 'battle', icon: '⛓', name: 'Pattern Resonance', max: 15, cost: pw(360, 1.85), fx: function (l) { return 'Pattern-chain damage +' + (3 * l) + '%'; } },
     { key: 'skill', cat: 'battle', icon: '☆', name: 'Warm-up Stretches', max: 5, cost: pw(2500, 3.2), fx: function (l) { return 'Skills start ' + l + ' turn' + (l === 1 ? '' : 's') + ' charged'; } },
+    { key: 'skyamp', cat: 'battle', icon: '☄', name: 'Sky Whisperer', max: 15, cost: pw(900, 1.9), fx: function (l) { return 'Every skyfall buff +' + (2 * l) + '% (skills, leaders, awakenings)'; } },
+    { key: 'enhpow', cat: 'battle', icon: '✦', name: 'Enhancement Studio', max: 20, cost: pw(700, 1.8), fx: function (l) { return 'Enhanced orbs hit +' + (5 * l) + '% harder (' + (10 * (1 + 0.05 * l)).toFixed(1) + '% per orb)'; } },
+    { key: 'fxrate', cat: 'battle', icon: '✧', name: 'Gilded Skies', max: 10, cost: pw(1200, 2), fx: function (l) { return 'Natural Enhanced skyfall +' + (1.5 * l).toFixed(1).replace('.0', '') + '%'; } },
     // ---------------- Economy
     { key: 'gold', cat: 'economy', icon: '●', name: 'Tip Jar', max: 60, cost: pw(150, 2), fx: function (l) { return 'All gold +' + (25 * l) + '%'; } },
     { key: 'idle', cat: 'economy', icon: '☕', name: 'Maid Café Franchise', max: 60, cost: pw(200, 2.1), fx: function (l) { return 'Idle gold +' + (50 * l) + '%'; } },
@@ -35,6 +38,7 @@
     { key: 'hearth', cat: 'prestige', pup: true, cur: 'gems', icon: '♨', name: 'Eternal Hearth', max: 10, cost: pw(250, 1.75), fx: function (l) { return 'All gold +' + (50 * l) + '%'; } },
     { key: 'chrono', cat: 'prestige', pup: true, cur: 'gems', icon: '⌛', name: 'Chrono Mastery', max: 5, cost: pw(500, 2.2), fx: function (l) { return 'Move time +' + (0.2 * l).toFixed(1) + 's'; } },
     { key: 'archive', cat: 'prestige', pup: true, cur: 'gems', icon: '📖', name: 'Grand Archive', max: 10, cost: pw(400, 1.85), fx: function (l) { return 'Event/Raid/Medal/Tower rewards +' + (10 * l) + '%'; } },
+    { key: 'fxplus', cat: 'prestige', pup: true, cur: 'gems', icon: '◈', name: 'Prism Lens', max: 4, cost: pw(450, 2.1), fx: function (l) { return 'Orb-effect skills affect +' + Math.floor(l / 2) + ' more orb' + (Math.floor(l / 2) === 1 ? '' : 's') + (l % 2 ? ' (next level unlocks +1)' : ''); } },
     { key: 'dilate', cat: 'prestige', pup: true, cur: 'gems', icon: '☽', name: 'Time Dilation', max: 4, cost: pw(600, 2.4), fx: function (l) { return 'Offline earnings +' + (25 * l) + '%'; } }
   ];
   var CATS = [['battle', '⚔ Battle'], ['economy', '● Economy'], ['modes', '✦ Modes'], ['prestige', '✧ Prestige']];

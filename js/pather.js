@@ -112,9 +112,9 @@
     var t = G.teamInfo();
     var A = E.slice(0, 5);
     return { atk: A.map(function (e) { return t.atk[e] || 0; }), rcv: t.rcv, target: t.target ? E.indexOf(t.target) : null,
-      tpaM: A.map(function (e) { return (t.tpaM && t.tpaM[e]) || 1; }), rowM: A.map(function (e) { return (t.rowM && t.rowM[e]) || 0; }), shield: t.shield || 0, combo: t.combo || null };
+      tpaM: A.map(function (e) { return (t.tpaM && t.tpaM[e]) || 1; }), rowM: A.map(function (e) { return (t.rowM && t.rowM[e]) || 0; }), shield: t.shield || 0, combo: t.combo || null, enhP: t.enhP || 0.1 };
   }
-  function flat() { var f = []; for (var r = 0; r < G.rows; r++) for (var c = 0; c < G.cols; c++) f.push(G.grid[r][c]); return f; }
+  function flat() { if (G.codes) return G.codes(); var f = []; for (var r = 0; r < G.rows; r++) for (var c = 0; c < G.cols; c++) f.push(G.grid[r][c]); return f; }
   function effMaxLen() {
     var L = P.maxLen;
     if (P.timeAware) L = Math.min(L, Math.max(1, Math.floor(G.moveTime() * P.speed)));
@@ -130,7 +130,7 @@
   function getWorker() {
     if (worker || workerBad) return worker;
     try {
-      worker = new Worker('js/pather-worker.js?v=2.1');
+      worker = new Worker('js/pather-worker.js?v=2.2');
       worker.onmessage = onResult;
       worker.onerror = function (e) { console.warn('pather worker failed, using main thread', e && e.message); workerBad = true; worker = null; if (pendingSig) { var s = pendingSig; pendingSig = null; requestSolve(true); } };
     } catch (e) { workerBad = true; worker = null; }
@@ -325,7 +325,7 @@
       E.forEach(function (e, i) { if (cur.orbs[i]) parts.push('<span style="color:' + D.EL[e].color + '">●</span>' + cur.orbs[i]); });
       var t = cur.len / (P.speed || 6);
       var tg = window.OSPather && cur.pats ? window.OSPather.patTags(cur.pats, cur.chain) : '';
-      h = (P.showResult ? '<b>' + cur.combos + ' combos</b> · ' + parts.join(' ') + (tg ? ' · <span class="ptags">' + tg + '</span>' : '') + (cur.dmg ? ' · ~' + fmt(cur.dmg) + ' dmg' : '') + (cur.heal ? ' · ~' + fmt(cur.heal) + ' heal' : '') + '<br>' : '') +
+      h = (P.showResult ? '<b>' + cur.combos + ' combos</b> · ' + parts.join(' ') + (tg ? ' · <span class="ptags">' + tg + '</span>' : '') + (cur.xc ? ' · <b>+' + cur.xc + ' Combo+</b>' : '') + (cur.fx && (cur.fx.enh || cur.fx.blast || cur.fx.chg || cur.fx.wild) ? ' · <span class="ptags">' + (cur.fx.enh ? '✦' + cur.fx.enh + ' ' : '') + (cur.fx.blast ? '💥' + cur.fx.blast + ' ' : '') + (cur.fx.chg ? '⏩' + cur.fx.chg + ' ' : '') + (cur.fx.wild ? '◈' + cur.fx.wild : '') + '</span>' : '') + (cur.dmg ? ' · ~' + fmt(cur.dmg) + ' dmg' : '') + (cur.heal ? ' · ~' + fmt(cur.heal) + ' heal' : '') + '<br>' : '') +
         cur.len + ' moves (≈' + t.toFixed(1) + 's of ' + G.moveTime().toFixed(1) + 's) · solved in ' + Math.round(cur.ms) + ' ms' + (cur.worker ? ' (worker)' : '');
     } else h = lastMsg || (P.auto ? 'Waiting for the board…' : 'Press Solve to find a path.');
     el.innerHTML = h;

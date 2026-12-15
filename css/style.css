@@ -773,3 +773,24 @@ html[data-vfx=reduced] .egg-wrap.holo .card::after{animation:none;opacity:.5}
 .upg-tabs small{opacity:.6}
 .upg .uico{width:26px;text-align:center;font-size:18px;flex:none}
 .upg.lock{opacity:.55}
+
+/* ===== v2.2: skyfall buff bar, effect orb pops, guide ===== */
+#skyBar { display: flex; gap: 6px; align-items: center; min-height: 24px; padding: 2px 6px; overflow: hidden; flex-wrap: nowrap; font-size: 12px; position: relative; z-index: 3; }
+#skyBar .skidle { color: rgba(220, 205, 255, .42); font-size: 11px; letter-spacing: .02em; }
+#skyBar .skchip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 4px 1px 8px; border-radius: 999px; background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(0,0,0,.25)); border: 1px solid var(--c, #fff); color: #fff; box-shadow: 0 0 10px var(--c, #fff), inset 0 0 8px rgba(255,255,255,.12); white-space: nowrap; animation: skpulse 1.6s ease-in-out infinite; }
+#skyBar .skchip i { font-style: normal; font-weight: 700; text-shadow: 0 0 6px var(--c, #fff); }
+#skyBar .skchip b { background: var(--c, #fff); color: #14061f; border-radius: 999px; padding: 0 6px; font-size: 11px; line-height: 17px; }
+#skyBar .skchip.pas { animation: none; opacity: .86; border-style: dashed; padding-right: 8px; box-shadow: none; }
+@keyframes skpulse { 0%, 100% { box-shadow: 0 0 6px var(--c, #fff), inset 0 0 6px rgba(255,255,255,.1); } 50% { box-shadow: 0 0 16px var(--c, #fff), inset 0 0 10px rgba(255,255,255,.22); } }
+.fxpop { position: absolute; transform: translate(-50%, -50%); font-weight: 800; font-size: 15px; pointer-events: none; text-shadow: 0 0 8px #000, 0 0 14px currentColor; animation: fxpop 1s ease-out forwards; white-space: nowrap; z-index: 6; letter-spacing: .02em; }
+@keyframes fxpop { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.6); } 18% { opacity: 1; transform: translate(-50%, -60%) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -190%) scale(1); } }
+.fxguide { margin-top: 12px; padding: 10px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); }
+.fxguide > b { display: block; margin-bottom: 4px; font-size: 15px; }
+.fxg { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid rgba(255,255,255,.07); }
+.fxg:first-of-type { border-top: 0; }
+.fxg img { width: 44px; height: 44px; flex: 0 0 44px; image-rendering: auto; }
+.fxg p { margin: 2px 0 0; font-size: 12.5px; opacity: .85; line-height: 1.35; }
+.fxcodex { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin: 6px 0 12px; }
+.fxcodex .fxg { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 8px; }
+@media (max-width: 520px) { #skyBar { font-size: 11px; gap: 4px; padding: 2px 3px; } #skyBar .skchip { padding: 1px 3px 1px 6px; } }
+
