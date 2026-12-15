@@ -50,6 +50,22 @@
       '<div class="modal-actions">' + btns + '<button id="mClose" class="ghost">Close</button></div></div>', o.mcls || '');
     (o.buttons || []).forEach(function (b, i) { var n = $('#mrb' + i); if (n) n.onclick = function () { C.closeModal(); b.fn(); }; });
     $('#mClose').onclick = function () { C.closeModal(); C.endBattleUI(); if (o.onClose) o.onClose(); };
+    // v2.2.1: the "Repeat" (auto-repeat) toggle also works for mode results (events, raids, tower, world boss, arena)
+    var repBtn = null, repIdx = -1;
+    (o.buttons || []).forEach(function (b, i) { if (!repBtn && !b.disabled && b.repeat) { repBtn = b; repIdx = i; } });
+    if (!repBtn) (o.buttons || []).forEach(function (b, i) { if (!repBtn && !b.disabled && /^(replay|retry|repeat)\b/i.test(String(b.label).trim())) { repBtn = b; repIdx = i; } });
+    if (o.win && repBtn && C.S.opts.autoRepeat) {
+      var note = document.createElement('div'); note.id = 'repeatNote'; note.className = 'hint';
+      var acts = $('#modalBody .modal-actions'); acts.parentNode.insertBefore(note, acts);
+      var left = 3, target = $('#mrb' + repIdx);
+      note.textContent = 'Auto-repeat in ' + left + 's\u2026 (close to cancel)';
+      var t = setInterval(function () {
+        left--;
+        if (!note.isConnected || $('#modal').classList.contains('hidden')) { clearInterval(t); return; }
+        if (left <= 0) { clearInterval(t); if (target && target.isConnected) target.click(); return; }
+        note.textContent = 'Auto-repeat in ' + left + 's\u2026 (close to cancel)';
+      }, 1000);
+    }
     C.checkAch();
   }
   function startMode(mode, floor) {
@@ -370,7 +386,7 @@
       rollRivals();
       resultModal({ B: B, win: true, banner: 'VICTORY', title: 'You beat ' + R.name + '!', lines: lines, xp: Math.round(30 * Math.pow(1.14, B.f - 1)), bond: 1,
         extra: '<p class="hint">Rank: <b>' + after.n + '</b> · ' + A.pts + ' pts · Tickets left ' + A.tix + '/5</p>',
-        buttons: [{ label: 'Arena ▶', cls: 'big', fn: function () { C.endBattleUI(); open('arena'); } }] });
+        buttons: [{ label: 'Arena ▶', cls: 'big', fn: function () { C.endBattleUI(); open('arena'); } }].concat(S().arena.tix > 0 ? [{ label: 'Retry', fn: function () { C.startBattle('arena', B.floor); } }] : []) });
     },
     defeat: function (B) {
       var A = S().arena; A.pts = Math.max(0, A.pts - 5);

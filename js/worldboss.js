@@ -125,7 +125,7 @@
       lines: lines, xp: Math.round(25 * Math.pow(1.14, B.f - 1)), bond: 1,
       extra: '<p class="hint">Today: ' + fmt(w.dmg) + ' total · rank #' + rk + (rk < rankBefore ? ' (▲' + (rankBefore - rk) + ')' : '') + ' of ' + board().length + ' · pool ' + Math.round(remaining() / poolMax() * 100) + '% left</p>' +
         '<div class="wb-mini">' + top.map(function (r, i) { return '<div class="' + (r.you ? 'you' : '') + '"><span>#' + (i + 1) + '</span><b>' + r.name + '</b><i>' + fmt(r.dmg) + '</i></div>'; }).join('') + '</div><p class="hint">Rivals are simulated locally, not online players.</p>',
-      buttons: [{ label: 'World Boss ▶', cls: 'big', fn: function () { C.endBattleUI(); M.open('worldboss'); } }] });
+      buttons: [{ label: 'World Boss ▶', cls: 'big', fn: function () { C.endBattleUI(); M.open('worldboss'); } }].concat(attemptsLeft() > 0 && remaining() > 0 ? [{ label: 'Retry', fn: function () { C.startBattle('wb', 1); } }] : []) });
   }
   function shopBuy(k) {
     var s = S();

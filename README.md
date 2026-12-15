@@ -115,3 +115,7 @@ Shape your matches to trigger special effects. Only exact shapes count, and bigg
 - 5 new heroines (Saffron, Perla, Juniper, Prisma, Morrigan), new awakenings, 3 battle upgrades + 1 prestige upgrade.
 - The Combo Pather and Auto understand effect orbs and prism wilds. Raid / world boss / tower checks ignore Combo+ extras and Prism orbs.
 - See the in-game Codex ("Orb Effects") and Pattern Guide for numbers.
+
+## v2.2.1
+
+- Fix: the "Repeat" (auto-repeat) toggle now also works on event stage results, and on raid, tower, world boss and arena results. It re-enters the same stage/floor after a 3s countdown (Close cancels). Tower and world boss results gained a Replay/Retry button.

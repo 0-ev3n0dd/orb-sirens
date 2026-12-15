@@ -98,7 +98,7 @@
       if (ms) lines.push(M.rw('gems', '🏆 Milestone ' + n + ': ' + ms.join(', ')));
       var next = Math.min(TOP, n + 1);
       M.resultModal({ B: B, win: true, banner: 'FLOOR CLEAR', title: 'Tower floor ' + n + ' conquered! ♡', lines: lines, xp: Math.round(20 * Math.pow(1.14, B.f - 1)), bond: 1,
-        buttons: n < TOP ? [{ label: 'Floor ' + next + ' ▲', cls: 'big', fn: function () { C.startBattle('tower', next); } }, { label: 'Tower', fn: function () { C.endBattleUI(); M.open('tower'); } }] : [{ label: 'Tower', cls: 'big', fn: function () { C.endBattleUI(); M.open('tower'); } }] });
+        buttons: n < TOP ? [{ label: 'Floor ' + next + ' ▲', cls: 'big', fn: function () { C.startBattle('tower', next); } }, { label: 'Replay', fn: function () { C.startBattle('tower', n); } }, { label: 'Tower', fn: function () { C.endBattleUI(); M.open('tower'); } }] : [{ label: 'Replay', fn: function () { C.startBattle('tower', n); } }, { label: 'Tower', cls: 'big', fn: function () { C.endBattleUI(); M.open('tower'); } }] });
     },
     defeat: function (B) {
       C.sfx('defeat');
