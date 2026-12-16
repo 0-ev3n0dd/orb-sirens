@@ -54,7 +54,9 @@
 
   function centre(c) { return [c[1] + 0.5, c[0] + 0.5]; } // [x, y] in cells
 
-  function tick(now) {
+  function tick(now) { try { tickBody(now); } catch (e) { if (!autoErr) { autoErr = 1; console.error('auto', e); } } requestAnimationFrame(tick); }
+  var autoErr = 0;
+  function tickBody(now) {
     // waiting for a solve
     if (waitingSolve) {
       if (!active()) { waitingSolve = false; setStatus(''); }
@@ -86,7 +88,6 @@
       if (now - lastAutoPlay > 700) { lastAutoPlay = now; startAuto(); }
     }
     updateButtons();
-    requestAnimationFrame(tick);
   }
   var lastAutoPlay = 0;
 

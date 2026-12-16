@@ -109,7 +109,8 @@
   var lateResult = null;
 
   function teamArr() {
-    var t = G.teamInfo();
+    var t;
+    try { t = G.teamInfo(); } catch (e) { t = { atk: {}, rcv: 0 }; }
     var A = E.slice(0, 5);
     return { atk: A.map(function (e) { return t.atk[e] || 0; }), rcv: t.rcv, target: t.target ? E.indexOf(t.target) : null,
       tpaM: A.map(function (e) { return (t.tpaM && t.tpaM[e]) || 1; }), rowM: A.map(function (e) { return (t.rowM && t.rowM[e]) || 0; }), shield: t.shield || 0, combo: t.combo || null, enhP: t.enhP || 0.1 };
@@ -122,12 +123,13 @@
   }
   function active() { var b = G.battle; return !!b && !b.over; }
   function signature() {
-    var t = G.teamInfo();
+    var t;
+    try { t = G.teamInfo(); } catch (e) { t = {}; }
     return flat().join('') + '|' + (t.target || '-') + '|' + (t.shield || 0) + '|' + G.battle.id;
   }
 
   // ------------------------------------------------------------ solving
-  var pendingAt = 0, pendingTries = 0, workerGaveUp = false;
+  var pendingAt = 0, pendingTries = 0, workerGaveUp = false, triesSig = null;
   function dropWorker() { if (worker) { try { worker.terminate(); } catch (e) { } } worker = null; }
   function getWorker() {
     if (worker || workerBad) return worker;
@@ -147,7 +149,9 @@
       heal: P.heal, prefer4: P.prefer4, preferRows: P.preferRows, cascades: P.cascades, targetPattern: P.targetPattern
     };
     var input = { grid: flat(), opts: opts, team: teamArr() };
-    if (pendingSig !== sig) pendingTries = 0;
+    if (pendingSig && pendingSig !== sig) pendingTries = 0;
+    if (!pendingSig && triesSig !== sig) pendingTries = 0;
+    triesSig = sig;
     pendingSig = sig; pendingAt = Date.now(); lastMsg = 'Solving…'; updateInfo();
     var id = ++reqId; input.sig = sig;
     lastInput = input;
@@ -381,8 +385,32 @@
   }
 
   // ------------------------------------------------------------ loop
+
+  // v2.3.4: keep the button label and status line in agreement, and free a battle whose phase got stuck.
+  function syncLabels() {
+    var btn = $('#pToggle'), want = 'Pather: ' + (P.enabled ? 'ON' : 'OFF');
+    if (btn && btn.textContent !== want) { btn.textContent = want; btn.classList.toggle('ghost', !P.enabled); updateInfo(); }
+    var info = $('#pInfo');
+    if (info && P.enabled && /^Overlay is off/.test(info.textContent)) updateInfo();
+    if (info && !P.enabled && !/^Overlay is off/.test(info.textContent)) updateInfo();
+  }
+  var stuckKey = null, stuckAt = 0;
+  function unstickPhase() {
+    if (!active()) { stuckKey = null; return; }
+    var ph = G.phase;
+    if (ph === 'idle' || ph === 'dragging') { stuckKey = null; return; }
+    var key = ph + '|' + G.battle.id + '|' + G.battle.turn + '|' + G.battle.wave + '|' + flat().join('');
+    if (key !== stuckKey) { stuckKey = key; stuckAt = Date.now(); return; }
+    if (Date.now() - stuckAt > 8000 && window.OSCore) { window.OSCore.phase = 'idle'; stuckKey = null; }
+  }
   var dragPainted = null;     // last painted trace state
   setInterval(function () {
+    try { patherTick(); } catch (e) { if (!tickErr) { tickErr = 1; console.error('pather', e); } }
+  }, 50);
+  var tickErr = 0;
+  function patherTick() {
+    syncLabels();
+    unstickPhase();
     if (!active()) {
       // battle over / not started: the start screen covers the board anyway
       if (cur || pendingSig || drawnSig) { replay = null; cur = null; pendingSig = null; dragPainted = null; clearOverlay(); updateInfo(); }
@@ -420,7 +448,7 @@
     if (cur && P.enabled && !replay && (drawnSig !== cur.sig)) { dragPainted = null; draw(); }
     if (cur && !P.enabled && drawnSig) clearOverlay();
     dragPainted = null;
-  }, 50);
+  }
   window.addEventListener('resize', function () { if (cur && !replay) setTimeout(draw, 60); });
 
   function invalidate() { failSig = null; cur = null; pendingSig = null; reqId++; clearOverlay(); updateInfo(); }
@@ -441,12 +469,12 @@
     else updateInfo();
   }
   $('#pToggle').onclick = function () { P.enabled = !P.enabled; saveP(); syncControls(); if (P.enabled) { failSig = null; if (cur) draw(); else if (active() && G.phase === 'idle') requestSolve(); } else clearOverlay(); updateInfo(); };
-  $('#pSolve').onclick = function () { if (!active()) { lastMsg = 'Start a battle first.'; updateInfo(); return; } if (G.phase !== 'idle') return; if (!P.enabled) { P.enabled = true; saveP(); syncControls(); } failSig = null; cur = null; pendingSig = null; requestSolve(); };
+  $('#pSolve').onclick = function () { if (!active()) { lastMsg = 'Start a battle first.'; updateInfo(); return; } if (G.phase !== 'idle' && G.phase !== 'dragging') { unstickPhase(); if (G.phase !== 'idle' && Date.now() - stuckAt > 1500 && window.OSCore) OSCore.phase = 'idle'; } if (G.phase !== 'idle') return; if (!P.enabled) { P.enabled = true; saveP(); syncControls(); } failSig = null; cur = null; pendingSig = null; requestSolve(); };
   $('#pReplay').onclick = startReplay;
   $('#pPatterns').onclick = function () { if (window.OrbSirens.patternGuide) window.OrbSirens.patternGuide(); };
   $('#pGear').onclick = function () { P.open = !P.open; saveP(); $('#pPanel').classList.toggle('hidden', !P.open); };
   $('#pReset').onclick = function () { for (var k in DEFAULTS) P[k] = DEFAULTS[k]; saveP(); syncControls(); invalidate(); };
 
   syncControls();
-  window.OrbSirens.pather = { settings: P, solveNow: function () { cur = null; pendingSig = null; requestSolve(); }, get result() { return cur; }, get freshResult() { return cur && active() && cur.sig === signature() ? cur : null; }, get busy() { return !!pendingSig; }, saveSettings: saveP, replay: startReplay, effMaxLen: effMaxLen };
+  window.OrbSirens.pather = { settings: P, solveNow: function () { cur = null; pendingSig = null; requestSolve(); }, get result() { return cur; }, get freshResult() { try { return cur && active() && cur.sig === signature() ? cur : null; } catch (e) { return cur && active() ? cur : null; } }, get busy() { return !!pendingSig; }, saveSettings: saveP, replay: startReplay, effMaxLen: effMaxLen };
 })();

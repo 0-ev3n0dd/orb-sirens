@@ -138,3 +138,7 @@ Shape your matches to trigger special effects. Only exact shapes count, and bigg
 ## v2.3.3
 
 - Fix: after a phone froze and resumed the game, the pather, Solve, Auto and Auto-play could get stuck because the solver worker was gone and its answer never came back. A solve that takes over 3 seconds now retries on a new worker, then on the main thread, and returning to the game re-solves and redraws the path.
+
+## v2.3.4
+
+- Fix: the pather, Solve, Auto and Auto-play could stop working if the battle phase stayed stuck or a pather error interrupted its update loop. A stuck phase now returns to idle, Solve can unstick it, errors no longer stop the pather or Auto updates, and the Pather button and status line stay in sync.
