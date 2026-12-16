@@ -134,3 +134,7 @@ Shape your matches to trigger special effects. Only exact shapes count, and bigg
 ## v2.3.2
 
 - Fix: after returning to the game on phones, the orb board could stay blank and the welcome-back check could be missed. The board now redraws and the offline check also runs when the page is shown again or regains focus. A drawing error no longer stops the board from updating.
+
+## v2.3.3
+
+- Fix: after a phone froze and resumed the game, the pather, Solve, Auto and Auto-play could get stuck because the solver worker was gone and its answer never came back. A solve that takes over 3 seconds now retries on a new worker, then on the main thread, and returning to the game re-solves and redraws the path.

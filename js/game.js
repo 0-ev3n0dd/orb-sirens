@@ -9,7 +9,7 @@
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
   function offCap() { return (12 + (S.upg.offcap || 0)) * 3600; }
-  var VERSION = '2.3.2';
+  var VERSION = '2.3.3';
   var MODES = {};
   function MM() { return B && MODES[B.mode]; }
   var clouds = {};

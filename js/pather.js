@@ -127,17 +127,19 @@
   }
 
   // ------------------------------------------------------------ solving
+  var pendingAt = 0, pendingTries = 0, workerGaveUp = false;
+  function dropWorker() { if (worker) { try { worker.terminate(); } catch (e) { } } worker = null; }
   function getWorker() {
     if (worker || workerBad) return worker;
     try {
-      worker = new Worker('js/pather-worker.js?v=2.2');
+      worker = new Worker('js/pather-worker.js?v=2.3.3');
       worker.onmessage = onResult;
-      worker.onerror = function (e) { console.warn('pather worker failed, using main thread', e && e.message); workerBad = true; worker = null; if (pendingSig) { var s = pendingSig; pendingSig = null; requestSolve(true); } };
+      worker.onerror = function (e) { console.warn('pather worker failed, using main thread', e && e.message); workerBad = true; dropWorker(); if (pendingSig) { pendingSig = null; requestSolve(true); } };
     } catch (e) { workerBad = true; worker = null; }
     return worker;
   }
   var lastInput = null;
-  function requestSolve() {
+  function requestSolve(mainThread) {
     if (!active() || G.phase !== 'idle') return;
     var sig = signature();
     var opts = {
@@ -145,21 +147,52 @@
       heal: P.heal, prefer4: P.prefer4, preferRows: P.preferRows, cascades: P.cascades, targetPattern: P.targetPattern
     };
     var input = { grid: flat(), opts: opts, team: teamArr() };
-    pendingSig = sig; lastMsg = 'Solving…'; updateInfo();
+    if (pendingSig !== sig) pendingTries = 0;
+    pendingSig = sig; pendingAt = Date.now(); lastMsg = 'Solving…'; updateInfo();
     var id = ++reqId; input.sig = sig;
     lastInput = input;
-    var w = getWorker();
-    if (w) { w.postMessage({ id: id, input: input }); }
-    else {
+    var w = mainThread ? null : getWorker();
+    if (w) { try { w.postMessage({ id: id, input: input }); } catch (e) { w = null; } }
+    if (!w) {
       setTimeout(function () {
         var r; try { r = window.OSPather.solve(input); } catch (e) { r = { ok: false, error: String(e) }; }
         r.id = id; onResult({ data: r });
       }, 20);
     }
   }
+  // v2.3.3: phones can kill or freeze the solver worker; if a solve never answers, retry on a fresh worker, then on the main thread.
+  function checkSolve() {
+    if (!pendingSig || !pendingAt || Date.now() - pendingAt < 3000) return;
+    if (!active()) { pendingSig = null; pendingAt = 0; return; }
+    pendingTries++;
+    dropWorker();
+    pendingSig = null;
+    if (pendingTries >= 2) workerBad = true;
+    if (G.phase === 'idle') requestSolve(workerBad);
+  }
+  setInterval(checkSolve, 500);
+  function reviveSolver() {
+    // back from a frozen tab: the worker may be gone and the overlay canvas may have lost its pixels
+    drawnSig = null;
+    failSig = null;
+    if (pendingSig) {
+      // an answer that was due while frozen may never arrive: retry now on a fresh worker
+      if (pendingAt && Date.now() - pendingAt >= 3000) { pendingTries = 0; pendingAt = Date.now() - 3000; checkSolve(); return; }
+    } else {
+      dropWorker();
+      if (active() && G.phase === 'idle' && P.enabled && (!cur || cur.sig !== signature())) requestSolve();
+      else if (cur && P.enabled) { try { draw(); } catch (e) { } }
+    }
+    updateInfo();
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(reviveSolver, 100); });
+  window.addEventListener('pageshow', function () { setTimeout(reviveSolver, 100); });
+  window.addEventListener('focus', function () { setTimeout(reviveSolver, 100); });
+  document.addEventListener('resume', function () { setTimeout(reviveSolver, 100); });
   function onResult(e) {
     var r = e.data;
     if (r.id !== reqId) return;
+    pendingAt = 0; pendingTries = 0;
     var sig = pendingSig; pendingSig = null;
     if (!active()) { cur = null; return; }
     if (G.phase !== 'idle') { lateResult = { r: r, sig: sig }; return; } // apply once the board settles
@@ -407,7 +440,7 @@
     else if (!style) { invalidate(); }
     else updateInfo();
   }
-  $('#pToggle').onclick = function () { P.enabled = !P.enabled; saveP(); syncControls(); if (P.enabled) { if (cur) draw(); } else clearOverlay(); };
+  $('#pToggle').onclick = function () { P.enabled = !P.enabled; saveP(); syncControls(); if (P.enabled) { failSig = null; if (cur) draw(); else if (active() && G.phase === 'idle') requestSolve(); } else clearOverlay(); updateInfo(); };
   $('#pSolve').onclick = function () { if (!active()) { lastMsg = 'Start a battle first.'; updateInfo(); return; } if (G.phase !== 'idle') return; if (!P.enabled) { P.enabled = true; saveP(); syncControls(); } failSig = null; cur = null; pendingSig = null; requestSolve(); };
   $('#pReplay').onclick = startReplay;
   $('#pPatterns').onclick = function () { if (window.OrbSirens.patternGuide) window.OrbSirens.patternGuide(); };
