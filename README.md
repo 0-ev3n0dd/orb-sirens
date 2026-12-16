@@ -119,3 +119,9 @@ Shape your matches to trigger special effects. Only exact shapes count, and bigg
 ## v2.2.1
 
 - Fix: the "Repeat" (auto-repeat) toggle now also works on event stage results, and on raid, tower, world boss and arena results. It re-enters the same stage/floor after a 3s countdown (Close cancels). Tower and world boss results gained a Replay/Retry button.
+
+## v2.3 - Offline auto battles
+
+- When you come back, the game simulates the auto battles that would have run while you were away, if Auto-repeat (or Auto-play) was on for the stage/mode you left running. Rewards (gold, XP, Essence, gear, event currency with event multipliers, raid sigils, medals, arena points) are added on top of the usual offline gains and shown in the Welcome Back modal.
+- Battles are estimated from team power vs stage power (win rate and duration), limited by the offline cap (12h + Late-Night Shift) and by daily limits (Vault runs, Arena tickets, World Boss attempts). A lost battle ends the chain.
+- New Economy upgrade: Dream Drill (+5% offline auto-battle rewards and 3% faster per level, max 10).

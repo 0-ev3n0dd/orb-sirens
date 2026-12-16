@@ -9,7 +9,7 @@
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
   function offCap() { return (12 + (S.upg.offcap || 0)) * 3600; }
-  var VERSION = '2.2.1';
+  var VERSION = '2.3';
   var MODES = {};
   function MM() { return B && MODES[B.mode]; }
   var clouds = {};
@@ -46,10 +46,10 @@
       roster: { akane: newEntry('akane'), shizuku: newEntry('shizuku'), midori: newEntry('midori') },
       gear: [], gearSeq: 1,
       presets: [['akane', 'shizuku', 'midori', null, null], [null, null, null, null, null], [null, null, null, null, null]], pi: 0,
-      helper: 0, upg: { time: 0, gold: 0, idle: 0, hp: 0, atk: 0, rcv: 0, crit: 0, combo: 0, chain: 0, skill: 0, xp: 0, offcap: 0, offrate: 0, evcur: 0, raidsig: 0, wbmed: 0, towerrw: 0, expspeed: 0, expslot: 0, gem: 0, skyamp: 0, enhpow: 0, fxrate: 0 }, pup: { forge: 0, hearth: 0, chrono: 0, archive: 0, dilate: 0, fxplus: 0 },
+      helper: 0, upg: { time: 0, gold: 0, idle: 0, hp: 0, atk: 0, rcv: 0, crit: 0, combo: 0, chain: 0, skill: 0, xp: 0, offcap: 0, offrate: 0, evcur: 0, raidsig: 0, wbmed: 0, towerrw: 0, expspeed: 0, expslot: 0, gem: 0, skyamp: 0, enhpow: 0, fxrate: 0, offdrill: 0 }, pup: { forge: 0, hearth: 0, chrono: 0, archive: 0, dilate: 0, fxplus: 0 },
       pity: { featured: 0, standard: 0 }, pulls: 0,
       quests: { day: '', list: [], p: {}, claimed: {} }, ach: {}, vault: { day: '', runs: 0 },
-      opts: { autoRepeat: false, autoSkills: true, sort: 'rarity', filter: 'all' },
+      autoRun: null, opts: { autoRepeat: false, autoSkills: true, sort: 'rarity', filter: 'all' },
       stats: { maxCombo: 0, battles: 0, wins: 0, orbs: 0, bosses: 0, skills: 0, evos: 0 },
       last: Date.now(), migratedFrom: null, created: Date.now(),
       raid: { tokens: 0, clears: {}, best: {}, week: '', loot: {}, heroes: {} },
@@ -117,6 +117,7 @@
   }
   function save() {
     if (window.__osNoSave) return;
+    if (window.OSOffline) { try { OSOffline.snapshot(); } catch (e) { } }
     S.last = Date.now();
     var j = S.justMigrated; delete S.justMigrated;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { }
@@ -1611,12 +1612,16 @@
       var per = {}; for (var i = 0; i < matTotal; i++) { var el = cleared[i % cleared.length]; per[el] = (per[el] || 0) + 1; }
       for (var k in per) { S.mats[k] += per[k]; matHtml += '<span class="rw mat" style="--c:' + D.EL[k].color + '">+' + per[k] + ' ' + D.EL[k].name + '</span>'; }
     }
-    S.last = Date.now(); save(); renderAll();
+    S.last = Date.now();
+    var autoRes = null;
+    if (window.OSOffline) { try { autoRes = OSOffline.simulate(secs, (B && !B.over && S.autoRun && S.autoRun.st === 'battle') ? Object.assign({}, S.autoRun, { st: 'result' }) : S.autoRun); } catch (e) { autoRes = null; console.error(e); } }
+    save(); renderAll();
     var h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), cl = claimable();
     var lead = team()[0];
     showModal('<div class="result offline"><div class="rbanner">WELCOME BACK</div>' + (lead ? '<div class="ofl-pic">' + ART.portrait(HERO[lead]) + '</div><p class="bondline">“' + bondLine(lead) + '” <small>— ' + HERO[lead].name + '</small></p>' : '') +
       '<p>Away for <b>' + (h ? h + 'h ' : '') + m + 'm</b>' + (secs >= offCap() ? ' (capped at ' + Math.round(offCap() / 3600) + 'h)' : '') + '. Your heroines ran the maid café:</p>' +
       '<div class="rewards"><span class="rw gold">+' + fmt(g) + ' ●</span>' + matHtml + '</div>' +
+      (autoRes ? OSOffline.html(autoRes) : '') +
       '<p class="hint">Idle rate ' + fmt(idleRate()) + ' ●/s · Daily Vault runs: ' + (S.vault.day === today() ? 3 - S.vault.runs : 3) + '/3' + (cl ? ' · ' + cl + ' reward(s) to claim in Quests' : '') + '</p>' +
       '<div class="modal-actions"><button id="oClose" class="big">Nice! ♡</button></div></div>');
     $('#oClose').onclick = closeModal;
@@ -1671,7 +1676,7 @@
     save();
     showModal('<div class="result"><div class="rbanner">v1.0 UPDATE</div><h2>Welcome to Orb Sirens v1.0 ♡</h2><p>Your heroines, levels and progress came along. Floors past 25 became Endless Abyss depth, and heroines above their level cap were evolved for free.</p><div class="rewards"><span class="rw gems">+300 ◆ update gift</span></div><p class="hint">New: 5 realms with bosses, leader skills, awakenings, helpers, gear, evolution, bond ranks, banners with pity, quests, rebirth, and sound (🔊 top right).</p><div class="modal-actions"><button id="uClose" class="big">Let\'s go!</button></div></div>');
     $('#uClose').onclick = closeModal;
-  } else applyOffline();
+  } else setTimeout(applyOffline, 0); // after every script (modes, events, offline.js) has loaded
   save();
   requestAnimationFrame(frame);
 

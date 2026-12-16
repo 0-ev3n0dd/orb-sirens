@@ -26,6 +26,7 @@
     { key: 'gem', cat: 'economy', icon: '◆', name: 'Gem Appraiser', max: 20, cost: pw(500, 1.8), fx: function (l) { return 'Gem rewards +' + (3 * l) + '%'; } },
     { key: 'offcap', cat: 'economy', icon: '🌙', name: 'Late-Night Shift', max: 12, cost: pw(800, 2.1), fx: function (l) { return 'Offline cap ' + (12 + l) + 'h'; } },
     { key: 'offrate', cat: 'economy', icon: '☾', name: 'Autopilot Café', max: 20, cost: pw(600, 1.9), fx: function (l) { return 'Offline earnings +' + (10 * l) + '%'; } },
+    { key: 'offdrill', cat: 'economy', icon: '🛌', name: 'Dream Drill', max: 10, cost: pw(1500, 2.0), fx: function (l) { return 'Offline auto battles: +' + (5 * l) + '% rewards, ' + (3 * l) + '% faster'; } },
     // ---------------- Modes
     { key: 'evcur', cat: 'modes', icon: '🎉', name: 'Festival Planner', max: 25, cost: pw(400, 1.75), fx: function (l) { return 'Event currency +' + (4 * l) + '%'; } },
     { key: 'raidsig', cat: 'modes', icon: '✠', name: 'Raid Quartermaster', max: 25, cost: pw(450, 1.75), fx: function (l) { return 'Raid Sigils +' + (4 * l) + '%'; } },

@@ -794,3 +794,8 @@ html[data-vfx=reduced] .egg-wrap.holo .card::after{animation:none;opacity:.5}
 .fxcodex .fxg { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 8px; }
 @media (max-width: 520px) { #skyBar { font-size: 11px; gap: 4px; padding: 2px 3px; } #skyBar .skchip { padding: 1px 3px 1px 6px; } }
 
+
+/* v2.3 offline auto battles */
+.ofl-auto{margin:10px 0 4px;padding:8px 10px;border:1px solid #ffd54a66;border-radius:12px;background:rgba(255,213,74,.07);text-align:center}
+.ofl-auto>b{color:#ffd54a}
+.ofl-auto .rewards{margin-top:6px}
