@@ -9,7 +9,7 @@
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
   function offCap() { return (12 + (S.upg.offcap || 0)) * 3600; }
-  var VERSION = '2.3.5';
+  var VERSION = '2.3.6';
   var MODES = {};
   function MM() { return B && MODES[B.mode]; }
   var clouds = {};
@@ -1181,7 +1181,7 @@
   function claimable() {
     ensureQuests();
     var n = 0;
-    S.quests.list.forEach(function (id) { var q = D.QUESTS.filter(function (x) { return x.id === id; })[0]; if (!S.quests.claimed[id] && (S.quests.p[id] || 0) >= q.need) n++; });
+    S.quests.list.forEach(function (id) { var q = D.QUESTS.filter(function (x) { return x.id === id; })[0]; if (q && !S.quests.claimed[id] && (S.quests.p[id] || 0) >= q.need) n++; }); // v2.3.6: quest defs added by later scripts (arenaq/towerq/eventq) are not registered yet during boot
     D.ACH.forEach(function (a) { if (!S.ach[a.id] && achValue(a.stat) >= a.need) n++; });
     return n;
   }
@@ -1711,6 +1711,12 @@
   };
   window.OSCore = Core;
 
+  // v2.3.6: export early, so the pather/auto scripts still find the game if a boot render error happens below
+  window.OrbSirens = { get state() { return S; }, get battle() { return B; }, get grid() { return grid; }, get fxg() { return fxg; }, get turnFx() { return turnFx; },
+    codes: function () { var f = []; for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) f.push(grid[r][c] | ((fxg[r][c] || 0) << 4)); return f; }, applyOrbFx: applyOrbFx, applyWild: applyWild, addBuff: addBuff, skyWeights: function () { return skyWeights(modePool()); }, rollFx: rollFx, gravity: gravity, newBoard: newBoard, renderSky: renderSky, jpCut: jpCut, enhPer: enhPer, get phase() { return phase; }, rows: ROWS, cols: COLS, get dragPath() { return dragPath; }, get firstPass() { return firstPass; },
+    autoBegin: autoBegin, autoStep: autoStep, autoPointer: autoPointer, autoRelease: autoRelease, autoAbort: autoAbort,
+    get autoDriving() { return autoDrag; }, setIgnoreTimer: function (v) { ignoreTimer = !!v; }, moveTime: moveTime, teamInfo: teamInfo, findMatches: findMatches, save: save,
+    startBattle: startBattle, useSkill: useSkill, tryAutoSkill: tryAutoSkill, placeOrbs: placeOrbs, version: VERSION, patternGuide: patternGuide, debugPlay: debugPlay, get lastTurn() { return lastTurn; }, PAT_INFO: PAT_INFO };
   function bootOffline() { applyOffline(); save(); bootedOffline = true; }
   setTimeout(function () { bootedOffline = true; }, 4000);
   // boot
@@ -1719,7 +1725,7 @@
   sel.floor = S.floor;
   newBoard();
   resize();
-  renderAll();
+  try { renderAll(); } catch (e) { (window.__osErrors = window.__osErrors || []).push('boot renderAll: ' + (e && e.stack || e)); console.error(e); } // v2.3.6: never let a boot render error skip the window.OrbSirens export
   var migrated = !!S.justMigrated;
   delete S.justMigrated;
   if (migrated) {

@@ -143,6 +143,10 @@ Shape your matches to trigger special effects. Only exact shapes count, and bigg
 
 - Fix: the pather, Solve, Auto and Auto-play could stop working if the battle phase stayed stuck or a pather error interrupted its update loop. A stuck phase now returns to idle, Solve can unstick it, errors no longer stop the pather or Auto updates, and the Pather button and status line stay in sync.
 
+## v2.3.6
+
+- Fix: saves whose daily quests include Arena or Tower quests crashed the game during startup, before the pather could connect to the game. The Pather button could say ON while the status line said "Overlay is off", no path was drawn, and Solve, Auto and Auto-play did nothing. Startup no longer crashes on those quests, and the pather now always connects to the game.
+
 ## v2.3.5
 
 - Fix: the pather status line could keep saying "Overlay is off" while Pather was ON if updating that line hit an error. The status line now always updates, old pather settings are normalized on load, and Solve turns the overlay on and solves. Pather Settings has a new Copy debug info button.
