@@ -25,7 +25,9 @@
         r.lost = /DEFEAT|WIPE|KNOCKED OUT/.test(bt) || (!bn && !!document.querySelector('#modalBody .result.lose'));
       }
     } else if (booted) r.st = 'none'; // no battle running any more (only meaningful once the page has finished loading)
-    r.rep = !!s.opts.autoRepeat; r.ap = !!PS().autoPlay;
+    r.rep = !!s.opts.autoRepeat;
+    // auto-play lives in the pather settings, which load after this script: before that, keep the saved value
+    if (B) { var ps = PS(); if (ps && 'autoPlay' in ps) r.ap = !!ps.autoPlay; }
     return r;
   }
   function qualifies(r) {
