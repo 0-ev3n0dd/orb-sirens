@@ -147,7 +147,7 @@
     svg.innerHTML = build(r, cell, W, H);
     lastKey = key;
   }
-  setInterval(sync, 40);
+  setInterval(function () { try { sync(); } catch (e) { window.__osErrors = window.__osErrors || []; if (window.__osErrors.length < 20) window.__osErrors.push('svg: ' + e.message); } }, 40);
   sync();
 
   // never let the browser start a native drag (canvas/image drag ghost) that would cancel the pointer

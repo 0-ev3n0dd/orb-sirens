@@ -21,6 +21,14 @@
       o = JSON.parse(raw || '{}') || {};
     } catch (e) { o = {}; }
     for (var k in DEFAULTS) P[k] = (o[k] === undefined || typeof o[k] !== typeof DEFAULTS[k]) ? DEFAULTS[k] : o[k];
+    // v2.3.5: legacy saves may store flags as 0/1 or 'true'/'false'
+    ['enabled', 'auto', 'autoPlay'].forEach(function (bk) {
+      var v = o[bk];
+      if (v === 0 || v === '0' || v === 'false' || v === 'off' || v === false) P[bk] = false;
+      else if (v === 1 || v === '1' || v === 'true' || v === 'on' || v === true) P[bk] = true;
+    });
+    if (o.overlay !== undefined && o.enabled === undefined) P.enabled = !(o.overlay === false || o.overlay === 0 || o.overlay === 'false');
+    P.enabled = !!P.enabled;
     // v2 migration: the path no longer hides while dragging. Everyone gets the new default once;
     // their own on/off choices for the overlay and auto-solve are kept.
     if (fromOld || (o.sv | 0) < SETTINGS_VERSION) { P.hideWhileDrag = false; saveP(); }
@@ -81,7 +89,7 @@
     else { html += '<select id="' + id + '" data-k="' + k + '">'; s[3].forEach(function (o) { html += '<option value="' + o[0] + '">' + o[1] + '</option>'; }); html += '</select>'; }
     html += '</label>';
   });
-  html += '<div class="prow"><button id="pReset" class="small ghost">Reset pather settings</button></div></div>';
+  html += '<div class="prow"><button id="pReset" class="small ghost">Reset pather settings</button> <button id="pDebug" class="small ghost">Copy debug info</button></div></div>';
   bar.innerHTML = html;
   wrap.parentNode.insertBefore(bar, wrap.nextSibling);
 
@@ -354,6 +362,13 @@
   }
 
   function updateInfo() {
+    try { updateInfoBody(); } catch (e) {
+      window.__osErrors = window.__osErrors || []; window.__osErrors.push('updateInfo: ' + e.message);
+      var el = $('#pInfo');
+      if (el) el.textContent = !P.enabled ? 'Overlay is off. Press Solve to show a path.' : (cur ? (cur.combos + ' combos · ' + cur.len + ' moves') : (lastMsg || 'Waiting for the board…'));
+    }
+  }
+  function updateInfoBody() {
     var el = $('#pInfo'), h = '';
     if (!P.enabled) h = 'Overlay is off. Turn Pather ON or press Solve.';
     else if (!active()) h = 'Start a battle to see the suggested path.';
@@ -469,10 +484,37 @@
     else updateInfo();
   }
   $('#pToggle').onclick = function () { P.enabled = !P.enabled; saveP(); syncControls(); if (P.enabled) { failSig = null; if (cur) draw(); else if (active() && G.phase === 'idle') requestSolve(); } else clearOverlay(); updateInfo(); };
-  $('#pSolve').onclick = function () { if (!active()) { lastMsg = 'Start a battle first.'; updateInfo(); return; } if (G.phase !== 'idle' && G.phase !== 'dragging') { unstickPhase(); if (G.phase !== 'idle' && Date.now() - stuckAt > 1500 && window.OSCore) OSCore.phase = 'idle'; } if (G.phase !== 'idle') return; if (!P.enabled) { P.enabled = true; saveP(); syncControls(); } failSig = null; cur = null; pendingSig = null; requestSolve(); };
+  $('#pSolve').onclick = function () { if (!active()) { lastMsg = 'Start a battle first.'; updateInfo(); return; } if (G.phase !== 'idle' && G.phase !== 'dragging') { unstickPhase(); if (G.phase !== 'idle' && Date.now() - stuckAt > 1500 && window.OSCore) OSCore.phase = 'idle'; } if (G.phase !== 'idle') return; if (!P.enabled) { P.enabled = true; saveP(); syncControls(); } failSig = null; cur = null; pendingSig = null; requestSolve(workerBad); };
   $('#pReplay').onclick = startReplay;
   $('#pPatterns').onclick = function () { if (window.OrbSirens.patternGuide) window.OrbSirens.patternGuide(); };
   $('#pGear').onclick = function () { P.open = !P.open; saveP(); $('#pPanel').classList.toggle('hidden', !P.open); };
+  window.__osErrors = window.__osErrors || [];
+  window.addEventListener('error', function (e) { window.__osErrors.push(String(e.message || e.error)); if (window.__osErrors.length > 20) window.__osErrors.shift(); });
+  window.addEventListener('unhandledrejection', function (e) { window.__osErrors.push('promise: ' + String(e.reason)); if (window.__osErrors.length > 20) window.__osErrors.shift(); });
+  function debugInfo() {
+    var b = G.battle, ls = {};
+    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/pather/i.test(k)) ls[k] = localStorage.getItem(k); } } catch (e) { }
+    var svg = document.querySelector('#pathSvg');
+    return {
+      version: window.OSCore && OSCore.VERSION, label: (document.querySelector('.logo small') || {}).textContent,
+      ua: navigator.userAgent,
+      pather: JSON.parse(JSON.stringify(P)), patherStorage: ls,
+      toggle: ($('#pToggle') || {}).textContent, info: ($('#pInfo') || {}).textContent,
+      result: cur ? { combos: cur.combos, len: cur.len, sig: cur.sig } : null, busy: !!pendingSig, failSig: failSig, workerBad: workerBad,
+      phase: G.phase, active: active(),
+      battle: b ? { mode: b.mode, floor: b.floor, over: b.over, turn: b.turn, wave: b.wave, leaders: !!b.leaders, timeBonus: b.timeBonus } : null,
+      moveTime: (function () { try { return G.moveTime(); } catch (e) { return 'ERR ' + e.message; } })(),
+      svg: svg ? { display: svg.style.display, children: svg.childNodes.length } : null,
+      errors: window.__osErrors
+    };
+  }
+  function copyDebug() {
+    var txt = JSON.stringify(debugInfo(), null, 1);
+    function fallback() { window.prompt('Copy this debug info:', txt); }
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { alert('Debug info copied. Paste it to report the bug.'); }, fallback); else fallback(); } catch (e) { fallback(); }
+  }
+  if ($('#pDebug')) $('#pDebug').onclick = copyDebug;
+  window.OrbSirensDebug = debugInfo;
   $('#pReset').onclick = function () { for (var k in DEFAULTS) P[k] = DEFAULTS[k]; saveP(); syncControls(); invalidate(); };
 
   syncControls();

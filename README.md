@@ -142,3 +142,7 @@ Shape your matches to trigger special effects. Only exact shapes count, and bigg
 ## v2.3.4
 
 - Fix: the pather, Solve, Auto and Auto-play could stop working if the battle phase stayed stuck or a pather error interrupted its update loop. A stuck phase now returns to idle, Solve can unstick it, errors no longer stop the pather or Auto updates, and the Pather button and status line stay in sync.
+
+## v2.3.5
+
+- Fix: the pather status line could keep saying "Overlay is off" while Pather was ON if updating that line hit an error. The status line now always updates, old pather settings are normalized on load, and Solve turns the overlay on and solves. Pather Settings has a new Copy debug info button.
