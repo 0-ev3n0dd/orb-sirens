@@ -9,7 +9,7 @@
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
   function offCap() { return (12 + (S.upg.offcap || 0)) * 3600; }
-  var VERSION = '2.3';
+  var VERSION = '2.3.1';
   var MODES = {};
   function MM() { return B && MODES[B.mode]; }
   var clouds = {};
@@ -1587,7 +1587,30 @@
   $('#bgmBtn').onclick = function () { AU.unlock(); AU.set('bgm', !AU.opts.bgm); renderTop(); toast('Music ' + (AU.opts.bgm ? 'ON' : 'OFF')); };
   $('#modal').addEventListener('click', function (e) { if (e.target.id === 'modal' && !document.getElementById('mNext') && !document.getElementById('mRetry') && !document.querySelector('#modalBody .noclose')) closeModal(); });
   window.addEventListener('resize', resize);
-  document.addEventListener('visibilitychange', function () { if (document.hidden) save(); else applyOffline(); });
+  var hiddenAt = 0, hiddenMark = null;
+  function battleMark() { return B ? [B.id, B.turn, B.wave, !!B.over] : null; }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { hiddenAt = Date.now(); hiddenMark = battleMark(); save(); return; }
+    // If the tab was hidden but its timers kept running (battles progressed), S.last is recent and nothing is simulated.
+    // If the loop was throttled / the PC slept, measure from the moment it was hidden.
+    if (hiddenAt && Date.now() - hiddenAt >= 60000 && JSON.stringify(battleMark()) === JSON.stringify(hiddenMark) && hiddenAt < (S.last || 0)) S.last = hiddenAt;
+    hiddenAt = 0;
+    returnFromAway();
+  });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) returnFromAway(); });
+  // v2.3.1: back from a hidden tab / sleeping PC. If the battle on screen is still running (loop throttled while hidden),
+  // the offline simulation covers the hidden time, including that battle.
+  function returnFromAway() {
+    var away = (Date.now() - (S.last || Date.now())) / 1000, live = !!(B && !B.over && S.autoRun && S.autoRun.st === 'battle');
+    if (!applyOffline(true)) return;
+    if (away >= 60 && live && lastAutoRes) {
+      B.over = true; phase = 'idle';
+      try { OSCore.clearRepeat && OSCore.clearRepeat(); } catch (e) { }
+      endBattleUI();
+      showModal(lastOfflineHtml);
+      $('#oClose').onclick = closeModal;
+    }
+  }
   window.addEventListener('beforeunload', save);
 
   // idle income
@@ -1599,7 +1622,7 @@
   }, 1000);
   setInterval(save, 10000);
 
-  function applyOffline() {
+  function applyOffline(includeCurrent) {
     var secs = Math.min(offCap(), (Date.now() - (S.last || Date.now())) / 1000);
     lastTick = Date.now();
     if (secs < 60) return false;
@@ -1614,7 +1637,8 @@
     }
     S.last = Date.now();
     var autoRes = null;
-    if (window.OSOffline) { try { autoRes = OSOffline.simulate(secs, (B && !B.over && S.autoRun && S.autoRun.st === 'battle') ? Object.assign({}, S.autoRun, { st: 'result' }) : S.autoRun); } catch (e) { autoRes = null; console.error(e); } }
+    lastAutoRes = null;
+    if (window.OSOffline) { try { autoRes = OSOffline.simulate(secs, (!includeCurrent && B && !B.over && S.autoRun && S.autoRun.st === 'battle') ? Object.assign({}, S.autoRun, { st: 'result' }) : S.autoRun); } catch (e) { autoRes = null; console.error(e); } }
     save(); renderAll();
     var h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), cl = claimable();
     var lead = team()[0];
@@ -1625,8 +1649,10 @@
       '<p class="hint">Idle rate ' + fmt(idleRate()) + ' ●/s · Daily Vault runs: ' + (S.vault.day === today() ? 3 - S.vault.runs : 3) + '/3' + (cl ? ' · ' + cl + ' reward(s) to claim in Quests' : '') + '</p>' +
       '<div class="modal-actions"><button id="oClose" class="big">Nice! ♡</button></div></div>');
     $('#oClose').onclick = closeModal;
+    lastAutoRes = autoRes; lastOfflineHtml = $('#modalBody').innerHTML;
     return true;
   }
+  var lastAutoRes = null, lastOfflineHtml = '';
 
   // ================================================================ pather info / API
   function teamInfo() {
@@ -1663,6 +1689,7 @@
   };
   window.OSCore = Core;
 
+  function bootOffline() { applyOffline(); save(); }
   // boot
   S = load();
   ensureQuests();
@@ -1676,8 +1703,9 @@
     save();
     showModal('<div class="result"><div class="rbanner">v1.0 UPDATE</div><h2>Welcome to Orb Sirens v1.0 ♡</h2><p>Your heroines, levels and progress came along. Floors past 25 became Endless Abyss depth, and heroines above their level cap were evolved for free.</p><div class="rewards"><span class="rw gems">+300 ◆ update gift</span></div><p class="hint">New: 5 realms with bosses, leader skills, awakenings, helpers, gear, evolution, bond ranks, banners with pity, quests, rebirth, and sound (🔊 top right).</p><div class="modal-actions"><button id="uClose" class="big">Let\'s go!</button></div></div>');
     $('#uClose').onclick = closeModal;
-  } else setTimeout(applyOffline, 0); // after every script (modes, events, offline.js) has loaded
-  save();
+  } else if (document.readyState === 'complete') setTimeout(bootOffline, 0);
+  else window.addEventListener('load', bootOffline); // v2.3.1: only after every script (incl. offline.js) has run, and never save before this (a save resets S.last and the autoRun snapshot)
+  if (migrated) save();
   requestAnimationFrame(frame);
 
   var GUIDE = [

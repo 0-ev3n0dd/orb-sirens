@@ -12,6 +12,7 @@
   function PS() { try { return window.OrbSirens.pather.settings || {}; } catch (e) { return {}; } }
 
   // ---------------------------------------------------------------- run tracking
+  var booted = false;
   function modalOpen() { var m = document.querySelector('#modal'); return !!m && !m.classList.contains('hidden'); }
   function snapshot() {
     var s = S(), B = C.B, r = s.autoRun;
@@ -23,7 +24,7 @@
         var bn = document.querySelector('#modalBody .rbanner'), bt = bn ? bn.textContent : '';
         r.lost = /DEFEAT|WIPE|KNOCKED OUT/.test(bt) || (!bn && !!document.querySelector('#modalBody .result.lose'));
       }
-    } else r.st = 'none';
+    } else if (booted) r.st = 'none'; // no battle running any more (only meaningful once the page has finished loading)
     r.rep = !!s.opts.autoRepeat; r.ap = !!PS().autoPlay;
     return r;
   }
@@ -263,5 +264,6 @@
       '<div class="rewards">' + (parts.join('') || '<span class="rw">No rewards</span>') + '</div></div>';
   }
 
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { booted = true; }, 0); }); else setTimeout(function () { booted = true; }, 0);
   window.OSOffline = { snapshot: snapshot, qualifies: qualifies, simulate: simulate, estimate: estimate, html: html, stageInfo: stageInfo };
 })();

@@ -125,3 +125,8 @@ Shape your matches to trigger special effects. Only exact shapes count, and bigg
 - When you come back, the game simulates the auto battles that would have run while you were away, if Auto-repeat (or Auto-play) was on for the stage/mode you left running. Rewards (gold, XP, Essence, gear, event currency with event multipliers, raid sigils, medals, arena points) are added on top of the usual offline gains and shown in the Welcome Back modal.
 - Battles are estimated from team power vs stage power (win rate and duration), limited by the offline cap (12h + Late-Night Shift) and by daily limits (Vault runs, Arena tickets, World Boss attempts). A lost battle ends the chain.
 - New Economy upgrade: Dream Drill (+5% offline auto-battle rewards and 3% faster per level, max 10).
+
+## v2.3.1
+
+- Fix: the Welcome Back modal never appeared when reopening the game, and offline auto battles were never counted. The v2.3 startup saved the game before the delayed offline check ran, which reset the time-away clock and cleared the remembered auto-run. The offline check now runs after all scripts load and before that save.
+- Returning to a hidden tab or a PC that slept now credits the hidden time when the battle loop was throttled.
