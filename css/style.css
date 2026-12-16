@@ -799,3 +799,10 @@ html[data-vfx=reduced] .egg-wrap.holo .card::after{animation:none;opacity:.5}
 .ofl-auto{margin:10px 0 4px;padding:8px 10px;border:1px solid #ffd54a66;border-radius:12px;background:rgba(255,213,74,.07);text-align:center}
 .ofl-auto>b{color:#ffd54a}
 .ofl-auto .rewards{margin-top:6px}
+/* v2.3.7 gold -> gems trade amount selector */
+.trade-amt{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+.trade-amt>span{font-size:12px;opacity:.8;font-weight:700}
+.trade-amt .topt{padding:4px 10px;border-radius:20px;font-size:12px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,143,197,.55),0 2px 0 rgba(0,0,0,.3)}
+.trade-amt .topt.on{background:linear-gradient(180deg,#ff8fc5,#e33d8e);box-shadow:0 0 10px #ff5fa288,0 2px 0 #86174f}
+.trade-amt .topt.poor{opacity:.45}
+.trade-amt .topt.poor.on{opacity:.6}

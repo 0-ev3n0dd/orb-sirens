@@ -273,6 +273,12 @@
     res.forEach(function (x, i) { T(rs + i * step, function () { C.sfx('crack'); reveal(i); }); });
     T(rs + res.length * step + 300, function () { finish(false); });
   }
+  var TRADE_KEY = 'orbSirens.tradeAmt', tradeSelCache = null;
+  function tradeSel() {
+    var v = tradeSelCache;
+    if (v == null) { try { v = localStorage.getItem(TRADE_KEY); } catch (e) {} }
+    return (v === '100' || v === '1000' || v === 'max') ? v : '10';
+  }
   function renderSummon() {
     var s = S(), b = BANNERS[banner];
     $('#bannerTabs').innerHTML = Object.keys(BANNERS).map(function (k) { return '<button class="pchip' + (k === banner ? ' on' : '') + '" data-b="' + k + '">' + (k === 'featured' ? '✦ Featured' : 'Standard') + '</button>'; }).join('');
@@ -284,9 +290,28 @@
     $('#pityInfo').innerHTML = 'Rates 3★ 65% · 4★ 30% · 5★ 5% · 10-pull guarantees a 4★+<br><span class="pity">Pity <b>' + s.pity[banner] + '</b>/' + PITY + '</span> <span class="pitybar"><i style="width:' + (s.pity[banner] / PITY * 100) + '%"></i></span> guaranteed 5★ at ' + PITY;
     $('#pull1').disabled = s.gems < 50; $('#pull10').disabled = s.gems < 450;
     var tc = Math.round(500 * Math.pow(1.12, s.highest + s.abyssBest * 0.5));
-    $('#buyGems').textContent = 'Trade ' + fmt(tc) + ' ● → 10 ◆';
-    $('#buyGems').disabled = s.gold < tc;
-    $('#buyGems').onclick = function () { if (s.gold >= tc) { s.gold -= tc; s.gems += 10; C.sfx('coin'); C.save(); C.renderAll(); } };
+    // Gold trade amount selector: amount = ◆ received (multiples of 10). Price per 10 ◆ is fixed (does not grow per purchase).
+    var tsel = tradeSel();
+    var maxUnits = tc > 0 ? Math.floor(s.gold / tc) : 0;
+    var units = tsel === 'max' ? maxUnits : (+tsel) / 10;
+    var tcost = tc * units, tamt = 10 * units, canTrade = units > 0 && s.gold >= tcost;
+    var ta = $('#tradeAmt');
+    if (ta) {
+      C.$$('#tradeAmt .topt').forEach(function (b) {
+        var n = b.dataset.n, u = n === 'max' ? maxUnits : (+n) / 10;
+        b.classList.toggle('on', n === tsel);
+        b.classList.toggle('poor', u < 1 || s.gold < tc * u);
+        b.setAttribute('aria-pressed', n === tsel ? 'true' : 'false');
+        b.onclick = function () { C.sfx('click'); try { localStorage.setItem(TRADE_KEY, n); } catch (e) {} tradeSelCache = n; renderSummon(); };
+      });
+    }
+    $('#buyGems').textContent = 'Trade ' + fmt(tcost) + ' ● → ' + fmt(tamt) + ' ◆';
+    $('#buyGems').disabled = !canTrade;
+    $('#buyGems').onclick = function () {
+      var tc2 = Math.round(500 * Math.pow(1.12, s.highest + s.abyssBest * 0.5));
+      var sel = tradeSel(), mu = tc2 > 0 ? Math.floor(s.gold / tc2) : 0, u = sel === 'max' ? mu : (+sel) / 10, cost = tc2 * u;
+      if (u > 0 && s.gold >= cost) { s.gold -= cost; s.gems += 10 * u; C.sfx('coin'); C.save(); C.renderAll(); }
+    };
     $('#dex').innerHTML = D.HEROES.map(function (d) { return card(d.id, { locked: !s.roster[d.id], noTeam: true }); }).join('');
     on('#dex [data-id]', function (n) { if (s.roster[n.dataset.id]) heroModal(n.dataset.id); else C.toast('Not summoned yet…'); });
   }
