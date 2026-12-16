@@ -9,7 +9,7 @@
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
   function offCap() { return (12 + (S.upg.offcap || 0)) * 3600; }
-  var VERSION = '2.3.1';
+  var VERSION = '2.3.2';
   var MODES = {};
   function MM() { return B && MODES[B.mode]; }
   var clouds = {};
@@ -601,6 +601,12 @@
   }
   var lastFrame = performance.now();
   function frame(now) {
+    lastFrameAt = Date.now();
+    try { frameBody(now); } catch (e) { if (!frameErr) { frameErr = 1; console.error(e); } }
+    requestAnimationFrame(frame);
+  }
+  var lastFrameAt = Date.now(), frameErr = 0;
+  function frameBody(now) {
     var dt = Math.min(40, now - lastFrame); lastFrame = now;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cell * COLS, cell * ROWS);
@@ -654,7 +660,6 @@
       mf.classList.toggle('low', left < 0.3);
       if (left <= 0) endDrag();
     } else { mf.style.width = '100%'; mf.classList.remove('low'); }
-    requestAnimationFrame(frame);
   }
   function evPos(e) {
     var b = canvas.getBoundingClientRect();
@@ -1612,6 +1617,23 @@
     }
   }
   window.addEventListener('beforeunload', save);
+  window.addEventListener('pagehide', save);
+  // v2.3.2: mobile browsers can discard the board canvas or stall the draw loop while the page is frozen.
+  function kickRender() {
+    // Android can drop the pixels of offscreen canvases while the page is frozen; cached orb sprites then draw blank.
+    orbCache = {};
+    if (!grid.length || !grid[0] || grid[0].length < COLS) { try { newBoard(); } catch (e) { } }
+    try { resize(); } catch (e) { }
+    if (Date.now() - lastFrameAt > 1500) { lastFrameAt = Date.now(); requestAnimationFrame(frame); }
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { kickRender(); setTimeout(kickRender, 300); } });
+  window.addEventListener('pageshow', function () { kickRender(); setTimeout(kickRender, 300); if (!document.hidden) returnFromAwaySoon(); });
+  window.addEventListener('focus', function () { kickRender(); returnFromAwaySoon(); });
+  document.addEventListener('resume', function () { kickRender(); returnFromAwaySoon(); });
+  var awaySoonT = 0;
+  function returnFromAwaySoon() { clearTimeout(awaySoonT); awaySoonT = setTimeout(function () { if (bootedOffline) returnFromAway(); }, 50); }
+  setInterval(function () { if (!document.hidden && Date.now() - lastFrameAt > 3000) { lastFrameAt = Date.now(); requestAnimationFrame(frame); } }, 2000);
+  var bootedOffline = false;
 
   // idle income
   var lastTick = Date.now();
@@ -1689,7 +1711,8 @@
   };
   window.OSCore = Core;
 
-  function bootOffline() { applyOffline(); save(); }
+  function bootOffline() { applyOffline(); save(); bootedOffline = true; }
+  setTimeout(function () { bootedOffline = true; }, 4000);
   // boot
   S = load();
   ensureQuests();

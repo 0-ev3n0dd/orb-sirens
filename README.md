@@ -130,3 +130,7 @@ Shape your matches to trigger special effects. Only exact shapes count, and bigg
 
 - Fix: the Welcome Back modal never appeared when reopening the game, and offline auto battles were never counted. The v2.3 startup saved the game before the delayed offline check ran, which reset the time-away clock and cleared the remembered auto-run. The offline check now runs after all scripts load and before that save.
 - Returning to a hidden tab or a PC that slept now credits the hidden time when the battle loop was throttled.
+
+## v2.3.2
+
+- Fix: after returning to the game on phones, the orb board could stay blank and the welcome-back check could be missed. The board now redraws and the offline check also runs when the page is shown again or regains focus. A drawing error no longer stops the board from updating.
