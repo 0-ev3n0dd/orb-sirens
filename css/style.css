@@ -806,3 +806,25 @@ html[data-vfx=reduced] .egg-wrap.holo .card::after{animation:none;opacity:.5}
 .trade-amt .topt.on{background:linear-gradient(180deg,#ff8fc5,#e33d8e);box-shadow:0 0 10px #ff5fa288,0 2px 0 #86174f}
 .trade-amt .topt.poor{opacity:.45}
 .trade-amt .topt.poor.on{opacity:.6}
+
+/* v2.4.0 Ascension Rebirth overhaul */
+#rebirthBox{padding:10px}
+.rb-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px}
+.rb-stats div{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:5px 4px;text-align:center}
+.rb-stats small{display:block;font-size:10.5px;opacity:.9}
+.rb-stats b{font-size:17px;color:var(--gold)}
+.rb-mult{font-size:14px;margin:4px 0}.rb-mult b{color:var(--pink2)}
+.rb-formula{font-size:11px;margin:2px 0 6px}
+.rb-next{font-size:13px;margin:4px 0}.rb-next b{color:var(--gold)}
+.rb-ms{margin:8px 0;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04);padding:6px 8px}
+.rb-ms summary{cursor:pointer;font-weight:700;font-size:13.5px}.rb-ms summary small{font-weight:400;opacity:.75;font-size:11.5px}
+.ms{display:flex;gap:8px;align-items:center;padding:5px 2px;border-top:1px solid rgba(255,255,255,.06);opacity:.6}
+.ms.on{opacity:1}.ms.next{opacity:.95}
+.ms-r{flex:none;width:30px;height:24px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px var(--line)}
+.ms.on .ms-r{background:linear-gradient(180deg,#ffe38a,#e0a51e);color:#2a1600}
+.ms.next .ms-r{box-shadow:inset 0 0 0 1px var(--pink),0 0 8px #ff5fa266}
+.ms div{flex:1}.ms b{display:block;font-size:12.5px}.ms small{display:block;font-size:11px;opacity:.85}
+.rb-shop h4{margin:10px 0 6px;font-size:15px}.rb-shop h4 small{font-weight:400}
+.ss-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.ss-tabs .pchip{font-size:12px;padding:4px 10px}
+.ss-tabs .pchip.aff{box-shadow:inset 0 0 0 1px #7dffb0,0 0 8px rgba(125,255,176,.5)}
+.ss-item button{min-width:62px}

@@ -111,7 +111,7 @@
   }
 
   // ---------------------------------------------------------------- rewards
-  function addMat(rw, el, n) { if (n > 0) { S().mats[el] += n; rw.mats[el] = (rw.mats[el] || 0) + n; } }
+  function addMat(rw, el, n) { if (C.essMult) n = Math.round(n * C.essMult()); if (n > 0) { S().mats[el] += n; rw.mats[el] = (rw.mats[el] || 0) + n; } }
   function gearDrop(rw, chance, luck) {
     if (Math.random() >= chance) return;
     var g = C.makeGear(['weapon', 'armor', 'charm'][Math.floor(Math.random() * 3)], C.rollRarity(luck));
@@ -201,7 +201,7 @@
     var mode = r.mode, floor = r.floor;
     if (!/^(realm|abyss|vault|event|tower|raid|wb|arena)$/.test(mode)) return null;
     var est = estimate(mode, floor); if (!est) return null;
-    var eff = (1 + 0.05 * U('offdrill')) * (1 + 0.1 * U('offrate')) * (1 + 0.25 * C.PU('dilate'));
+    var eff = (1 + 0.05 * U('offdrill')) * (1 + 0.1 * U('offrate')) * (1 + 0.25 * C.PU('dilate')) * (C.offlineAscMult ? C.offlineAscMult() : 1);
     var res = { mode: mode, floor: floor, name: est.st.name, win: est.win, dur: est.dur, battles: 0, wins: 0, losses: 0, stopped: '', rw: { gold: 0, xp: 0, gems: 0, mats: {}, gear: 0, salvaged: 0, evCoins: 0, sigils: 0, medals: 0, arenaPts: 0, wbDmg: 0, charms: 0 } };
     var rw = res.rw;
     var t = 0, guard = 0;

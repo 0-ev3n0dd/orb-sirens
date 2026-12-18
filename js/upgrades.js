@@ -46,31 +46,33 @@
   var cat = 'battle';
   function store(u) { return u.pup ? S().pup : S().upg; }
   function lvl(u) { return store(u)[u.key] || 0; }
+  // v2.4.0: Soul Shop 'Overclocked Workshop' raises gold upgrade max levels by +20% per rank (not Prestige).
+  function maxOf(u) { if (u.pup || !C.upgCapMult) return u.max; return Math.round(u.max * C.upgCapMult()); }
   function curOf(u) { return u.cur === 'gems' ? S().gems : S().gold; }
   function locked(u) { var s = S(); return u.pup && !(s.rebirths > 0 || s.highest >= 25); }
   function buy(key) {
     var u = DEFS.filter(function (x) { return x.key === key; })[0], l = lvl(u), cost = u.cost(l), s = S();
-    if (!u || l >= u.max || locked(u)) return false;
+    if (!u || l >= maxOf(u) || locked(u)) return false;
     if (u.cur === 'gems') { if (s.gems < cost) return false; s.gems -= cost; } else { if (s.gold < cost) return false; s.gold -= cost; }
     store(u)[u.key] = l + 1; C.save(); return true;
   }
   function render() {
     var s = S(), box = $('#upgrades'); if (!box) return;
     var tabs = '<div class="chiprow upg-tabs">' + CATS.map(function (c) {
-      var n = DEFS.filter(function (u) { return u.cat === c[0]; }).length, aff = DEFS.some(function (u) { return u.cat === c[0] && !locked(u) && lvl(u) < u.max && curOf(u) >= u.cost(lvl(u)); });
+      var n = DEFS.filter(function (u) { return u.cat === c[0]; }).length, aff = DEFS.some(function (u) { return u.cat === c[0] && !locked(u) && lvl(u) < maxOf(u) && curOf(u) >= u.cost(lvl(u)); });
       return '<button class="pchip' + (cat === c[0] ? ' on' : '') + (aff ? ' aff' : '') + '" data-ut="' + c[0] + '">' + c[1] + ' <small>' + n + '</small></button>';
     }).join('') + '</div>';
     var note = cat === 'prestige' ? '<p class="hint">Prestige upgrades cost ◆ gems, <b>survive Ascension Rebirth</b>, and unlock after you clear all 5 realms or rebirth once.</p>' : cat === 'modes' ? '<p class="hint">Gold upgrades that boost rewards from Events, Raids, World Boss, Tower and Expeditions. Event-shop upgrades are in the Event page.</p>' : '';
     box.innerHTML = tabs + note + DEFS.filter(function (u) { return u.cat === cat; }).map(function (u) {
-      var l = lvl(u), maxed = l >= u.max, cost = u.cost(l), lk = locked(u), cur = u.cur === 'gems' ? '◆' : '●';
-      return '<div class="upg' + (lk ? ' lock' : '') + '"><span class="uico">' + u.icon + '</span><div><b>' + u.name + '</b> <span class="hint">Lv ' + l + '/' + u.max + '</span><br><small>' + (maxed ? u.fx(l) + ' · MAX' : u.fx(l) + ' → ' + u.fx(l + 1)) + '</small></div>' +
+      var l = lvl(u), maxed = l >= maxOf(u), cost = u.cost(l), lk = locked(u), cur = u.cur === 'gems' ? '◆' : '●';
+      return '<div class="upg' + (lk ? ' lock' : '') + '"><span class="uico">' + u.icon + '</span><div><b>' + u.name + '</b> <span class="hint">Lv ' + l + '/' + maxOf(u) + '</span><br><small>' + (maxed ? u.fx(l) + ' · MAX' : u.fx(l) + ' → ' + u.fx(l + 1)) + '</small></div>' +
         '<button class="small" data-u="' + u.key + '"' + (maxed || lk || curOf(u) < cost ? ' disabled' : '') + '>' + (maxed ? 'MAX' : lk ? '🔒' : fmt(cost) + ' ' + cur) + '</button></div>';
     }).join('');
     $$('#upgrades [data-ut]').forEach(function (b) { b.onclick = function () { cat = b.dataset.ut; C.sfx('click'); render(); }; });
     $$('#upgrades [data-u]').forEach(function (b) { b.onclick = function () { var u = DEFS.filter(function (x) { return x.key === b.dataset.u; })[0]; if (buy(b.dataset.u)) { C.sfx('coin'); C.renderAll(); C.toast(u.name + ' upgraded!'); } }; });
   }
   function tick() {
-    $$('#upgrades [data-u]').forEach(function (b) { var u = DEFS.filter(function (x) { return x.key === b.dataset.u; })[0]; b.disabled = lvl(u) >= u.max || locked(u) || curOf(u) < u.cost(lvl(u)); });
+    $$('#upgrades [data-u]').forEach(function (b) { var u = DEFS.filter(function (x) { return x.key === b.dataset.u; })[0]; b.disabled = lvl(u) >= maxOf(u) || locked(u) || curOf(u) < u.cost(lvl(u)); });
   }
   window.OSUpg = { DEFS: DEFS, render: render, tick: tick, buy: buy, lvl: lvl, cost: function (k) { var u = DEFS.filter(function (x) { return x.key === k; })[0]; return u.cost(lvl(u)); } };
 })();

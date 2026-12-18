@@ -42,7 +42,7 @@
     return true;
   }
   function rewardsFor(m, team, bonus) {
-    var hrs = m.mins / 60, mul = bonus ? 1.5 : 1;
+    var hrs = m.mins / 60, mul = (bonus ? 1.5 : 1) * (C.chronMult ? C.chronMult() : 1); // v2.4.0 Chronicle Mastery + R5 milestone
     return { gold: Math.round((C.idleRate() * m.mins * 60 * 0.5 + 300 * hrs * (1 + S().highest / 5)) * mul), mats: Math.round((3 + hrs * 3) * mul), gems: Math.round(4 * hrs * mul), bond: Math.max(1, Math.round(hrs / 2)), gear: hrs >= 4 };
   }
   function start(mid, team) {
@@ -59,8 +59,9 @@
     var s = S(), x = s.exp.slots[i]; if (!x || M.now() < x.end) return null;
     var m = mById(x.id), r = rewardsFor(m, x.team, x.bonus), out = [];
     s.gold += r.gold; out.push('+' + fmt(r.gold) + ' ●');
-    var el = HERO[x.team[0]] ? HERO[x.team[0]].el : 'fire'; s.mats[el] += r.mats; out.push('+' + r.mats + ' ' + D.EL[el].name);
-    s.gems += r.gems; out.push('+' + r.gems + ' ◆');
+    var mats = C.essMult ? Math.round(r.mats * C.essMult()) : r.mats;
+    var el = HERO[x.team[0]] ? HERO[x.team[0]].el : 'fire'; s.mats[el] += mats; out.push('+' + mats + ' ' + D.EL[el].name);
+    var gems = Math.round(r.gems * C.gemMult()); s.gems += gems; out.push('+' + gems + ' ◆');
     x.team.forEach(function (id) { if (s.roster[id]) C.gainBond(id, r.bond, []); });
     if (r.gear && Math.random() < 0.6) { var g = C.makeGear(C.pick(['weapon', 'armor', 'charm']), C.rollRarity(1)); C.addGear(g); out.push(g.name); }
     s.exp.slots.splice(i, 1); s.exp.done++; s.stats.expDone = (s.stats.expDone || 0) + 1; C.track('exp', 1);

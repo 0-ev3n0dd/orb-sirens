@@ -361,7 +361,115 @@
 
   // ================================================================ quests / upgrades / rebirth / settings
 
-  function soulsGain() { var s = S(); return Math.floor((s.highest + 2 * s.abyssBest) / 5); }
+  // ================================================================ v2.4.0 Soul Shop + Rebirth Milestones
+  var SOUL_SHOP = [
+    { key: 'limitBreak', cat: 'caps', icon: '⬆', name: 'Limit Break', max: 10, base: 8, g: 1.5, fx: function (l) { return 'Heroine level cap +' + 10 * l; } },
+    { key: 'upgCap', cat: 'caps', icon: '⚙', name: 'Overclocked Workshop', max: 5, base: 12, g: 1.8, fx: function (l) { return 'Gold upgrade max levels +' + 20 * l + '%'; } },
+    { key: 'gearAscend', cat: 'caps', icon: '💍', name: 'Relic Ascension', max: 10, base: 7, g: 1.5, fx: function (l) { return 'Gear stats +' + 12 * l + '%, better rarity odds'; } },
+    { key: 'comboAmp', cat: 'combat', icon: '❖', name: 'Combo Overdrive', max: 10, base: 6, g: 1.5, fx: function (l) { return 'Combo & crit damage ×' + Math.pow(1.10, l).toFixed(2); } },
+    { key: 'skillRes', cat: 'combat', icon: '☆', name: 'Arcane Reservoir', max: 5, base: 9, g: 1.7, fx: function (l) { return 'Skills start +' + l + ' charged, skill damage & heal +' + 15 * l + '%'; } },
+    { key: 'leadAmp', cat: 'combat', icon: '♛', name: 'Sovereign Aura', max: 10, base: 8, g: 1.55, fx: function (l) { return 'Leader skill bonuses +' + 8 * l + '%'; } },
+    { key: 'soulHarv', cat: 'econ', icon: '✧', name: 'Soul Harvest', max: 10, base: 10, g: 1.6, fx: function (l) { return 'Soul gain ×' + Math.pow(1.18, l).toFixed(2); } },
+    { key: 'astralMint', cat: 'econ', icon: '◆', name: 'Astral Mint', max: 10, base: 6, g: 1.5, fx: function (l) { return 'Gems, Essence, XP & Bond +' + 15 * l + '%'; } },
+    { key: 'chronicle', cat: 'econ', icon: '📜', name: 'Chronicle Mastery', max: 10, base: 7, g: 1.5, fx: function (l) { return 'Event, Raid, World Boss, Tower & Expedition rewards +' + 20 * l + '%'; } },
+    { key: 'inherit', cat: 'momentum', icon: '🏦', name: 'Inheritance Vault', max: 5, base: 10, g: 1.8, fx: function (l) { return 'Keep ' + 15 * l + '% of gold upgrade levels on Rebirth' + (l ? ', start with ' + fmt(inheritGold(l, Math.max(1, S().rebirths))) + ' ●' : ', plus starting gold'); } }
+  ];
+  var SHOP_CATS = [['caps', '⬆ Cap Breaks'], ['combat', '⚔ Combat'], ['econ', '◆ Economy & Modes'], ['momentum', '🏦 Momentum']];
+  var MILESTONES = [
+    { r: 1, name: 'Awakened', desc: 'Start each Rebirth at Realm Floor 10 · +10% ATK/HP/RCV' },
+    { r: 2, name: 'Momentum', desc: 'Start each Rebirth at Realm Floor 15 · +25% Gold & XP' },
+    { r: 3, name: 'Abyss Walker', desc: 'Realm Quick-Skip: start at Floor 25 with all 5 Realms cleared & Abyss unlocked' },
+    { r: 5, name: 'Sovereign', desc: '+15% Soul gain · +2 starting skill charge · +10% all mode rewards' },
+    { r: 8, name: 'Transcendent', desc: '×1.5 ATK/HP/RCV · +25% Essence & Bond gain' },
+    { r: 12, name: 'Eternal', desc: '×1.5 Soul gain · +50% Offline earnings' },
+    { r: 20, name: 'Celestial', desc: '×2 ATK/HP/RCV & Gold · +25 heroine level cap' }
+  ];
+  var shopCat = 'caps', msOpen = false;
+  function shopLvl(s, k) { var v = s.sup && typeof s.sup === 'object' ? +s.sup[k] : 0; return v > 0 ? Math.floor(v) : 0; }
+  function shopCost(u, l) { return Math.round(u.base * Math.pow(u.g, l)); }
+  function inheritGold(l, r) { return l > 0 ? Math.round(1500 * l * Math.pow(1.25, Math.max(0, r - 1))) : 0; }
+  function multStr(v) { return '×' + (v >= 1000 ? fmt(v) : v >= 100 ? v.toFixed(0) : v.toFixed(2)); }
+  // multipliers if the player had these lifetime souls / rebirths (mirrors game.js soulMult / soulGoldMult)
+  function statMultAt(ts, r) { return (1 + 0.05 * ts) * Math.pow(1.12, r) * (r >= 1 ? 1.10 : 1) * (r >= 8 ? 1.5 : 1) * (r >= 20 ? 2 : 1); }
+  function goldMultAt(ts, r) { return (1 + 0.08 * ts) * Math.pow(1.20, r) * (r >= 2 ? 1.25 : 1) * (r >= 20 ? 2 : 1); }
+  function startAfterRebirth(r) { // r = rebirth count AFTER the rebirth
+    if (r >= 3) return { highest: 25, floor: 25 };
+    if (r >= 2) return { highest: 14, floor: 15 };
+    if (r >= 1) return { highest: 9, floor: 10 };
+    return { highest: 0, floor: 1 };
+  }
+  function doRebirth(s, sg) {
+    s.souls += sg; s.totalSouls = Math.max(s.totalSouls || 0, s.souls - sg) + sg; s.rebirths++;
+    var st = startAfterRebirth(s.rebirths);
+    s.highest = st.highest; s.floor = st.floor; s.abyssBest = 0; s.abyssSel = 1;
+    var keep = 0.15 * Math.min(5, shopLvl(s, 'inherit'));
+    for (var k in s.upg) s.upg[k] = keep > 0 ? Math.floor((s.upg[k] || 0) * keep) : 0;
+    s.gold = inheritGold(Math.min(5, shopLvl(s, 'inherit')), s.rebirths);
+    if (s.autoRun) s.autoRun = null;
+  }
+  function renderRebirth() {
+    var s = S(), box = $('#rebirthBox'); if (!box) return;
+    if (!s.sup || typeof s.sup !== 'object') s.sup = {};
+    var sg = soulsGain(), ts = C.lifeSouls(), rb = s.rebirths | 0, can = s.highest >= 25 && sg > 0;
+    var sm = C.soulMult(), gm = C.soulGoldMult();
+    var nts = ts + sg, nrb = rb + 1, nsm = statMultAt(nts, nrb), ngm = goldMultAt(nts, nrb);
+    var st = startAfterRebirth(nrb);
+    var unlocked = MILESTONES.filter(function (m) { return rb >= m.r; }), next = MILESTONES.filter(function (m) { return rb < m.r; })[0];
+    var html = '<div class="rb-stats">' +
+      '<div><small>Souls ✧</small><b>' + fmt(s.souls) + '</b></div>' +
+      '<div><small>Lifetime Souls</small><b>' + fmt(ts) + '</b></div>' +
+      '<div><small>Rebirths</small><b>' + rb + '</b></div></div>' +
+      '<div class="rb-mult">Passive: <b>' + multStr(sm) + ' stats</b> · <b>' + multStr(gm) + ' gold</b></div>' +
+      '<p class="hint rb-formula">(1 + 5% × lifetime Souls) × 1.12^rebirths stats · (1 + 8% × lifetime Souls) × 1.20^rebirths gold, plus milestones. Spending Souls never lowers this.</p>' +
+      (can ? '<p class="rb-next">Next Rebirth: <b>+' + fmt(sg) + ' Souls</b> → passive <b>' + multStr(nsm) + ' stats</b> · <b>' + multStr(ngm) + ' gold</b>' +
+        (st.floor > 1 ? ' · restart at Floor ' + st.floor : '') + '</p>'
+        : '<p class="rb-next hint">Soul gain grows superlinearly with Abyss depth. Clear all 5 realms to unlock Rebirth.</p>') +
+      '<div class="modal-actions"><button id="rebirthBtn" class="big alt"' + (can ? '' : ' disabled') + '>' + (s.highest >= 25 ? 'Ascension Rebirth: +' + sg + ' Souls' : 'Clear all 5 realms to unlock') + '</button></div>' +
+      '<p class="hint">Rebirth resets gold, gold upgrades, realm and Abyss progress. You keep heroines, levels, stars, bond, gear, gems, Essence, Prestige, the Soul Shop and milestones.</p>';
+    // milestones
+    html += '<details class="rb-ms"' + (msOpen ? ' open' : '') + ' id="rbMs"><summary>Rebirth Milestones <small>' + unlocked.length + '/' + MILESTONES.length + ' unlocked' + (next ? ' · next: R' + next.r + ' ' + next.name : ' · all unlocked') + '</small></summary>' +
+      MILESTONES.map(function (m) {
+        var on = rb >= m.r;
+        return '<div class="ms' + (on ? ' on' : m === next ? ' next' : '') + '"><span class="ms-r">' + (on ? '✓' : 'R' + m.r) + '</span><div><b>R' + m.r + ' · ' + m.name + '</b><small>' + m.desc + '</small></div></div>';
+      }).join('') + '</details>';
+    // soul shop
+    html += '<div class="rb-shop"><h4>✧ Soul Shop <small class="hint">permanent, survives Rebirth</small></h4>' +
+      '<div class="chiprow ss-tabs">' + SHOP_CATS.map(function (c) {
+        var aff = SOUL_SHOP.some(function (u) { return u.cat === c[0] && shopLvl(s, u.key) < u.max && s.souls >= shopCost(u, shopLvl(s, u.key)); });
+        return '<button class="pchip' + (shopCat === c[0] ? ' on' : '') + (aff ? ' aff' : '') + '" data-ssc="' + c[0] + '">' + c[1] + '</button>';
+      }).join('') + '</div>' +
+      SOUL_SHOP.filter(function (u) { return u.cat === shopCat; }).map(function (u) {
+        var l = shopLvl(s, u.key), maxed = l >= u.max, cost = shopCost(u, l);
+        return '<div class="upg ss-item"><span class="uico">' + u.icon + '</span><div><b>' + u.name + '</b> <span class="hint">Lv ' + l + '/' + u.max + '</span><br><small>' + (maxed ? u.fx(l) + ' · MAX' : (l ? u.fx(l) + ' → ' : 'Next: ') + u.fx(l + 1)) + '</small></div>' +
+          '<button class="small" data-ss="' + u.key + '"' + (maxed || s.souls < cost ? ' disabled' : '') + '>' + (maxed ? 'MAX' : cost + ' ✧') + '</button></div>';
+      }).join('') + '</div>';
+    box.innerHTML = html;
+    var det = $('#rbMs'); if (det) det.ontoggle = function () { msOpen = det.open; };
+    on('#rebirthBox [data-ssc]', function (n) { shopCat = n.dataset.ssc; C.sfx('click'); renderRebirth(); });
+    on('#rebirthBox [data-ss]', function (n) {
+      var u = SOUL_SHOP.filter(function (x) { return x.key === n.dataset.ss; })[0]; if (!u) return;
+      var l = shopLvl(s, u.key), cost = shopCost(u, l);
+      if (l >= u.max || s.souls < cost) return;
+      s.souls -= cost; s.sup[u.key] = l + 1;
+      C.sfx('coin'); C.save(); C.renderAll(); C.toast(u.name + ' Lv ' + (l + 1) + '! ✧');
+    });
+    if (!$('#rebirthBtn').disabled) $('#rebirthBtn').onclick = function () {
+      var keep = 0.15 * Math.min(5, shopLvl(s, 'inherit'));
+      C.showModal('<h2>Ascension Rebirth?</h2><p>Gain <b>' + sg + ' Soul Shards</b>. Gold, gold upgrades, realm and Abyss progress reset.</p>' +
+        '<p class="hint">Passive after: <b>' + multStr(nsm) + ' stats</b> · <b>' + multStr(ngm) + ' gold</b>.' + (st.floor > 1 ? ' You restart at <b>Floor ' + st.floor + '</b>' + (st.highest >= 25 ? ' with the Abyss unlocked' : '') + '.' : '') +
+        (keep > 0 ? ' Inheritance Vault keeps <b>' + Math.round(keep * 100) + '%</b> of gold upgrade levels.' : '') + '</p>' +
+        '<div class="modal-actions"><button id="rbGo" class="big alt">Ascend ✧</button><button id="rbNo" class="ghost">Cancel</button></div>');
+      $('#rbNo').onclick = C.closeModal;
+      $('#rbGo').onclick = function () {
+        if (busy()) C.endBattleUI();
+        doRebirth(s, sg);
+        var newMs = MILESTONES.filter(function (m) { return m.r === s.rebirths; })[0];
+        C.sfx('fanfare', 5); C.save(); C.closeModal(); C.renderAll(); C.toast('Reborn with ' + s.souls + ' Souls ✧' + (newMs ? ' · Milestone: ' + newMs.name + '!' : ''));
+      };
+    };
+  }
+
+  function soulsGain() { return C.soulsGainFor(S()); } // v2.4.0: superlinear in Abyss depth, × Soul Harvest & milestones
   function renderQuests() {
     var s = S(); C.ensureQuests();
     $('#questList').innerHTML = s.quests.list.map(function (id) {
@@ -377,20 +485,7 @@
     }).join('');
     on('#achList [data-a]', function (n) { var a = D.ACH.filter(function (x) { return x.id === n.dataset.a; })[0]; if (s.ach[a.id] || C.achValue(a.stat) < a.need) return; s.ach[a.id] = 1; s.gems += Math.round(a.gems * C.gemMult()); C.sfx('fanfare', 4); C.save(); C.renderAll(); });
     if (window.OSUpg) window.OSUpg.render();
-    var sg = soulsGain();
-    $('#rebirthBox').innerHTML = '<p>Souls: <b>' + s.souls + '</b> (rebirths ' + s.rebirths + ') · each Soul Shard gives <b>+3% ATK/HP/RCV</b> and <b>+5% gold</b> forever.</p>' +
-      '<p class="hint">Rebirth resets gold, upgrades, realm and Abyss progress. You keep heroines, levels, stars, bond, gear, gems and Essence.</p>' +
-      '<div class="modal-actions"><button id="rebirthBtn" class="big alt"' + (s.highest >= 25 && sg > 0 ? '' : ' disabled') + '>' + (s.highest >= 25 ? 'Ascension Rebirth: +' + sg + ' Souls' : 'Clear all 5 realms to unlock') + '</button></div>';
-    if (!$('#rebirthBtn').disabled) $('#rebirthBtn').onclick = function () {
-      C.showModal('<h2>Ascension Rebirth?</h2><p>Gain <b>' + sg + ' Soul Shards</b>. Gold, upgrades, realm and Abyss progress reset.</p><div class="modal-actions"><button id="rbGo" class="big alt">Ascend ✧</button><button id="rbNo" class="ghost">Cancel</button></div>');
-      $('#rbNo').onclick = C.closeModal;
-      $('#rbGo').onclick = function () {
-        if (busy()) C.endBattleUI();
-        s.souls += sg; s.rebirths++; s.gold = 0; s.highest = 0; s.floor = 1; s.abyssBest = 0; s.abyssSel = 1;
-        for (var k in s.upg) s.upg[k] = 0;
-        C.sfx('fanfare', 5); C.save(); C.closeModal(); C.renderAll(); C.toast('Reborn with ' + s.souls + ' Souls ✧');
-      };
-    };
+    try { renderRebirth(); } catch (e) { console.warn('rebirth panel', e); }
     var A = AU.opts;
     $('#settingsBox').innerHTML =
       '<label class="set"><span>Sound effects</span><input type="checkbox" id="setSfx"' + (A.sfx ? ' checked' : '') + '></label>' +

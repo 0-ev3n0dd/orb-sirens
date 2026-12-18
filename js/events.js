@@ -63,8 +63,9 @@
     if (sd > 0) { parts.push({ k: 'streak', label: 'Daily streak: day ' + sd + (sd >= 7 ? ' (max)' : ''), pct: sd * VAL.streak }); add += sd * VAL.streak; }
     var capped = add > VAL.cap; if (capped) add = VAL.cap;
     var up = 1 + VAL.upg / 100 * C.U('evcur'), ar = 1 + VAL.archive / 100 * C.PU('archive');
-    var total = (1 + add / 100) * up * ar;
-    var drop = (1 + add / 100 * 0.5 + 0.05 * s.ev.perm.drop) * ar;
+    var ch = C.chronMult ? C.chronMult() : 1; // v2.4.0 Chronicle Mastery + R5 milestone
+    var total = (1 + add / 100) * up * ar * ch;
+    var drop = (1 + add / 100 * 0.5 + 0.05 * s.ev.perm.drop) * ar * ch;
     return { parts: parts, add: add, capped: capped, up: up, archive: ar, total: total, drop: drop, charm: charm, feats: feats };
   }
   function breakdownHtml(m) {
@@ -137,7 +138,7 @@
       var base = (40 + 15 * i) * (first ? 3 : 1), c = Math.round(base * m.total);
       ev.coins[e.id] = coins(e) + c; ev.best[e.id] = Math.max(ev.best[e.id] || 0, c);
       var g = Math.round(50 * Math.pow(1.16, B.f - 1) * C.goldMult() * (1 + (m.total - 1) * 0.5)); s.gold += g;
-      var ess = Math.round((4 + i * 2) * m.drop); s.mats[e.el] += ess;
+      var ess = Math.round((4 + i * 2) * m.drop * (C.essMult ? C.essMult() : 1)); s.mats[e.el] += ess;
       var lines = [M.rw('gems', '+' + c + ' ' + e.icon + ' ' + e.cur + (first ? ' (first clear ×3)' : '')), M.rw('gold', '+' + fmt(B.gold + g) + ' ●'), M.rw('mat', '+' + ess + ' ' + D.EL[e.el].name + ' Essence', D.EL[e.el].color)];
       var extra = '';
       if (Math.random() < Math.min(1, 0.2 * m.drop)) { var gr = C.makeGear(C.pick(['weapon', 'armor', 'charm']), C.rollRarity(0.5 + (m.drop - 1) * 0.3)), rs = C.addGear(gr), R = D.GEAR.rar[gr.rar];

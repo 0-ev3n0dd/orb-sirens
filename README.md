@@ -6,6 +6,14 @@ A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
 
+## v2.4.0: Ascension Rebirth overhaul
+
+- **Compounding passive:** the Soul passive now uses **lifetime Souls** earned, so spending Souls never weakens you, and compounds per rebirth: stats ×(1 + 5% × lifetime Souls) × 1.12^rebirths, gold ×(1 + 8% × lifetime Souls) × 1.20^rebirths, times milestone multipliers.
+- **Superlinear Soul gain:** Souls = floor(((highest / 5) + abyssBest^1.35 × 0.45) × Soul Harvest × milestones). Deep Abyss pushes pay off much more (Abyss 40: 70 Souls vs 21 before).
+- **Soul Shop** (paid with Souls, survives Rebirth): Limit Break, Overclocked Workshop, Relic Ascension, Combo Overdrive, Arcane Reservoir, Sovereign Aura, Soul Harvest, Astral Mint, Chronicle Mastery, Inheritance Vault.
+- **Rebirth Milestones** at 1, 2, 3, 5, 8, 12 and 20 rebirths: realm start skips (Floor 10 / 15 / 25 with Abyss unlocked), stat, gold, XP, Soul, Essence, Bond, mode and offline bonuses, starting skill charge and +25 level cap. Active retroactively.
+- The Ascension Rebirth panel shows Souls, lifetime Souls, rebirths, current multipliers and a preview of the next rebirth.
+
 ## v2.0: the Adventure Hub (content expansion)
 
 A new **✦ Hub** tab collects every new mode, with red dots when something is ready.
