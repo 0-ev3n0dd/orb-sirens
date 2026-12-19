@@ -828,3 +828,7 @@ html[data-vfx=reduced] .egg-wrap.holo .card::after{animation:none;opacity:.5}
 .ss-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.ss-tabs .pchip{font-size:12px;padding:4px 10px}
 .ss-tabs .pchip.aff{box-shadow:inset 0 0 0 1px #7dffb0,0 0 8px rgba(125,255,176,.5)}
 .ss-item button{min-width:62px}
+
+/* v2.4.1: battle VFX never show over other tabs */
+html.os-offbattle .fx-stage,html.os-offbattle .fx-btop,html.os-offbattle body > .cutin2{visibility:hidden!important}
+html.os-offbattle body::after,html.os-offbattle body::before{display:none!important}

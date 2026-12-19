@@ -6,6 +6,12 @@ A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
 
+## v2.4.1: battle effects stay on the Battle tab
+- Fixed battle VFX bleeding onto other tabs (Summon, Team, Quests/Rebirth, Forge, Modes) while Auto-play or a battle kept running in the background.
+- The full-screen `stage` effects canvas (spells, slashes, impacts, heals, KOs) and the battle part of the `top` canvas (loot coins, cut-in bursts, enrage flash, now on its own `btop` layer) are hidden and cleared whenever the Battle tab isn't showing.
+- Full-screen skill/boss cut-ins and the combo/Fever edge vignette are also suppressed off the Battle tab; screen shake on battle elements is skipped.
+- Auto-play and battle progression keep running in the background; Summon gacha effects and toasts are unaffected. Effects resume normally when you return to Battle.
+
 ## v2.4.0: Ascension Rebirth overhaul
 
 - **Compounding passive:** the Soul passive now uses **lifetime Souls** earned, so spending Souls never weakens you, and compounds per rebirth: stats ×(1 + 5% × lifetime Souls) × 1.12^rebirths, gold ×(1 + 8% × lifetime Souls) × 1.20^rebirths, times milestone multipliers.

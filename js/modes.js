@@ -197,7 +197,7 @@
       if (M.enrage && B.turn >= M.enrage) {
         C.sfx('alarm');
         await FX.cutIn(document.getElementById('view-battle'), '<img src="' + b.art + '" alt="">', b.name + ' · ENRAGE', M.enc.ult || 'Final Cataclysm', '#ff2a4a');
-        FX.flash(innerWidth / 2, innerHeight / 2, '#ff2a4a', 900, 0.8, 'top');
+        FX.flash(innerWidth / 2, innerHeight / 2, '#ff2a4a', 900, 0.8, 'btop');
         M.wipe = 'Hard enrage at turn ' + M.enrage + ' (' + (M.enc.ult || 'Final Cataclysm') + ')';
         await C.hurtTeam(B.max * 99, b); B.hp = 0; return;
       }

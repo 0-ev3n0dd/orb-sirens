@@ -56,13 +56,15 @@ window.OSFX = (function () {
   }
   var stage = makeLayer('stage', null, true, 3);
   var top = makeLayer('top', null, true, 45);
+  // v2.4.1: battle-only full-screen layer (loot coins, cut-in bursts, enrage flash), hidden off the Battle tab
+  var btop = makeLayer('btop', null, true, 45); btop.battle = true; stage.battle = true;
   var boardL = null, arenaL = null;
   function ensureHosted() {
     var bw = document.getElementById('boardWrap'), ar = document.getElementById('arena');
     if (!boardL && bw) boardL = makeLayer('board', bw, false, 2);
     if (!arenaL && ar) arenaL = makeLayer('arena', ar, false, 0);
   }
-  function layerOf(n) { ensureHosted(); return n === 'board' ? boardL : n === 'arena' ? arenaL : n === 'top' ? top : stage; }
+  function layerOf(n) { ensureHosted(); return n === 'board' ? boardL : n === 'arena' ? arenaL : n === 'top' ? top : n === 'btop' ? btop : stage; }
 
   // ---------------------------------------------------------------- particles
   // all public emitters take CLIENT coordinates; they are converted to the layer's local space
@@ -273,7 +275,7 @@ window.OSFX = (function () {
     var dt = Math.min(0.05, Math.max(0, (ts - last) / 1000)); last = ts; T += dt;
     ensureHosted();
     var any = false;
-    [arenaL, stage, boardL, top].forEach(function (L) {
+    [arenaL, stage, boardL, top, btop].forEach(function (L) {
       if (!L) return;
       var hasWork = L.parts.length || L.ribbon.length || (L === arenaL && ambientOn());
       if (!hasWork) { if (L.dirty) { L.cx.setTransform(1, 0, 0, 1, 0, 0); L.cx.clearRect(0, 0, L.cv.width, L.cv.height); L.dirty = false; } return; }
@@ -493,7 +495,7 @@ window.OSFX = (function () {
     var a = el2pt(el), b = el2pt(toEl);
     for (var i = 0; i < N(n || 8); i++) (function (i) {
       var sx = a.x + rr(-30, 30), sy = a.y + rr(-20, 20), mx = sx + rr(-140, 140), my = sy - rr(60, 160);
-      setTimeout(function () { add(top, { type: 'proj', x: sx, y: sy, size: rr(4, 7), c: '#ffd54a', life: rr(0.55, 0.85), trail: [], tl: 8, ease: true, path: function (k) { var u = 1 - k; return { x: u * u * sx + 2 * u * k * mx + k * k * b.x, y: u * u * sy + 2 * u * k * my + k * k * b.y }; }, onEnd: function () { var t = document.querySelector('.pill.gold'); if (t) { t.classList.remove('fx-ping'); void t.offsetWidth; t.classList.add('fx-ping'); } } }); }, i * 45);
+      setTimeout(function () { add(btop, { type: 'proj', x: sx, y: sy, size: rr(4, 7), c: '#ffd54a', life: rr(0.55, 0.85), trail: [], tl: 8, ease: true, path: function (k) { var u = 1 - k; return { x: u * u * sx + 2 * u * k * mx + k * k * b.x, y: u * u * sy + 2 * u * k * my + k * k * b.y }; }, onEnd: function () { var t = document.querySelector('.pill.gold'); if (t) { t.classList.remove('fx-ping'); void t.offsetWidth; t.classList.add('fx-ping'); } } }); }, i * 45);
     })(i);
   }
   function bossAura(el, color) {
@@ -507,7 +509,29 @@ window.OSFX = (function () {
   }
 
   // ---------------------------------------------------------------- generic UI fx (v1.0 API kept)
+  // ---- v2.4.1: battle VFX only show while the Battle tab is active ----
+  function battleShown() { var vb = document.getElementById('view-battle'); return !vb || !vb.classList.contains('hidden'); }
+  function clearLayer(L) { if (!L) return; L.parts.length = 0; L.ribbon.length = 0; try { L.cx.setTransform(1, 0, 0, 1, 0, 0); L.cx.clearRect(0, 0, L.cv.width, L.cv.height); } catch (e) { } L.dirty = false; }
+  var wasShown = null;
+  function syncBattleVis() {
+    var on = battleShown();
+    document.documentElement.classList.toggle('os-offbattle', !on);
+    if (!on && wasShown !== false) {
+      clearLayer(stage); clearLayer(btop); clearLayer(boardL);
+      Array.prototype.forEach.call(document.querySelectorAll('body > .cutin2'), function (d) { d.remove(); });
+      ['view-battle', 'arena', 'boardWrap'].forEach(function (id) { var e = document.getElementById(id); if (e) e.style.transform = ''; });
+    }
+    wasShown = on;
+  }
+  function watchView() {
+    var vb = document.getElementById('view-battle'); if (!vb) return;
+    new MutationObserver(syncBattleVis).observe(vb, { attributes: true, attributeFilter: ['class'] });
+    syncBattleVis();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchView); else watchView();
+
   function shake(el, power) {
+    if (!battleShown() && el && el.closest && el.closest('#view-battle')) return;
     if (!el || Q() < 0.5 && power < 7) return;
     power = (power || 6) * (Q() >= 1 ? 1.25 : 1);
     var t0 = now(), dur = 280 + power * 22;
@@ -542,6 +566,7 @@ window.OSFX = (function () {
   }
   // Full-screen anime skill cut-in. Resolves when the board effect should fire.
   function cutIn(host, portraitHtml, name, skill, color) {
+    if (!battleShown()) return Promise.resolve(); // skill still fires; no full-screen cut-in over other tabs
     var fast = Q() < 0.5, total = fast ? 800 : 1350;
     var d = document.createElement('div'); d.className = 'cutin2' + (fast ? ' fast' : '');
     d.style.setProperty('--c', color || '#ff5fa2');
@@ -552,7 +577,7 @@ window.OSFX = (function () {
     document.body.appendChild(d);
     return new Promise(function (resolve) {
       setTimeout(function () {
-        var pic = d.querySelector('.ci-pic'); if (pic) { var p = el2pt(pic, 0.35); flash(p.x, p.y, '#ffffff', 220, 0.45, 'top'); star(p.x + 60, p.y - 20, '#ffffff', 130, 0.6, 'top'); burst(p.x, p.y, [color || '#ff5fa2', '#ffffff'], 40, { speed: 8, star: true, layer: 'top', g: 0 }); }
+        var pic = d.querySelector('.ci-pic'); if (pic) { var p = el2pt(pic, 0.35); flash(p.x, p.y, '#ffffff', 220, 0.45, 'btop'); star(p.x + 60, p.y - 20, '#ffffff', 130, 0.6, 'btop'); burst(p.x, p.y, [color || '#ff5fa2', '#ffffff'], 40, { speed: 8, star: true, layer: 'btop', g: 0 }); }
       }, fast ? 120 : 260);
       setTimeout(function () { d.classList.add('out'); }, total - 260);
       setTimeout(function () { d.remove(); resolve(); }, total);
@@ -704,6 +729,6 @@ window.OSFX = (function () {
     trail: trail, detonate: detonate, tpa: tpa, rowSweep: rowSweep, wisp: wisp, charge: charge, fever: fever, orbWave: orbWave, nova: nova,
     spell: spell, slash: slash, healFx: healFx, ko: ko, loot: loot, bossAura: bossAura, impactFlash: impactFlash, ambient: ambient,
     summonBloom: summonBloom, stardust: stardust, eggCrack: eggCrack, setQuality: setQuality, selectHtml: selectHtml, injectPanel: injectPanel,
-    get quality() { return quality; }, get q() { return Q(); }, get stats() { var o = {}; for (var k in layers) o[k] = layers[k].parts.length; o.running = running; o.ambient = amb; return o; }
+    get quality() { return quality; }, get q() { return Q(); }, battleShown: battleShown, get stats() { var o = {}; for (var k in layers) o[k] = layers[k].parts.length; o.running = running; o.ambient = amb; return o; }
   };
 })();
