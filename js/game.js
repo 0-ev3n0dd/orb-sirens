@@ -9,7 +9,7 @@
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
   function offCap() { return (12 + (S.upg.offcap || 0)) * 3600; }
-  var VERSION = '2.4.1';
+  var VERSION = '2.5.0';
   var MODES = {};
   function MM() { return B && MODES[B.mode]; }
   var clouds = {};
@@ -49,7 +49,7 @@
       helper: 0, upg: { time: 0, gold: 0, idle: 0, hp: 0, atk: 0, rcv: 0, crit: 0, combo: 0, chain: 0, skill: 0, xp: 0, offcap: 0, offrate: 0, evcur: 0, raidsig: 0, wbmed: 0, towerrw: 0, expspeed: 0, expslot: 0, gem: 0, skyamp: 0, enhpow: 0, fxrate: 0, offdrill: 0 }, pup: { forge: 0, hearth: 0, chrono: 0, archive: 0, dilate: 0, fxplus: 0 },
       pity: { featured: 0, standard: 0 }, pulls: 0,
       quests: { day: '', list: [], p: {}, claimed: {} }, ach: {}, vault: { day: '', runs: 0 },
-      autoRun: null, opts: { autoRepeat: false, autoSkills: true, sort: 'rarity', filter: 'all' },
+      autoRun: null, opts: { autoRepeat: false, autoSkills: true, cutin: 'full', sort: 'rarity', filter: 'all' },
       stats: { maxCombo: 0, battles: 0, wins: 0, orbs: 0, bosses: 0, skills: 0, evos: 0 },
       last: Date.now(), migratedFrom: null, created: Date.now(),
       raid: { tokens: 0, clears: {}, best: {}, week: '', loot: {}, heroes: {} },
@@ -1413,7 +1413,7 @@
     track('skill', 1);
     renderTeamRow();
     sfx('cutin');
-    await FX.cutIn($('#view-battle'), ART.portrait(d), d.name, sk.name, D.EL[d.el].color);
+    await FX.cutIn($('#view-battle'), ART.portrait(d), d.name, sk.name, D.EL[d.el].color, { hero: d, quote: (d.lines && d.lines[0]) || '' });
     var now = performance.now(), r, c, slotEl = document.querySelector('#teamRow .tslot[data-i="' + i + '"]'), cwv = canvas.getBoundingClientRect().width / COLS;
     var origin = slotEl ? (function (b) { return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })(slotEl.getBoundingClientRect()) : null, wave = [];
     if (sk.type === 'change') {
@@ -1595,8 +1595,8 @@
   }
 
   // ================================================================ modal / toast / views
-  function showModal(html, cls) { $('#modalBody').innerHTML = html; $('#modalBody').className = 'modal-card ' + (cls || ''); $('#modal').classList.remove('hidden'); }
-  function closeModal() { $('#modal').classList.add('hidden'); }
+  function showModal(html, cls) { if (window.OSLive2D) window.OSLive2D.destroyIn($('#modalBody')); $('#modalBody').innerHTML = html; $('#modalBody').className = 'modal-card ' + (cls || ''); $('#modal').classList.remove('hidden'); }
+  function closeModal() { if (window.OSLive2D) window.OSLive2D.destroyIn($('#modalBody')); $('#modal').classList.add('hidden'); }
   var toastT;
   function toast(msg) { var t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show'); }, 2200); }
   var VIEWS = {}, currentView = 'battle';

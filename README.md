@@ -6,6 +6,13 @@ A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
 
+## v2.5.0: AAA Presentation Overhaul — Phase 1 (Live2D-Style Rig & Cinematics)
+
+- **WebGL 2D Mesh-Rigging Engine (`js/live2d.js`):** Real-time 24×24 subdivided mesh deformer (`window.OSLive2D`) with smooth breathing, head tilt, touch/mouse 3D parallax, harmonic hair & cloth wind sway, elemental rim lighting, specular shimmer, eye glint, and silhouette reveal — works on every heroine portrait with mobile-safe WebGL context cleanup and a Canvas2D fallback.
+- **Interactive Status Window Models:** Heroine Status Windows now feature a live rigged portrait stage with ambient elemental embers, touch/drag parallax, tap-to-interact dialogue bubbles cycling her lines, **Full-Art Inspect** mode, **Preview Skill**, and **Replay Summon**.
+- **Rigged Full-Screen Skill Ultimates:** Multi-beat anime ultimate cut-ins with diagonal cinema bars, speed lines, wind-surged rigged heroine, eye glint, quote, and skill typography slam. Includes a new **Skill Cut-Ins** setting (`Full` / `Fast` / `Off`; `Full` auto-paces to `Fast` during Auto-play) and strictly respects Battle-tab visibility.
+- **First-Time Summon Cinematic:** Unlocking a new heroine triggers a full-screen reveal sequence — backlit silhouette tease with rotating summoning circle, elemental breakthrough flash, live rigged entrance, sequential rarity star slam, and intro quote (with Skip & Continue, plus replayable anytime from the Status Window).
+
 ## v2.4.1: battle effects stay on the Battle tab
 - Fixed battle VFX bleeding onto other tabs (Summon, Team, Quests/Rebirth, Forge, Modes) while Auto-play or a battle kept running in the background.
 - The full-screen `stage` effects canvas (spells, slashes, impacts, heals, KOs) and the battle part of the `top` canvas (loot coins, cut-in bursts, enrage flash, now on its own `btop` layer) are hidden and cleared whenever the Battle tab isn't showing.

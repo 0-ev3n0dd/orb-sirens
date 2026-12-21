@@ -518,7 +518,7 @@ window.OSFX = (function () {
     document.documentElement.classList.toggle('os-offbattle', !on);
     if (!on && wasShown !== false) {
       clearLayer(stage); clearLayer(btop); clearLayer(boardL);
-      Array.prototype.forEach.call(document.querySelectorAll('body > .cutin2'), function (d) { d.remove(); });
+      Array.prototype.forEach.call(document.querySelectorAll('body > .cutin2:not(.preview)'), function (d) { if (window.OSLive2D) window.OSLive2D.destroyIn(d); d.remove(); });
       ['view-battle', 'arena', 'boardWrap'].forEach(function (id) { var e = document.getElementById(id); if (e) e.style.transform = ''; });
     }
     wasShown = on;
@@ -564,23 +564,70 @@ window.OSFX = (function () {
     host.appendChild(d); setTimeout(function () { d.remove(); }, ms || 1400);
     return d;
   }
-  // Full-screen anime skill cut-in. Resolves when the board effect should fire.
-  function cutIn(host, portraitHtml, name, skill, color) {
-    if (!battleShown()) return Promise.resolve(); // skill still fires; no full-screen cut-in over other tabs
-    var fast = Q() < 0.5, total = fast ? 800 : 1350;
-    var d = document.createElement('div'); d.className = 'cutin2' + (fast ? ' fast' : '');
+  var CUTIN_KEY = 'orbSirens.cutin';
+  function getCutinMode() {
+    var v = 'full';
+    try {
+      if (window.OSCore && window.OSCore.S && window.OSCore.S.opts && window.OrbSirens.S.opts.cutin) v = window.OrbSirens.S.opts.cutin;
+      else v = localStorage.getItem(CUTIN_KEY) || 'full';
+    } catch (e) { }
+    return (v === 'fast' || v === 'off') ? v : 'full';
+  }
+  function setCutinMode(v) {
+    v = (v === 'fast' || v === 'off') ? v : 'full';
+    try { localStorage.setItem(CUTIN_KEY, v); } catch (e) { }
+    return v;
+  }
+  function isAutoPlayActive() {
+    try {
+      if (window.OrbSirens && window.OrbSirens.auto && window.OrbSirens.auto.running) return true;
+      var ap = document.getElementById('pAutoPlay');
+      if (ap && ap.classList.contains('on')) return true;
+    } catch (e) { }
+    return false;
+  }
+  // Full-screen AAA anime skill ultimate cut-in. Resolves when the board effect should fire.
+  function cutIn(host, portraitHtml, name, skill, color, opts) {
+    opts = opts || {};
+    var preview = !!opts.preview;
+    if (!preview && !battleShown()) return Promise.resolve(); // skill still fires; no full-screen cut-in over other tabs
+    var pref = preview ? 'full' : getCutinMode();
+    if (!preview && pref === 'off') return Promise.resolve();
+    var fast = !preview && (pref === 'fast' || (pref === 'full' && isAutoPlayActive()) || Q() < 0.5);
+    var total = fast ? 650 : 1450;
+    var d = document.createElement('div');
+    d.className = 'cutin2' + (fast ? ' fast' : '') + (preview ? ' preview' : '') + (opts.hero ? ' rigged' : '');
     d.style.setProperty('--c', color || '#ff5fa2');
-    var streaks = ''; for (var i = 0; i < (fast ? 3 : 8); i++) streaks += '<i style="top:' + (10 + i * 11) + '%;animation-delay:' + (0.05 + i * 0.04) + 's"></i>';
-    d.innerHTML = '<div class="ci-dim"></div><div class="ci-lines"></div><div class="ci-band"></div><div class="ci-band b2"></div><div class="ci-streaks">' + streaks + '</div>' +
-      '<div class="ci-wrap"><div class="ci-aura"></div><div class="ci-pic">' + portraitHtml + '</div></div>' +
-      '<div class="ci-text"><small>' + name + '</small><b data-t="' + skill.replace(/"/g, '') + '">' + skill + '</b><span class="ci-bar"></span></div>';
+    var streaks = ''; for (var i = 0; i < (fast ? 4 : 10); i++) streaks += '<i style="top:' + (8 + i * 9) + '%;animation-delay:' + (0.04 + i * 0.035).toFixed(3) + 's"></i>';
+    var quoteHtml = opts.quote ? '<em class="ci-quote">“' + String(opts.quote).replace(/</g, '&lt;') + '”</em>' : '';
+    d.innerHTML = '<div class="ci-dim"></div><div class="ci-slash-top"></div><div class="ci-slash-bot"></div><div class="ci-rays"></div><div class="ci-lines"></div><div class="ci-band"></div><div class="ci-band b2"></div><div class="ci-streaks">' + streaks + '</div>' +
+      '<div class="ci-wrap"><div class="ci-aura"></div><div class="ci-pic">' + (opts.hero ? '' : portraitHtml) + '</div><div class="ci-glint"></div></div>' +
+      '<div class="ci-text"><small>' + name + '</small>' + quoteHtml + '<b data-t="' + String(skill).replace(/"/g, '') + '">' + skill + '</b><span class="ci-bar"></span></div>';
     document.body.appendChild(d);
+    var rig = null;
+    if (opts.hero && window.OSLive2D) {
+      var picHost = d.querySelector('.ci-pic');
+      if (picHost) rig = window.OSLive2D.mount(picHost, opts.hero, { mode: 'ultimate', interactive: false, stars: opts.hero.rarity || 5 });
+    }
+    var layer = preview ? 'top' : 'btop';
     return new Promise(function (resolve) {
       setTimeout(function () {
-        var pic = d.querySelector('.ci-pic'); if (pic) { var p = el2pt(pic, 0.35); flash(p.x, p.y, '#ffffff', 220, 0.45, 'btop'); star(p.x + 60, p.y - 20, '#ffffff', 130, 0.6, 'btop'); burst(p.x, p.y, [color || '#ff5fa2', '#ffffff'], 40, { speed: 8, star: true, layer: 'btop', g: 0 }); }
-      }, fast ? 120 : 260);
-      setTimeout(function () { d.classList.add('out'); }, total - 260);
-      setTimeout(function () { d.remove(); resolve(); }, total);
+        if (!d.isConnected) return;
+        if (rig) { rig.setGlint(1.0); rig.setFlash(0.32); }
+        var pic = d.querySelector('.ci-pic');
+        if (pic) {
+          var p = el2pt(pic, 0.35);
+          flash(p.x, p.y, '#ffffff', fast ? 180 : 260, 0.45, layer);
+          star(p.x + 50, p.y - 24, '#ffffff', fast ? 110 : 160, 0.65, layer);
+          burst(p.x, p.y, [color || '#ff5fa2', '#ffffff'], fast ? 24 : 46, { speed: 9, star: true, layer: layer, g: 0 });
+        }
+      }, fast ? 90 : 240);
+      setTimeout(function () { if (d.isConnected) d.classList.add('out'); }, total - (fast ? 170 : 260));
+      setTimeout(function () {
+        if (rig) rig.destroy();
+        if (d.isConnected) d.remove();
+        resolve();
+      }, total);
     });
   }
   // gacha
@@ -728,7 +775,7 @@ window.OSFX = (function () {
     burst: burst, burstAt: burstAt, ring: ring, flash: flash, star: star, sparks: sparks, shake: shake, hitStop: hitStop, number: number, banner: banner, cutIn: cutIn,
     trail: trail, detonate: detonate, tpa: tpa, rowSweep: rowSweep, wisp: wisp, charge: charge, fever: fever, orbWave: orbWave, nova: nova,
     spell: spell, slash: slash, healFx: healFx, ko: ko, loot: loot, bossAura: bossAura, impactFlash: impactFlash, ambient: ambient,
-    summonBloom: summonBloom, stardust: stardust, eggCrack: eggCrack, setQuality: setQuality, selectHtml: selectHtml, injectPanel: injectPanel,
+    summonBloom: summonBloom, stardust: stardust, eggCrack: eggCrack, setQuality: setQuality, selectHtml: selectHtml, injectPanel: injectPanel, getCutinMode: getCutinMode, setCutinMode: setCutinMode,
     get quality() { return quality; }, get q() { return Q(); }, battleShown: battleShown, get stats() { var o = {}; for (var k in layers) o[k] = layers[k].parts.length; o.running = running; o.ambient = amb; return o; }
   };
 })();

@@ -83,6 +83,42 @@
   $('#filterSel').onchange = function () { S().opts.filter = this.value; C.save(); renderHeroines(); };
   C.view('heroines', renderHeroines);
 
+  function openInspectOverlay(d, o) {
+    var existing = document.querySelector('.l2d-inspect');
+    if (existing) { if (window.OSLive2D) window.OSLive2D.destroyIn(existing); existing.remove(); }
+    var ov = document.createElement('div');
+    ov.className = 'l2d-inspect';
+    ov.style.setProperty('--c', D.EL[d.el].color);
+    ov.innerHTML =
+      '<div class="insp-bg"></div>' +
+      '<button class="insp-close ghost" type="button">✕ Close</button>' +
+      '<div class="insp-stage" id="inspStage"></div>' +
+      '<div class="insp-bubble" id="inspBubble"></div>' +
+      '<div class="insp-foot"><div><h2>' + d.name + '</h2><div class="hint">' + d.title + ' · ' + D.EL[d.el].name + '</div></div>' +
+      '<div class="stars big' + (o.stars >= 6 ? ' asc' : '') + '">' + stars(o.stars) + '</div></div>';
+    document.body.appendChild(ov);
+    var st = ov.querySelector('#inspStage'), rig = null, idx = -1, bt = null;
+    if (st && window.OSLive2D) {
+      rig = window.OSLive2D.mount(st, d, { mode: 'idle', stars: o.stars, interactive: true });
+      st.onclick = function () {
+        if (rig) rig.triggerTap();
+        C.sfx('tap');
+        var lines = (d.lines && d.lines.length) ? d.lines : [d.bio || d.title];
+        idx = (idx + 1) % lines.length;
+        var b = ov.querySelector('#inspBubble');
+        if (b) { b.textContent = '“' + lines[idx] + '”'; b.classList.add('show'); clearTimeout(bt); bt = setTimeout(function () { b.classList.remove('show'); }, 3000); }
+        FX.burstAt(st, [D.EL[d.el].color, '#ff8ac4', '#ffffff'], 20, { speed: 5, star: true });
+      };
+    }
+    function close() {
+      clearTimeout(bt);
+      if (rig) rig.destroy();
+      ov.remove();
+    }
+    ov.querySelector('.insp-close').onclick = function () { C.sfx('click'); close(); };
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+  }
+
   function heroModal(id, tab) {
     var s = S(), d = HERO[id], o = s.roster[id]; if (!o) return;
     tab = tab || 'stats';
@@ -118,10 +154,22 @@
         '<p class="hint">Bond grows when she wins battles in your team (bosses count triple) or when you give her a gift.</p>' +
         '<div class="modal-actions"><button id="hGift" class="alt"' + (o.bond >= 10 || s.mats[d.el] < 5 ? ' disabled' : '') + '>Give gift (5 ' + D.EL[d.el].name + ' Essence)</button><button id="hTalk" class="ghost">Talk</button></div></div>';
     }
-    C.showModal('<div class="hero-detail' + C.foil(o.stars) + '" style="--c:' + D.EL[d.el].color + '"><div class="portrait">' + ART.portrait(d) + '</div><div>' +
-      '<h2>' + d.name + '</h2><div class="hint">' + d.title + '</div>' +
-      '<div class="stars big' + (o.stars >= 6 ? ' asc' : '') + '">' + stars(o.stars) + (o.aw ? ' <span class="awk">✦' + o.aw + '</span>' : '') + '</div>' +
-      '<div class="bondmini">♡ ' + D.BOND_TITLES[o.bond - 1] + '</div></div></div>' +
+    var embers = ''; for (var em = 0; em < 8; em++) embers += '<i style="left:' + (8 + em * 12) + '%;animation-delay:' + (em * 0.45).toFixed(2) + 's;animation-duration:' + (3.2 + (em % 3) * 0.9).toFixed(2) + 's"></i>';
+    C.showModal('<div class="hero-stage' + C.foil(o.stars) + '" style="--c:' + D.EL[d.el].color + '">' +
+      '<div class="stage-bg"></div><div class="stage-embers">' + embers + '</div>' +
+      '<div class="portrait hero-stage-canvas" id="heroRigStage">' + ART.portrait(d) + '</div>' +
+      '<div class="stage-bubble" id="heroBubble"></div>' +
+      '<div class="stage-head">' +
+        '<div><h2>' + d.name + '</h2><div class="hint">' + d.title + '</div></div>' +
+        '<div class="stage-meta"><div class="stars big' + (o.stars >= 6 ? ' asc' : '') + '">' + stars(o.stars) + (o.aw ? ' <span class="awk">✦' + o.aw + '</span>' : '') + '</div>' +
+        '<div class="bondmini">♡ ' + D.BOND_TITLES[o.bond - 1] + '</div></div>' +
+      '</div>' +
+      '<div class="stage-tools">' +
+        '<button id="hInspect" class="small ghost" type="button" title="Full-Art Inspect">⤢ Inspect</button>' +
+        '<button id="hPreviewUlt" class="small" type="button" title="Preview Rigged Ultimate">✦ Preview Skill</button>' +
+        '<button id="hReplaySum" class="small alt" type="button" title="Replay Summon Cinematic">✧ Replay Summon</button>' +
+      '</div>' +
+      '</div>' +
       '<div class="htabs">' + ['stats', 'evolve', 'gear', 'bond'].map(function (x) { return '<button class="' + (x === tab ? 'on' : '') + '" data-t="' + x + '">' + x[0].toUpperCase() + x.slice(1) + '</button>'; }).join('') + '</div>' +
       '<div class="htab-body">' + body + '</div>' +
       (b ? '<p class="hint">Team &amp; gear changes are locked during a battle.</p>' : '') +
@@ -132,6 +180,36 @@
         '<button id="hRemove" class="ghost"' + (b || t.filter(Boolean).length <= 1 ? ' disabled' : '') + '>Remove</button>'
         : '<button id="hAdd" class="blue"' + (b || t.filter(Boolean).length >= 5 ? ' disabled' : '') + '>Add to team</button>') +
       '<button id="hClose" class="ghost">Close</button></div>', 'wide');
+    var stageHost = $('#heroRigStage'), stageRig = null, lineIdx = -1, bubT = null;
+    if (stageHost && window.OSLive2D) {
+      stageRig = window.OSLive2D.mount(stageHost, d, { mode: 'idle', stars: o.stars, interactive: true });
+      stageHost.onclick = function () {
+        if (stageRig) stageRig.triggerTap();
+        C.sfx('tap');
+        var lines = (d.lines && d.lines.length) ? d.lines : [d.bio || d.title];
+        lineIdx = (lineIdx + 1) % lines.length;
+        var bub = $('#heroBubble');
+        if (bub) {
+          bub.textContent = '“' + lines[lineIdx] + '”';
+          bub.classList.add('show');
+          clearTimeout(bubT);
+          bubT = setTimeout(function () { if (bub) bub.classList.remove('show'); }, 3000);
+        }
+        FX.burstAt(stageHost, [D.EL[d.el].color, '#ff8ac4', '#ffffff'], 16, { speed: 4, star: true });
+      };
+    }
+    if ($('#hInspect')) $('#hInspect').onclick = function () {
+      C.sfx('click');
+      openInspectOverlay(d, o);
+    };
+    if ($('#hPreviewUlt')) $('#hPreviewUlt').onclick = function () {
+      C.sfx('click');
+      if (window.OSLive2D) window.OSLive2D.playUltimatePreview(d);
+    };
+    if ($('#hReplaySum')) $('#hReplaySum').onclick = function () {
+      C.sfx('click');
+      if (window.OSLive2D) window.OSLive2D.playSummonReveal(d, { replay: true });
+    };
     on('.htabs [data-t]', function (n) { heroModal(id, n.dataset.t); });
     $('#hClose').onclick = C.closeModal;
     function train(n) { for (var i = 0; i < n; i++) { var c = C.trainCost(o.lvl); if (s.gold >= c && o.lvl < C.capOf(id)) { s.gold -= c; o.lvl++; o.xp = 0; } } C.save(); C.renderAll(); heroModal(id, tab); }
@@ -144,7 +222,7 @@
       if (!evo || o.lvl < cap || s.gold < evo.gold || s.mats[d.el] < evo.mats) return;
       s.gold -= evo.gold; s.mats[d.el] -= evo.mats; o.stars++; s.stats.evos++;
       C.sfx('fanfare', o.stars); C.save(); C.renderAll();
-      var bx = document.querySelector('.hero-detail .portrait'); if (bx) FX.burstAt(bx, ['#ffd54a', '#ff8ac4', '#8af1ff', '#fff'], 60, { speed: 6, star: true, ring: 40 });
+      var bx = document.querySelector('.hero-stage .portrait, .hero-detail .portrait'); if (bx) FX.burstAt(bx, ['#ffd54a', '#ff8ac4', '#8af1ff', '#fff'], 60, { speed: 6, star: true, ring: 40 });
       C.toast(d.name + ' evolved to ' + o.stars + '★!'); C.checkAch();
       setTimeout(function () { heroModal(id, 'evolve'); }, 600);
     };
@@ -252,6 +330,16 @@
       if (stage) stage.classList.remove('noclose');
       $('#sClose').onclick = C.closeModal;
       $('#sAgain').onclick = function () { C.sfx('click'); pull(n); };
+      var newPulls = res.filter(function (x) { return x.isNew && HERO[x.id]; });
+      if (newPulls.length && window.OSLive2D) {
+        (async function () {
+          if (!skipped) await new Promise(function (r) { setTimeout(r, 320); });
+          for (var ni = 0; ni < newPulls.length; ni++) {
+            var ans = await window.OSLive2D.playSummonReveal(HERO[newPulls[ni].id], { isNew: true, queueIndex: ni, queueTotal: newPulls.length });
+            if (ans === 'skip') break;
+          }
+        })();
+      }
     }
     $('#sSkip').onclick = function () { C.sfx('click'); finish(true); };
     T(80, function () { stage.classList.add('p-circle'); });
@@ -494,7 +582,8 @@
       '<label class="set"><span>Music volume <b id="bvolV">' + Math.round(A.bgmVol * 100) + '%</b></span><input type="range" id="setBVol" min="0" max="1" step="0.05" value="' + A.bgmVol + '"></label>' +
       '<label class="set"><span>Auto-repeat cleared floors</span><input type="checkbox" id="setRepeat"' + (s.opts.autoRepeat ? ' checked' : '') + '></label>' +
       '<label class="set"><span>Auto-fire skills during Auto-play</span><input type="checkbox" id="setAutoSk"' + (s.opts.autoSkills ? ' checked' : '') + '></label>' +
-      '<label class="set"><span>VFX Quality <small class="hint">(Ultra = maximum cinematic flash)</small></span>' + FX.selectHtml('setVfx') + '</label>';
+      '<label class="set"><span>VFX Quality <small class="hint">(Ultra = maximum cinematic flash)</small></span>' + FX.selectHtml('setVfx') + '</label>' +
+      '<label class="set"><span>Skill Cut-Ins <small class="hint">(Full uses Fast during Auto-play)</small></span><select id="setCutin"><option value="full"' + ((s.opts.cutin || 'full') === 'full' ? ' selected' : '') + '>Full</option><option value="fast"' + (s.opts.cutin === 'fast' ? ' selected' : '') + '>Fast</option><option value="off"' + (s.opts.cutin === 'off' ? ' selected' : '') + '>Off</option></select></label>';
     $('#setSfx').onchange = function () { AU.unlock(); AU.set('sfx', this.checked); C.renderTop(); };
     $('#setBgm').onchange = function () { AU.unlock(); AU.set('bgm', this.checked); C.renderTop(); };
     $('#setVol').oninput = function () { AU.set('vol', +this.value); $('#volV').textContent = Math.round(this.value * 100) + '%'; };
@@ -502,6 +591,7 @@
     $('#setRepeat').onchange = function () { s.opts.autoRepeat = this.checked; C.save(); };
     $('#setAutoSk').onchange = function () { s.opts.autoSkills = this.checked; C.save(); };
     $('#setVfx').onchange = function () { FX.setQuality(this.value); C.toast('VFX quality: ' + this.value); };
+    $('#setCutin').onchange = function () { s.opts.cutin = this.value; if (FX.setCutinMode) FX.setCutinMode(this.value); C.save(); C.toast('Skill Cut-Ins: ' + this.value); };
     $('#stats').innerHTML = 'Realm floors ' + s.highest + '/25 · Abyss best ' + s.abyssBest + ' · Best combo ' + s.stats.maxCombo + ' · Wins ' + s.stats.wins + '/' + s.stats.battles +
       ' · Bosses ' + s.stats.bosses + ' · Orbs ' + fmt(s.stats.orbs) + ' · Skills ' + s.stats.skills + ' · Summons ' + s.pulls + ' · Evolutions ' + s.stats.evos;
   }

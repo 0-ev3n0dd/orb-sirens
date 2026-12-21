@@ -79,7 +79,13 @@ window.OSAudio = (function () {
     victory: function (t) { [0, 4, 7, 12, 7, 12, 16].forEach(function (k, i) { tone(note(k), t + i * 0.1, 0.32, 'triangle', 0.12); }); },
     defeat: function (t) { [7, 4, 0, -5].forEach(function (k, i) { tone(note(k - 12), t + i * 0.18, 0.4, 'sine', 0.12); }); },
     enrage: function (t) { tone(90, t, 0.8, 'sawtooth', 0.15, 45); noise(t, 0.6, 0.2, 300, 100, 1, 'lowpass'); },
-    coin: function (t) { tone(1318, t, 0.08, 'square', 0.06); tone(1760, t + 0.07, 0.15, 'square', 0.06); }
+    coin: function (t) { tone(1318, t, 0.08, 'square', 0.06); tone(1760, t + 0.07, 0.15, 'square', 0.06); },
+    tap: function (t) { tone(1046.5, t, 0.11, 'sine', 0.08, 1318.5); tone(1568, t + 0.03, 0.14, 'triangle', 0.05); },
+    reveal: function (t, r) {
+      noise(t, 0.25, 0.25, 1800, 6000, 1.2);
+      var seq = r >= 5 ? [0, 4, 7, 12, 16, 19, 24] : r >= 4 ? [0, 4, 7, 12, 16] : [0, 4, 7, 12];
+      seq.forEach(function (k, i) { tone(note(k - 3), t + i * 0.065, 0.45, 'triangle', 0.12); tone(note(k + 9), t + i * 0.065, 0.35, 'sine', 0.06); });
+    }
   };
   function play(name, arg) {
     if (!ok() || !SFX[name]) return;
