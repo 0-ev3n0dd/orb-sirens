@@ -33,8 +33,15 @@ window.OS_ART = (function () {
     }
   }
 
+  // v2.6.1: cache-bust hero art so refreshed portraits load immediately
+  function artVer() { return (window.OSCore && window.OSCore.VERSION) || '2.6.1'; }
+  function bust(src) {
+    if (!src || /^(data:|blob:)/.test(src) || /[?&]v=/.test(src)) return src;
+    return src + (src.indexOf('?') >= 0 ? '&' : '?') + 'v=' + artVer();
+  }
+
   function portrait(hero) {
-    if (hero.art) return '<img src="' + hero.art + '" alt="' + hero.name + '" draggable="false">';
+    if (hero.art) return '<img src="' + bust(hero.art) + '" alt="' + hero.name + '" draggable="false">';
     var L = hero.look, id = 'p' + (uid++);
     var el = D.EL[hero.el];
     var hairD = shade(L.hair, -45), hairL = shade(L.hair, 40);
@@ -74,7 +81,7 @@ window.OS_ART = (function () {
   }
 
   function enemy(e) {
-    if (e && e.art) return '<img src="' + e.art + '" alt="' + (e.name || '') + '" draggable="false">';
+    if (e && e.art) return '<img src="' + (/heroes\//.test(e.art) ? bust(e.art) : e.art) + '" alt="' + (e.name || '') + '" draggable="false">';
     var el = D.EL[e.el], id = 'e' + (uid++);
     var seed = e.seed || 0;
     var s = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="' + id + '" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="' + el.grad[0] + '"/><stop offset=".5" stop-color="' + el.grad[1] + '"/><stop offset="1" stop-color="' + el.grad[2] + '"/></radialGradient></defs>';
@@ -95,5 +102,5 @@ window.OS_ART = (function () {
     return s;
   }
 
-  return { portrait: portrait, enemy: enemy, shade: shade };
+  return { portrait: portrait, enemy: enemy, shade: shade, bust: bust };
 })();

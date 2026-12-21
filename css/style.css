@@ -984,3 +984,15 @@ html.os-offbattle body::after,html.os-offbattle body::before{display:none!import
 .ms-card{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;background:linear-gradient(90deg,rgba(255,77,141,.14),rgba(127,233,255,.1));border:1px solid rgba(255,77,141,.38);text-align:left}
 .ms-card b{display:block;font-size:12px;color:#ffd54a}
 .ms-card small{display:block;font-size:10.5px;color:#dfd4f0}
+
+
+/* ================================================================ v2.6.1 Art Style Overhaul pilot: vertical 2:3 full-body portraits */
+.card .pic img,.tslot img,.bl-chip img,.bf img,.xp-h img,.hchip img,.mini-pic img,.bond-st img,.ofl-pic img,.sc-pic img,.hero-detail .portrait img,.eart img,.cutin-pic img,.cutin2 .ci-pic img,.vn-pic img{object-fit:cover;object-position:50% 12%}
+.hero-stage-canvas.l2d-fullbody{height:auto;aspect-ratio:2/3;width:min(100%,400px);margin:0 auto;background:#000}
+@media (max-width:520px){.hero-stage-canvas.l2d-fullbody{height:auto}}
+.hero-stage-canvas.l2d-fullbody + .stage-bubble{top:8px}
+.hero-stage:has(.l2d-fullbody) .stage-head{margin-top:0;background:#0a0612}
+.l2d-inspect .insp-stage.l2d-fullbody{width:min(92vw,440px,calc(min(76vh,680px) * 2 / 3));height:auto;aspect-ratio:2/3;background:#000}
+.sr-stage-wrap.l2d-fullbody{width:min(66vw,260px,calc(min(50vh,400px) * 2 / 3));height:auto;aspect-ratio:2/3}
+.sr-stage-wrap.l2d-fullbody .sr-stage{background:#000}
+.bl-stage.l2d-fullbody{width:118px;flex-basis:118px;height:177px;background:#000}

@@ -6,6 +6,12 @@ A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
 
+## v2.6.1: Art Style Overhaul pilot — 5 Sovereign Gala 5★ heroines
+
+- **New full-body art (pilot):** Solaria (Fire), Nereia (Water), Sylvara (Wood), Astrea (Light) and Vespera (Dark) get new 2:3 vertical head-to-toe portraits in a bold cel-shaded ink style with stylized hourglass proportions and a flat graphic elemental aura on a pure black background. All characters are adults; outfits are non-explicit.
+- **Framing:** square thumbnails (roster cards, team slots, banner chips, etc.) crop vertical art toward the face and upper body. The Status Window stage, Full-Art Inspect, First-Time Summon reveal and the Summon banner Live2D showcase show the whole figure at its correct aspect ratio, still rigged with breathing, sway, parallax and rim lighting. Square portraits are unchanged.
+- **Cache-busting:** hero art URLs now carry a version query so browsers fetch the new portraits right away.
+
 ## v2.6.0: Phase 2 AAA Content & Summons expansion
 
 - **100% Real Art + 5 New 5★ Sovereign Gala Heroines:** Added bespoke anime portraits for the 5 remaining placeholder heroines (Saffron, Perla, Juniper, Prisma, Morrigan) plus 5 brand-new adult 5★ Sovereign Gala heroines — **Solaria** (Fire), **Nereia** (Water), **Sylvara** (Wood), **Astrea** (Light), and **Vespera** (Dark) — all rigged on the WebGL Live2D engine.

@@ -23,7 +23,12 @@ window.OSLive2D = (function () {
   }
 
   function heroImageSrc(hero) {
-    if (hero && hero.art) return hero.art;
+    if (hero && hero.art) {
+      var src = hero.art;
+      if (window.OS_ART && window.OS_ART.bust) return window.OS_ART.bust(src);
+      if (!/^(data:|blob:)/.test(src) && !/[?&]v=/.test(src)) src += (src.indexOf('?') >= 0 ? '&' : '?') + 'v=' + ((window.OSCore && window.OSCore.VERSION) || '2.6.1');
+      return src;
+    }
     if (window.OS_ART && hero) {
       var html = window.OS_ART.portrait(hero);
       var m = html.match(/<svg[\s\S]*<\/svg>/i);
@@ -59,6 +64,8 @@ window.OSLive2D = (function () {
     'uniform float uZoom;',
     'uniform vec2 uPan;',
     'uniform float uMode;',
+    'uniform float uOverscan;',
+    'uniform vec2 uFit;',
     'void main() {',
     '  vec2 uv = aUv;',
     '  vec2 p = aPos;',
@@ -102,8 +109,8 @@ window.OSLive2D = (function () {
     '    p *= (1.0 + uTap * 0.028);',
     '  }',
     '  // 5. Ultimate / summon camera zoom & subtle overscan to prevent edge gaps',
-    '  float overscan = 1.055 * uZoom;',
-    '  p = p * overscan + uPan;',
+    '  float overscan = uOverscan * uZoom;',
+    '  p = p * overscan * uFit + uPan;',
     '  vUv = uv;',
     '  vDepth = fgDepth + breath2 * 0.05;',
     '  gl_Position = vec4(p, 0.0, 1.0);',
@@ -234,6 +241,26 @@ window.OSLive2D = (function () {
     return { sx: sx, sy: sy, ox: ox, oy: oy };
   }
 
+  // v2.6.1: vertical full-body portraits (2:3) on showcase stages are drawn "contain":
+  // the whole figure (head to boots) stays visible, letterboxed on the dark stage, never stretched.
+  function isTallArt(img) {
+    var iw = img && (img.naturalWidth || img.width), ih = img && (img.naturalHeight || img.height);
+    return !!(iw && ih && ih > iw * 1.15);
+  }
+  function computeContainFit(imgW, imgH, cvW, cvH) {
+    if (!imgW || !imgH || !cvW || !cvH) return { fx: 1, fy: 1 };
+    var imgR = imgW / imgH, cvR = cvW / cvH;
+    if (cvR > imgR) return { fx: imgR / cvR, fy: 1 };
+    return { fx: 1, fy: cvR / imgR };
+  }
+  function wantsFullBody(container, opts) {
+    if (opts.fit === 'cover') return false;
+    if (opts.fit === 'contain') return true;
+    if (opts.mode === 'ultimate') return false;
+    var c = container.classList;
+    return !!(c && (c.contains('hero-stage-canvas') || c.contains('insp-stage') || c.contains('sr-stage') || c.contains('bl-stage')));
+  }
+
   function enforceGlBudget() {
     var glInst = instances.filter(function (x) { return x.backend === 'webgl' && !x.dead; });
     while (glInst.length >= MAX_GL) {
@@ -279,6 +306,8 @@ window.OSLive2D = (function () {
     var backend = 'canvas2d';
     var gl = null, prog = null, vbo = null, ibo = null, tex = null, U = null;
     var ctx2d = null;
+    var fullBodyStage = wantsFullBody(container, opts);
+    function tallNow() { return fullBodyStage && isTallArt(state.img); }
 
     // Try WebGL first
     try {
@@ -318,6 +347,8 @@ window.OSLive2D = (function () {
               uWind: gl.getUniformLocation(prog, 'uWind'),
               uZoom: gl.getUniformLocation(prog, 'uZoom'),
               uPan: gl.getUniformLocation(prog, 'uPan'),
+              uOverscan: gl.getUniformLocation(prog, 'uOverscan'),
+              uFit: gl.getUniformLocation(prog, 'uFit'),
               uMode: gl.getUniformLocation(prog, 'uMode'),
               uTex: gl.getUniformLocation(prog, 'uTex'),
               uTexScale: gl.getUniformLocation(prog, 'uTexScale'),
@@ -370,6 +401,12 @@ window.OSLive2D = (function () {
       if (dead) return;
       state.img = img;
       state.ready = true;
+      if (tallNow()) {
+        container.classList.add('l2d-fullbody');
+        var host = container.parentElement;
+        if (host && host.classList.contains('sr-stage-wrap')) host.classList.add('l2d-fullbody');
+        sizeCanvas();
+      }
       if (gl && tex) {
         try {
           gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -425,7 +462,10 @@ window.OSLive2D = (function () {
       var panX = mc === 2 ? Math.sin(t * 3.1) * 0.03 : 0;
       var panY = mc === 2 ? -0.02 + Math.cos(t * 2.3) * 0.015 : 0;
 
-      var cov = state.img ? computeCoverUv(state.img.naturalWidth || state.img.width, state.img.naturalHeight || state.img.height, w, h) : { sx: 1, sy: 1, ox: 0, oy: 0 };
+      var iw = state.img ? (state.img.naturalWidth || state.img.width) : 0, ih = state.img ? (state.img.naturalHeight || state.img.height) : 0;
+      var tall = tallNow();
+      var cov = (state.img && !tall) ? computeCoverUv(iw, ih, w, h) : { sx: 1, sy: 1, ox: 0, oy: 0 };
+      var fit = tall ? computeContainFit(iw, ih, w, h) : { fx: 1, fy: 1 };
 
       gl.uniform1f(U.uTime, t);
       gl.uniform2f(U.uPointer, state.px, state.py);
@@ -433,6 +473,8 @@ window.OSLive2D = (function () {
       gl.uniform1f(U.uWind, wind);
       gl.uniform1f(U.uZoom, zoom);
       gl.uniform2f(U.uPan, panX, panY);
+      gl.uniform1f(U.uOverscan, tall ? 1.0 : 1.055);
+      gl.uniform2f(U.uFit, fit.fx, fit.fy);
       gl.uniform1f(U.uMode, mc);
       gl.uniform2f(U.uTexScale, cov.sx, cov.sy);
       gl.uniform2f(U.uTexOffset, cov.ox, cov.oy);
@@ -460,15 +502,20 @@ window.OSLive2D = (function () {
       var bounce = state.tap > 0 ? Math.sin(state.tap * 9.42) * state.tap * 10 : 0;
       var zoom = (mc === 2 ? 1.12 : 1.04) + breath * 0.012 + state.tap * 0.03;
 
-      var cov = computeCoverUv(state.img.naturalWidth || state.img.width, state.img.naturalHeight || state.img.height, w, h);
+      var tall2 = tallNow();
+      var iw2 = state.img.naturalWidth || state.img.width, ih2 = state.img.naturalHeight || state.img.height;
+      var cov = tall2 ? { sx: 1, sy: 1, ox: 0, oy: 0 } : computeCoverUv(iw2, ih2, w, h);
       var sx = cov.ox * state.img.width, sy = cov.oy * state.img.height;
       var sw = cov.sx * state.img.width, sh = cov.sy * state.img.height;
+      var fit2 = tall2 ? computeContainFit(iw2, ih2, w, h) : { fx: 1, fy: 1 };
+      var dw = w * fit2.fx, dh = h * fit2.fy;
 
       ctx2d.save();
       ctx2d.translate(w * 0.5 + state.px * 10, h * 0.5 - state.py * 8 - bounce - breath * 2.5);
       ctx2d.rotate(sway + state.px * 0.03);
       ctx2d.scale(zoom, zoom + breath * 0.01);
-      ctx2d.drawImage(state.img, sx, sy, sw, sh, -w * 0.5, -h * 0.5, w, h);
+      if (tall2) ctx2d.scale(1 / 1.04, 1 / 1.04);
+      ctx2d.drawImage(state.img, sx, sy, sw, sh, -dw * 0.5, -dh * 0.5, dw, dh);
       ctx2d.restore();
 
       // Silhouette overlay if unrevealed
