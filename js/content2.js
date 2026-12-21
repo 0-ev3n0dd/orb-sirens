@@ -4,7 +4,7 @@
   var D = window.OS_DATA;
   function H(id, name, title, rarity, el, hp, atk, rcv, bio, skill, lead, aw, lines, excl, look) {
     return { id: id, name: name, title: title, rarity: rarity, el: el, hp: hp, atk: atk, rcv: rcv, bio: bio, skill: skill, lead: lead, aw: aw, lines: lines, excl: excl || null,
-      look: look || { hair: '#888', style: 'long', eyes: '#fff', skin: '#ffe0cc', outfit: '#333', acc: 'none' }, art: 'assets/heroes/' + id + '.jpg', v2: true };
+      look: look || { hair: '#888', style: 'long', eyes: '#fff', skin: '#ffe0cc', outfit: '#333', acc: 'none' }, art: 'assets/heroes/' + id + '.webp', v2: true };
   }
   var NEW = [
     // ---- raid exclusives (one per raid tier)

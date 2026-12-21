@@ -34,14 +34,40 @@ window.OS_ART = (function () {
   }
 
   // v2.6.1: cache-bust hero art so refreshed portraits load immediately
-  function artVer() { return (window.OSCore && window.OSCore.VERSION) || '2.7.0'; }
+  function artVer() { return (window.OSCore && window.OSCore.VERSION) || '2.8.0'; }
   function bust(src) {
     if (!src || /^(data:|blob:)/.test(src) || /[?&]v=/.test(src)) return src;
     return src + (src.indexOf('?') >= 0 ? '&' : '?') + 'v=' + artVer();
   }
 
+  function resolveHeroId(idOrHero) {
+    if (!idOrHero) return '';
+    if (typeof idOrHero === 'string') return idOrHero;
+    if (idOrHero.id) return idOrHero.id;
+    if (idOrHero.art) {
+      var m = String(idOrHero.art).match(/assets\/heroes\/([^/.?]+)/);
+      if (m) return m[1];
+    }
+    return '';
+  }
+
+  function heroImgSrc(idOrHero) {
+    if (idOrHero && typeof idOrHero === 'object' && idOrHero.art) return bust(idOrHero.art);
+    var id = resolveHeroId(idOrHero);
+    return id ? bust('assets/heroes/' + id + '.webp') : '';
+  }
+
+  function heroBgSrc(idOrHero) {
+    var id = resolveHeroId(idOrHero);
+    return id ? bust('assets/hero-bg/' + id + '.jpg') : '';
+  }
+
   function portrait(hero) {
-    if (hero.art) return '<img src="' + bust(hero.art) + '" alt="' + hero.name + '" draggable="false">';
+    if (hero && hero.art) {
+      var bg = heroBgSrc(hero);
+      var st = bg ? ' style="background-image:url(\'' + bg + '\');background-size:cover;background-position:50% 30%"' : '';
+      return '<img class="h-fg" src="' + bust(hero.art) + '" alt="' + (hero.name || '') + '" draggable="false"' + st + '>';
+    }
     var L = hero.look, id = 'p' + (uid++);
     var el = D.EL[hero.el];
     var hairD = shade(L.hair, -45), hairL = shade(L.hair, 40);
@@ -102,5 +128,6 @@ window.OS_ART = (function () {
     return s;
   }
 
-  return { portrait: portrait, enemy: enemy, shade: shade, bust: bust };
+  return { portrait: portrait, enemy: enemy, shade: shade, bust: bust, heroImgSrc: heroImgSrc, heroBgSrc: heroBgSrc };
 })();
+window.OSArt = window.OS_ART;

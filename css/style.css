@@ -996,3 +996,10 @@ html.os-offbattle body::after,html.os-offbattle body::before{display:none!import
 .sr-stage-wrap.l2d-fullbody{width:min(66vw,260px,calc(min(50vh,400px) * 2 / 3));height:auto;aspect-ratio:2/3}
 .sr-stage-wrap.l2d-fullbody .sr-stage{background:#000}
 .bl-stage.l2d-fullbody{width:118px;flex-basis:118px;height:177px;background:#000}
+
+/* ================================================================ v2.8.0 Independent Layered Character Cutouts & Bespoke Backgrounds */
+.l2d-layered{position:relative;overflow:hidden}
+.l2d-bg{position:absolute;inset:0;width:100%!important;height:100%!important;object-fit:cover!important;object-position:50% 45%!important;z-index:0;pointer-events:none;user-select:none;will-change:transform;transform:scale(1.08);filter:saturate(1.06) brightness(.94)}
+.l2d-layered .l2d-cv{position:relative;z-index:1;background:transparent!important}
+.cx img{object-fit:cover;object-position:50% 12%}
+img.h-fg{background-repeat:no-repeat;background-size:cover;background-position:50% 30%}

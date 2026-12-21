@@ -26,7 +26,7 @@ window.OSLive2D = (function () {
     if (hero && hero.art) {
       var src = hero.art;
       if (window.OS_ART && window.OS_ART.bust) return window.OS_ART.bust(src);
-      if (!/^(data:|blob:)/.test(src) && !/[?&]v=/.test(src)) src += (src.indexOf('?') >= 0 ? '&' : '?') + 'v=' + ((window.OSCore && window.OSCore.VERSION) || '2.7.0');
+      if (!/^(data:|blob:)/.test(src) && !/[?&]v=/.test(src)) src += (src.indexOf('?') >= 0 ? '&' : '?') + 'v=' + ((window.OSCore && window.OSCore.VERSION) || '2.8.0');
       return src;
     }
     if (window.OS_ART && hero) {
@@ -35,6 +35,12 @@ window.OSLive2D = (function () {
       if (m) return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(m[0]);
     }
     return '';
+  }
+
+  function heroBgSrc(hero) {
+    if (!hero || !hero.art || !hero.id) return '';
+    if (window.OS_ART && window.OS_ART.heroBgSrc) return window.OS_ART.heroBgSrc(hero);
+    return 'assets/hero-bg/' + hero.id + '.jpg?v=' + ((window.OSCore && window.OSCore.VERSION) || '2.8.0');
   }
 
   function loadImage(src) {
@@ -135,6 +141,7 @@ window.OSLive2D = (function () {
     'void main() {',
     '  vec2 uv = clamp(vUv * uTexScale + uTexOffset, 0.002, 0.998);',
     '  vec4 tex = texture2D(uTex, uv);',
+    '  if (tex.a < 0.01) { gl_FragColor = vec4(0.0); return; }',
     '  vec3 col = tex.rgb;',
     '  float luma = dot(col, vec3(0.299, 0.587, 0.114));',
     '  // Edge distance for elemental rim lighting',
@@ -162,10 +169,13 @@ window.OSLive2D = (function () {
     '  if (uReveal < 0.999) {',
     '    // Estimate local edge contrast for backlit rim on silhouette',
     '    vec2 px = vec2(0.008, 0.008);',
-    '    float lR = dot(texture2D(uTex, clamp(uv + vec2(px.x, 0.0), 0.002, 0.998)).rgb, vec3(0.299, 0.587, 0.114));',
-    '    float lU = dot(texture2D(uTex, clamp(uv + vec2(0.0, px.y), 0.002, 0.998)).rgb, vec3(0.299, 0.587, 0.114));',
-    '    float edge = clamp((abs(luma - lR) + abs(luma - lU)) * 5.0, 0.0, 1.0);',
-    '    vec3 sil = vec3(0.04, 0.02, 0.08) + uElColor * (0.12 + 0.65 * rim * pulse + 0.55 * edge);',
+    '    vec4 tR = texture2D(uTex, clamp(uv + vec2(px.x, 0.0), 0.002, 0.998));',
+    '    vec4 tL = texture2D(uTex, clamp(uv - vec2(px.x, 0.0), 0.002, 0.998));',
+    '    vec4 tU = texture2D(uTex, clamp(uv + vec2(0.0, px.y), 0.002, 0.998));',
+    '    vec4 tD = texture2D(uTex, clamp(uv - vec2(0.0, px.y), 0.002, 0.998));',
+    '    float aEdge = clamp((abs(tex.a - tR.a) + abs(tex.a - tL.a) + abs(tex.a - tU.a) + abs(tex.a - tD.a)) * 2.2, 0.0, 1.0);',
+    '    float edge = clamp((abs(luma - dot(tR.rgb, vec3(0.299, 0.587, 0.114))) + abs(luma - dot(tU.rgb, vec3(0.299, 0.587, 0.114)))) * 3.5 + aEdge, 0.0, 1.0);',
+    '    vec3 sil = vec3(0.03, 0.015, 0.06) + uElColor * (0.08 + 0.45 * rim * pulse + 0.85 * edge);',
     '    col = mix(sil, col, smoothstep(0.0, 1.0, uReveal));',
     '  }',
     '  // Breakthrough / tap flash',
@@ -175,7 +185,7 @@ window.OSLive2D = (function () {
     '  // Subtle bottom fade vignette so HUD text stays crisp',
     '  float botFade = smoothstep(0.84, 1.0, vUv.y);',
     '  col *= (1.0 - botFade * 0.22);',
-    '  gl_FragColor = vec4(col, tex.a);',
+    '  gl_FragColor = vec4(col * tex.a, tex.a);',
     '}'
   ].join('\n');
 
@@ -278,10 +288,22 @@ window.OSLive2D = (function () {
 
     var el = elInfo(hero);
     var elRgb = hexToRgb(el.color);
+    var bgEl = null;
+    var bgSrc = opts.bg === false ? '' : (opts.bgSrc || heroBgSrc(hero));
     var cv = document.createElement('canvas');
     cv.className = 'l2d-cv';
     cv.setAttribute('aria-label', hero.name || 'Heroine');
     container.innerHTML = '';
+    container.classList.add('l2d-layered');
+    if (bgSrc) {
+      bgEl = document.createElement('img');
+      bgEl.className = 'l2d-bg';
+      bgEl.src = bgSrc;
+      bgEl.alt = '';
+      bgEl.setAttribute('aria-hidden', 'true');
+      bgEl.draggable = false;
+      container.appendChild(bgEl);
+    }
     container.appendChild(cv);
 
     var state = {
@@ -311,8 +333,8 @@ window.OSLive2D = (function () {
 
     // Try WebGL first
     try {
-      gl = cv.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: false, preserveDrawingBuffer: false }) ||
-           cv.getContext('experimental-webgl', { alpha: true, antialias: true, premultipliedAlpha: false });
+      gl = cv.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false }) ||
+           cv.getContext('experimental-webgl', { alpha: true, antialias: true, premultipliedAlpha: true });
       if (gl) {
         var vs = compileShader(gl, gl.VERTEX_SHADER, VS_SRC);
         var fs = compileShader(gl, gl.FRAGMENT_SHADER, FS_SRC);
@@ -337,7 +359,7 @@ window.OSLive2D = (function () {
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
             // 1x1 placeholder until image loads
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([30, 18, 48, 255]));
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
             U = {
               aPos: gl.getAttribLocation(prog, 'aPos'),
               aUv: gl.getAttribLocation(prog, 'aUv'),
@@ -518,23 +540,20 @@ window.OSLive2D = (function () {
       ctx2d.drawImage(state.img, sx, sy, sw, sh, -dw * 0.5, -dh * 0.5, dw, dh);
       ctx2d.restore();
 
-      // Silhouette overlay if unrevealed
+      // Silhouette overlay clipped strictly to character alpha
       if (state.reveal < 0.99) {
         ctx2d.save();
-        ctx2d.fillStyle = 'rgba(10, 5, 22, ' + ((1 - state.reveal) * 0.92).toFixed(3) + ')';
+        ctx2d.globalCompositeOperation = 'source-atop';
+        ctx2d.fillStyle = 'rgba(10, 5, 22, ' + ((1 - state.reveal) * 0.94).toFixed(3) + ')';
         ctx2d.fillRect(0, 0, w, h);
         ctx2d.restore();
       }
-      // Elemental rim glow
-      var g = ctx2d.createRadialGradient(w * 0.5, h * 0.45, Math.min(w, h) * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
-      g.addColorStop(0, 'rgba(0,0,0,0)');
-      g.addColorStop(1, el.color + (mc >= 2 ? '88' : '44'));
-      ctx2d.fillStyle = g;
-      ctx2d.fillRect(0, 0, w, h);
-
       if (state.flash > 0.01) {
+        ctx2d.save();
+        ctx2d.globalCompositeOperation = 'source-atop';
         ctx2d.fillStyle = 'rgba(255,255,255,' + Math.min(1, state.flash).toFixed(3) + ')';
         ctx2d.fillRect(0, 0, w, h);
+        ctx2d.restore();
       }
     }
 
@@ -561,6 +580,15 @@ window.OSLive2D = (function () {
       if (state.tap > 0) state.tap = Math.max(0, state.tap - dt * 1.65);
       if (state.flash > 0) state.flash = Math.max(0, state.flash - dt * 2.4);
       if (state.glint > 0) state.glint = Math.max(0, state.glint - dt * 1.9);
+
+      if (bgEl) {
+        var bgScale = 1.08 + (state.mode === 'ultimate' ? 0.045 : 0) + state.tap * 0.018;
+        var bgX = (-state.px * 10 + Math.sin(t * 0.55) * 3.5).toFixed(2);
+        var bgY = (-state.py * 8 + Math.cos(t * 0.42) * 2.5).toFixed(2);
+        bgEl.style.transform = 'translate3d(' + bgX + 'px,' + bgY + 'px,0) scale(' + bgScale.toFixed(4) + ')';
+        if (state.reveal < 0.995) bgEl.style.opacity = (0.16 + 0.84 * state.reveal).toFixed(3);
+        else if (bgEl.style.opacity) bgEl.style.opacity = '';
+      }
 
       if (backend === 'webgl') renderWebGL(t);
       else renderCanvas2D(t);
@@ -596,6 +624,7 @@ window.OSLive2D = (function () {
 
     var inst = {
       container: container,
+      bgEl: bgEl,
       canvas: cv,
       backend: backend,
       dead: false,

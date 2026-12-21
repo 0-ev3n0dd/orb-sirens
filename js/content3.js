@@ -14,7 +14,7 @@
   var GALA_HEROES = [
     {
       id: 'solaria', name: 'Solaria', title: 'Ember Sovereign', rarity: 5, el: 'fire',
-      gala: true, featured: true, art: 'assets/heroes/solaria.jpg',
+      gala: true, featured: true, art: 'assets/heroes/solaria.webp',
       hp: 1020, atk: 278, rcv: 46,
       bio: 'A 29-year-old solar empress who rules the Ash-Gold Court with quiet intensity. Her phoenix crest burns brightest when she claims someone worth protecting.',
       skill: {
@@ -33,7 +33,7 @@
     },
     {
       id: 'nereia', name: 'Nereia', title: 'Tidal Sovereign', rarity: 5, el: 'water',
-      gala: true, featured: true, art: 'assets/heroes/nereia.jpg',
+      gala: true, featured: true, art: 'assets/heroes/nereia.webp',
       hp: 1120, atk: 256, rcv: 68,
       bio: 'A 30-year-old oceanic empress whose pearl-lit court drifts beneath the silver moon. Serene on the surface, unstoppable once the tide turns.',
       skill: {
@@ -52,7 +52,7 @@
     },
     {
       id: 'sylvara', name: 'Sylvara', title: 'Verdant Archon', rarity: 5, el: 'wood',
-      gala: true, featured: true, art: 'assets/heroes/sylvara.jpg',
+      gala: true, featured: true, art: 'assets/heroes/sylvara.webp',
       hp: 1080, atk: 264, rcv: 62,
       bio: 'A 28-year-old archon of the ancient World-Tree canopy. She speaks in soft riddles, commands living vines, and never forgets a promise.',
       skill: {
@@ -71,7 +71,7 @@
     },
     {
       id: 'astrea', name: 'Astrea', title: 'Astral Seraphina', rarity: 5, el: 'light',
-      gala: true, featured: true, art: 'assets/heroes/astrea.jpg',
+      gala: true, featured: true, art: 'assets/heroes/astrea.webp',
       hp: 1040, atk: 274, rcv: 70,
       bio: 'A 29-year-old celestial sovereign who charts fate across the Sanctum stars. Coolly radiant in battle, unexpectedly warm when the halos dim.',
       skill: {
@@ -90,7 +90,7 @@
     },
     {
       id: 'vespera', name: 'Vespera', title: 'Eclipse Monarch', rarity: 5, el: 'dark',
-      gala: true, featured: true, art: 'assets/heroes/vespera.jpg',
+      gala: true, featured: true, art: 'assets/heroes/vespera.webp',
       hp: 990, atk: 292, rcv: 42,
       bio: 'A 31-year-old monarch of the crimson eclipse. Velvet-voiced, razor-witted, and fiercely possessive of anyone bold enough to meet her gaze.',
       skill: {

@@ -12,15 +12,15 @@
     { id: 'tsubaki', name: 'Tsubaki', title: 'Crimson Blade Shogun', rarity: 5, el: 'fire', hp: 940, atk: 245, rcv: 30,
       bio: 'A 29-year-old shogun who duels with a smile. She claims the armor is ceremonial; the confidence is not.',
       skill: { name: 'Shogun\'s Verdict', type: 'nuke', mult: 25, cd: 10, desc: 'Deals 25× ATK Fire damage to the target.' },
-      look: { hair: '#b3122a', style: 'pony', eyes: '#ffc13b', skin: '#ffe0cc', outfit: '#1a1a22', acc: 'band' }, art: 'assets/heroes/tsubaki.jpg', featured: true },
+      look: { hair: '#b3122a', style: 'pony', eyes: '#ffc13b', skin: '#ffe0cc', outfit: '#1a1a22', acc: 'band' }, art: 'assets/heroes/tsubaki.webp', featured: true },
     { id: 'hana', name: 'Hana', title: 'Kitsune Priestess', rarity: 5, el: 'wood', hp: 960, atk: 215, rcv: 62,
       bio: 'A 300-year-old fox spirit who looks a sprightly 25. Her blessings are sincere. Her teasing is relentless.',
       skill: { name: 'Foxfire Purification', type: 'change', from: ['jammer', 'poison', 'water'], to: 'wood', cd: 7, desc: 'Jammer, Poison & Water orbs → Wood orbs.' },
-      look: { hair: '#b5541c', style: 'long', eyes: '#3fcf4a', skin: '#ffe6d5', outfit: '#ffffff', acc: 'ears' }, art: 'assets/heroes/hana.jpg', featured: true },
+      look: { hair: '#b5541c', style: 'long', eyes: '#3fcf4a', skin: '#ffe6d5', outfit: '#ffffff', acc: 'ears' }, art: 'assets/heroes/hana.webp', featured: true },
     { id: 'aurelia', name: 'Aurelia', title: 'Celestial Valkyrie', rarity: 5, el: 'light', hp: 920, atk: 235, rcv: 48,
       bio: 'A 27-year-old valkyrie on shore leave from heaven. She escorts heroes to glory, and occasionally to dinner.',
       skill: { name: 'Valkyrie\'s Judgement', type: 'break', mult: 10, cd: 9, desc: 'Breaks all enemy shields & barriers, then deals 10× ATK Light damage.' },
-      look: { hair: '#f2c94c', style: 'long', eyes: '#36a3ff', skin: '#ffe6d5', outfit: '#ffffff', acc: 'halo' }, art: 'assets/heroes/aurelia.jpg', featured: true }
+      look: { hair: '#f2c94c', style: 'long', eyes: '#36a3ff', skin: '#ffe6d5', outfit: '#ffffff', acc: 'halo' }, art: 'assets/heroes/aurelia.webp', featured: true }
   );
 
   // ---- leader skills: el (null = all), atk/hp/rcv multipliers, combo [n, mult], rainbow [colors, mult], time (+sec)
