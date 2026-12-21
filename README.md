@@ -6,6 +6,11 @@ A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
 
+## v2.6.2: Art Style Overhaul pilot redo — closer to the reference style
+
+- **Redrawn 5 Sovereign Gala 5★ portraits:** Solaria, Nereia, Sylvara, Astrea and Vespera were redrawn directly against the reference art: crisp dark ink outlines, simple flat 2-tone cartoon-pinup cel-shading, bolder exaggerated hourglass proportions, clean solid-color outfit shapes with thick simple trim, and simple flat one-color graphic smoke silhouettes on pure black. Each heroine has her own pose, hair and palette. 2:3 full-body, adult and non-explicit.
+- Framing for full-body stages and square thumbnails is unchanged from v2.6.1.
+
 ## v2.6.1: Art Style Overhaul pilot — 5 Sovereign Gala 5★ heroines
 
 - **New full-body art (pilot):** Solaria (Fire), Nereia (Water), Sylvara (Wood), Astrea (Light) and Vespera (Dark) get new 2:3 vertical head-to-toe portraits in a bold cel-shaded ink style with stylized hourglass proportions and a flat graphic elemental aura on a pure black background. All characters are adults; outfits are non-explicit.
