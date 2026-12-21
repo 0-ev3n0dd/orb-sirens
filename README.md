@@ -6,6 +6,12 @@ A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
 
+## v2.7.0: Full 44/44 Heroine Art Style Overhaul
+
+- **All 39 remaining heroines overhauled (44/44 complete):** Every non-Gala heroine across 3★, 4★, and 5★ (core roster, raid exclusives, event exclusives, tower/world-boss exclusives, and Phase 2 additions) has been redrawn in the approved v2.6.2 style — crisp dark ink outlines, clean flat 2-tone cartoon-pinup cel-shading, bold hourglass proportions, distinct full-body standing poses, and flat 1-color 2D graphic elemental smoke silhouettes on pure `#000000` black.
+- **Unified 2:3 vertical assets:** All 44 portraits in `assets/heroes/` are now `560×840` JPEGs with pure black padding so full-body Live2D stages (Status Window, Full-Art Inspect, Summon reveal, Gala showcase) display head-to-boot cleanly while square thumbnails frame the upper body.
+- **Cache-busting:** Bumped asset and script cache-bust queries to `?v=2.7.0`.
+
 ## v2.6.2: Art Style Overhaul pilot redo — closer to the reference style
 
 - **Redrawn 5 Sovereign Gala 5★ portraits:** Solaria, Nereia, Sylvara, Astrea and Vespera were redrawn directly against the reference art: crisp dark ink outlines, simple flat 2-tone cartoon-pinup cel-shading, bolder exaggerated hourglass proportions, clean solid-color outfit shapes with thick simple trim, and simple flat one-color graphic smoke silhouettes on pure black. Each heroine has her own pose, hair and palette. 2:3 full-body, adult and non-explicit.

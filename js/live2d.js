@@ -26,7 +26,7 @@ window.OSLive2D = (function () {
     if (hero && hero.art) {
       var src = hero.art;
       if (window.OS_ART && window.OS_ART.bust) return window.OS_ART.bust(src);
-      if (!/^(data:|blob:)/.test(src) && !/[?&]v=/.test(src)) src += (src.indexOf('?') >= 0 ? '&' : '?') + 'v=' + ((window.OSCore && window.OSCore.VERSION) || '2.6.2');
+      if (!/^(data:|blob:)/.test(src) && !/[?&]v=/.test(src)) src += (src.indexOf('?') >= 0 ? '&' : '?') + 'v=' + ((window.OSCore && window.OSCore.VERSION) || '2.7.0');
       return src;
     }
     if (window.OS_ART && hero) {
