@@ -960,8 +960,8 @@ html.os-offbattle body::after,html.os-offbattle body::before{display:none!import
 .summon-stage.fakeout .stage-glow{background:radial-gradient(circle,rgba(255,255,255,.55),rgba(255,95,162,.35),rgba(127,233,255,.22),transparent 70%)!important}
 
 /* Boss Entrance Cinematic */
-.boss-ent{position:fixed;inset:0;z-index:9400;pointer-events:none;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden;animation:beFade 1.25s ease forwards}
-.boss-ent.fast{animation-duration:.65s}
+.boss-ent{position:fixed;inset:0;z-index:9400;pointer-events:none;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden;opacity:1;transition:opacity .22s ease}
+.boss-ent.out{opacity:0}
 .boss-ent .be-bg{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--c,#ff3b5c) 38%,rgba(14,4,18,.92)),rgba(8,2,14,.94))}
 .boss-ent .be-bar{position:absolute;left:-10%;width:120%;padding:5px 0;background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--c,#ff3b5c) 90%,#ff1e42) 0 14px,#130618 14px 28px);border-top:2px solid #fff8;border-bottom:2px solid #fff8;overflow:hidden;white-space:nowrap;box-shadow:0 0 24px color-mix(in srgb,var(--c,#ff3b5c) 65%,transparent)}
 .boss-ent .be-bar.top{top:18%;transform:rotate(-3deg)}

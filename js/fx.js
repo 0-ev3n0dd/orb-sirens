@@ -616,6 +616,7 @@ window.OSFX = (function () {
     shake(document.getElementById('view-battle'), fast ? 6 : 11);
     impactFlash();
     return new Promise(function (resolve) {
+      setTimeout(function () { d.classList.add('out'); }, Math.max(120, total - 220));
       setTimeout(function () { if (d.parentNode) d.remove(); resolve(); }, total);
     });
   }
