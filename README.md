@@ -6,6 +6,13 @@ A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
 
+## v2.5.1: offline auto battles no longer stop after one defeat
+
+- **Repeat ON keeps farming:** offline auto battles used to end at the first loss (e.g. 15 battles in 1h 43m on Realm floor 25 at a 98% win rate). With Repeat on, a loss now just counts as a loss and the next battle retries the same stage, so the run covers the whole away time (up to the offline cap, Vault runs, Arena tickets and World Boss attempts). Wins and losses are tallied and every win pays its rewards.
+- **Left on a defeat screen:** if Repeat was on and the game was closed on a defeat result, offline auto battles were skipped entirely. They now keep farming.
+- **Climbing with Auto-play (Repeat off):** an uncleared floor left running now keeps progressing offline. Wins advance, a loss retries the same floor, and after 5 losses in a row the run falls back to the last cleared floor and farms it. A single battle with neither Repeat nor Auto-play still just reports its result.
+- **Summary text:** losses are pluralised, and a full farm run no longer ends with "Lost a battle".
+
 ## v2.5.0: AAA Presentation Overhaul — Phase 1 (Live2D-Style Rig & Cinematics)
 
 - **WebGL 2D Mesh-Rigging Engine (`js/live2d.js`):** Real-time 24×24 subdivided mesh deformer (`window.OSLive2D`) with smooth breathing, head tilt, touch/mouse 3D parallax, harmonic hair & cloth wind sway, elemental rim lighting, specular shimmer, eye glint, and silhouette reveal — works on every heroine portrait with mobile-safe WebGL context cleanup and a Canvas2D fallback.

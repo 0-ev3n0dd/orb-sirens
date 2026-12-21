@@ -33,7 +33,8 @@
   function qualifies(r) {
     if (!r || !r.mode) return false;
     if (r.st === 'battle') return !!(r.rep || r.ap);
-    if (r.st === 'result') return !!r.rep && !r.lost;
+    // v2.5.1: Repeat ON keeps farming even if the player left on a defeat screen
+    if (r.st === 'result') return !!r.rep;
     return false;
   }
 
@@ -193,6 +194,26 @@
   }
 
   // ---------------------------------------------------------------- simulation
+  // is this floor/stage not cleared yet (i.e. the run was progressing, not farming)?
+  function uncleared(mode, floor) {
+    var s = S();
+    try {
+      if (mode === 'realm') return floor > s.highest;
+      if (mode === 'abyss') return floor > (s.abyssBest || 0);
+      if (mode === 'tower') return floor > ((s.tower && s.tower.best) || 0);
+      if (mode === 'event') return !window.OSEvents.isCleared(window.OSEvents.current(), floor - 1);
+    } catch (e) { }
+    return false;
+  }
+  function prevCleared(mode, floor) {
+    var s = S();
+    try {
+      if (mode === 'realm') return Math.min(floor - 1, s.highest) || 0;
+      if (mode === 'abyss') return Math.min(floor - 1, s.abyssBest || 0) || 0;
+      if (mode === 'tower') return Math.min(floor - 1, (s.tower && s.tower.best) || 0) || 0;
+    } catch (e) { }
+    return 0;
+  }
   function arenaRefresh() { try { window.OSModes.arenaDay(); } catch (e) { } }
   function dayKey(t) { var d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function simulate(secs, snap) {
@@ -207,6 +228,12 @@
     var t = 0, guard = 0;
     var first = r.st === 'battle';
     var chain = !!r.rep;
+    // v2.5.1: with Repeat OFF but Auto-play ON, a battle left running used to be the only one simulated. If that run
+    // was climbing (an uncleared floor), keep going offline: wins advance, losses retry, and only a losing streak stops it.
+    var climb = !chain && !!r.ap && r.st === 'battle' && uncleared(mode, floor);
+    var climbFloor = floor;
+    var streak = 0, lossesHere = 0, lastWin = 0, fellBack = false;
+    var STREAK_STOP = 5;
     var today = dayKey(Date.now());
     while (guard++ < 5000) {
       if (t + est.dur > secs) break;
@@ -230,18 +257,39 @@
         if (!chain) break;
         continue;
       }
-      if (Math.random() < est.win) {
+      var won = Math.random() < est.win;
+      if (won) {
         res.wins++;
+        if (climb) lastWin = floor;
         rewardWin(mode, floor, est, rw, eff);
-        if (mode === 'abyss') { floor = floor + 1; est = estimate(mode, floor) || est; }
+        streak = 0; lossesHere = 0;
+        if (mode === 'abyss' && (chain || climb)) { floor = floor + 1; est = estimate(mode, floor) || est; }
+        else if (climb && mode === 'realm' && floor < 25) { floor = Math.min(25, floor + 1); est = estimate(mode, floor) || est; }
+        else if (climb && mode === 'tower' && floor < 120 && !C.MODES.tower.canStart(floor + 1)) { floor = floor + 1; est = estimate(mode, floor) || est; }
+        if (climb && floor !== climbFloor) { climbFloor = floor; res.name = est.st.name; }
       } else {
         res.losses++;
         rw.xp += Math.round(est.st.mobs * 8 * Math.pow(1.14, est.st.f - 1) * eff);
-        res.stopped = 'Lost a battle';
-        break;
+        if (chain) {
+          // v2.5.1: Repeat ON = farming. A loss never ends the offline run; the next battle retries the same stage.
+        } else if (climb) {
+          streak++; lossesHere++;
+          if (streak >= STREAK_STOP) {
+            // lost several in a row: fall back to the last floor cleared offline and farm that instead of stopping
+            var back = lastWin || prevCleared(mode, floor);
+            if (back && back !== floor && lossesHere < STREAK_STOP * 2) {
+              floor = back; est = estimate(mode, floor) || est; streak = 0; fellBack = true;
+              res.note = 'Fell back to ' + est.st.name + ' after losses';
+            } else { res.stopped = 'Stopped after ' + streak + ' losses in a row'; break; }
+          }
+          // otherwise retry the same floor
+        } else {
+          res.stopped = 'Lost a battle';
+          break;
+        }
       }
       first = false;
-      if (!chain) break;
+      if (!chain && !climb) break;
     }
     if (res.battles === 0) return null;
     if (rw.xp) C.grantXp(rw.xp);
@@ -261,8 +309,8 @@
     if (rw.wbDmg) parts.push('<span class="rw gems">💥 ' + fmt(rw.wbDmg) + ' boss damage</span>');
     if (rw.arenaPts) parts.push('<span class="rw gems">+' + rw.arenaPts + ' Arena pts</span>');
     if (rw.gear) parts.push('<span class="rw">🎁 ' + rw.gear + ' gear drop' + (rw.gear > 1 ? 's' : '') + (rw.salvaged ? ' (' + rw.salvaged + ' salvaged)' : '') + '</span>');
-    return '<div class="ofl-auto"><b>⚔ Auto battles while you were away</b><p class="hint">' + res.name + ' · ' + res.battles + ' battle' + (res.battles === 1 ? '' : 's') + ' · ' + res.wins + ' win' + (res.wins === 1 ? '' : 's') + (res.losses ? ' · ' + res.losses + ' loss' : '') +
-      ' · ~' + Math.round(res.dur) + 's each · est. win rate ' + Math.round(res.win * 100) + '%' + (res.mode === 'event' && rw.evMult ? ' · event ×' + rw.evMult.toFixed(2) : '') + (res.stopped ? ' · ' + res.stopped : '') + '</p>' +
+    return '<div class="ofl-auto"><b>⚔ Auto battles while you were away</b><p class="hint">' + res.name + ' · ' + res.battles + ' battle' + (res.battles === 1 ? '' : 's') + ' · ' + res.wins + ' win' + (res.wins === 1 ? '' : 's') + (res.losses ? ' · ' + res.losses + ' loss' + (res.losses === 1 ? '' : 'es') : '') +
+      ' · ~' + Math.round(res.dur) + 's each · est. win rate ' + Math.round(res.win * 100) + '%' + (res.mode === 'event' && rw.evMult ? ' · event ×' + rw.evMult.toFixed(2) : '') + (res.note ? ' · ' + res.note : '') + (res.stopped ? ' · ' + res.stopped : '') + '</p>' +
       '<div class="rewards">' + (parts.join('') || '<span class="rw">No rewards</span>') + '</div></div>';
   }
 
