@@ -518,7 +518,7 @@ window.OSFX = (function () {
     document.documentElement.classList.toggle('os-offbattle', !on);
     if (!on && wasShown !== false) {
       clearLayer(stage); clearLayer(btop); clearLayer(boardL);
-      Array.prototype.forEach.call(document.querySelectorAll('body > .cutin2:not(.preview)'), function (d) { if (window.OSLive2D) window.OSLive2D.destroyIn(d); d.remove(); });
+      Array.prototype.forEach.call(document.querySelectorAll('body > .cutin2:not(.preview), body > .boss-ent'), function (d) { if (window.OSLive2D) window.OSLive2D.destroyIn(d); d.remove(); });
       ['view-battle', 'arena', 'boardWrap'].forEach(function (id) { var e = document.getElementById(id); if (e) e.style.transform = ''; });
     }
     wasShown = on;
@@ -587,6 +587,39 @@ window.OSFX = (function () {
     return false;
   }
   // Full-screen AAA anime skill ultimate cut-in. Resolves when the board effect should fire.
+
+  function bossEntrance(bossName, bossTitle, portraitHtml, color, opts) {
+    opts = opts || {};
+    if (!battleShown()) return Promise.resolve();
+    var pref = getCutinMode();
+    if (pref === 'off') return Promise.resolve();
+    var fast = pref === 'fast' || isAutoPlayActive() || Q() < 0.5;
+    var total = fast ? 650 : 1250;
+    Array.prototype.forEach.call(document.querySelectorAll('body > .boss-ent'), function (x) { x.remove(); });
+    var d = document.createElement('div');
+    d.className = 'boss-ent' + (fast ? ' fast' : '');
+    d.style.setProperty('--c', color || '#ff3b5c');
+    var esc = function (s) { return String(s || '').replace(/</g, '&lt;'); };
+    d.innerHTML =
+      '<div class="be-bg"></div>' +
+      '<div class="be-bar top"><span>WARNING // BOSS APPROACHING · WARNING // BOSS APPROACHING · WARNING // BOSS APPROACHING</span></div>' +
+      '<div class="be-core">' +
+        '<div class="be-port">' + (portraitHtml || '') + '</div>' +
+        '<div class="be-text">' +
+          '<em class="be-tag">' + esc(opts.tag || 'WARNING // BOSS APPROACHING') + '</em>' +
+          '<b>' + esc(bossName) + '</b>' +
+          '<small>' + esc(bossTitle || '') + '</small>' +
+        '</div>' +
+      '</div>' +
+      '<div class="be-bar bot"><span>WARNING // BOSS APPROACHING · WARNING // BOSS APPROACHING · WARNING // BOSS APPROACHING</span></div>';
+    document.body.appendChild(d);
+    shake(document.getElementById('view-battle'), fast ? 6 : 11);
+    impactFlash();
+    return new Promise(function (resolve) {
+      setTimeout(function () { if (d.parentNode) d.remove(); resolve(); }, total);
+    });
+  }
+
   function cutIn(host, portraitHtml, name, skill, color, opts) {
     opts = opts || {};
     var preview = !!opts.preview;
@@ -772,7 +805,7 @@ window.OSFX = (function () {
 
   return {
     pattern: pattern, tether: tether, crossShield: crossShield, callout: callout, chainBanner: chainBanner, PLABEL: PLABEL,
-    burst: burst, burstAt: burstAt, ring: ring, flash: flash, star: star, sparks: sparks, shake: shake, hitStop: hitStop, number: number, banner: banner, cutIn: cutIn,
+    burst: burst, burstAt: burstAt, ring: ring, flash: flash, star: star, sparks: sparks, shake: shake, hitStop: hitStop, number: number, banner: banner, cutIn: cutIn, bossEntrance: bossEntrance,
     trail: trail, detonate: detonate, tpa: tpa, rowSweep: rowSweep, wisp: wisp, charge: charge, fever: fever, orbWave: orbWave, nova: nova,
     spell: spell, slash: slash, healFx: healFx, ko: ko, loot: loot, bossAura: bossAura, impactFlash: impactFlash, ambient: ambient,
     summonBloom: summonBloom, stardust: stardust, eggCrack: eggCrack, setQuality: setQuality, selectHtml: selectHtml, injectPanel: injectPanel, getCutinMode: getCutinMode, setCutinMode: setCutinMode,

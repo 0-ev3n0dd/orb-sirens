@@ -257,47 +257,155 @@
   }
   C.gearCard = gearCard; C.gearOwner = gearOwner;
 
-  // ================================================================ summon
-  var banner = 'featured';
+  // ================================================================ summon (v2.6.0 AAA overhaul)
+  var banner = 'gala', bannerFocusIdx = 0;
+  var SPARK_COST = 50;
+  var ELEM_ORDER = ['fire', 'water', 'wood', 'light', 'dark'];
+  function elemFocusEl() {
+    var d = new Date();
+    var dayNum = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+    return ELEM_ORDER[((dayNum % 5) + 5) % 5];
+  }
+  function elemFocusFeat() {
+    var el = elemFocusEl();
+    return D.HEROES.filter(function (h) { return h.rarity === 5 && !h.excl && h.el === el; }).map(function (h) { return h.id; });
+  }
   var BANNERS = {
-    featured: { name: 'Featured: Blades & Blessings', desc: '5★ rate-up: Tsubaki, Hana, Aurelia (70% of 5★ pulls)', feat: ['tsubaki', 'hana', 'aurelia'], bg: 'assets/bg/spire.jpg' },
-    standard: { name: 'Standard Siren Summon', desc: 'All non-featured heroines', feat: [], bg: 'assets/bg/onsen.jpg' }
+    gala: {
+      tab: '♛ Gala',
+      name: 'Sovereign Gala',
+      desc: '6% 5★ rate! Featured: Solaria, Nereia, Sylvara, Astrea, Vespera (70% of 5★ pulls)',
+      feat: ['solaria', 'nereia', 'sylvara', 'astrea', 'vespera'],
+      rate5: 0.06,
+      bg: 'assets/bg/celestial_sanctum.jpg'
+    },
+    featured: {
+      tab: '✦ Featured',
+      name: 'Featured: Blades & Blessings',
+      desc: '5★ rate-up: Tsubaki, Hana, Aurelia (70% of 5★ pulls)',
+      feat: ['tsubaki', 'hana', 'aurelia'],
+      rate5: 0.05,
+      bg: 'assets/bg/spire.jpg'
+    },
+    element: {
+      tab: '◈ Element',
+      name: 'Elemental Focus',
+      desc: 'Rotates daily — 75% 5★ rate-up for today’s featured element!',
+      feat: [],
+      rate5: 0.05,
+      bg: 'assets/bg/shrine.jpg'
+    },
+    standard: {
+      tab: 'Standard',
+      name: 'Standard Siren Summon',
+      desc: 'All non-exclusive standard heroines',
+      feat: [],
+      rate5: 0.05,
+      bg: 'assets/bg/onsen.jpg'
+    }
   };
   var PITY = 50;
+  function bannerInfo(key) {
+    var b = BANNERS[key] || BANNERS.gala;
+    if (key === 'element') {
+      var el = elemFocusEl(), elD = D.EL[el];
+      var feat = elemFocusFeat();
+      var r = D.REALMS[ELEM_ORDER.indexOf(el)] || D.REALMS[0];
+      return {
+        tab: '◈ ' + elD.name,
+        name: 'Elemental Focus: ' + elD.name,
+        desc: 'Today’s focus: ' + elD.name + ' 5★ heroines (75% of 5★ pulls). Rotates daily.',
+        feat: feat,
+        rate5: 0.05,
+        bg: r.bg,
+        el: el
+      };
+    }
+    return b;
+  }
   function poolFor(b, r) {
-    var featured = D.HEROES.filter(function (h) { return h.featured; }).map(function (h) { return h.id; });
-    return D.HEROES.filter(function (h) { return h.rarity === r && !h.excl && (b === 'featured' || featured.indexOf(h.id) < 0); });
+    var exclFeat = D.HEROES.filter(function (h) { return h.featured; }).map(function (h) { return h.id; });
+    if (b === 'gala') return D.HEROES.filter(function (h) { return h.rarity === r && !h.excl; });
+    if (b === 'featured') return D.HEROES.filter(function (h) { return h.rarity === r && !h.excl && !h.gala; });
+    if (b === 'element') return D.HEROES.filter(function (h) { return h.rarity === r && !h.excl; });
+    return D.HEROES.filter(function (h) { return h.rarity === r && !h.excl && exclFeat.indexOf(h.id) < 0; });
   }
   function roll(b, forceMin) {
-    var s = S(), x = Math.random(), r = x < 0.05 ? 5 : x < 0.35 ? 4 : 3;
+    var s = S(), info = bannerInfo(b), r5 = info.rate5 || 0.05;
+    if (!s.pity || typeof s.pity !== 'object') s.pity = { gala: 0, featured: 0, element: 0, standard: 0 };
+    if (typeof s.pity[b] !== 'number') s.pity[b] = 0;
+    var x = Math.random(), r = x < r5 ? 5 : x < r5 + 0.30 ? 4 : 3;
     s.pity[b]++;
     if (s.pity[b] >= PITY) r = 5;
     if (forceMin && r < forceMin) r = forceMin;
     if (r === 5) s.pity[b] = 0;
-    var h;
-    if (r === 5 && b === 'featured' && Math.random() < 0.7) { var f = BANNERS.featured.feat; h = HERO[f[C.rnd(f.length)]]; }
-    else { var pool = poolFor(b, r); h = pool[C.rnd(pool.length)]; }
+    var h, feat = info.feat || [];
+    if (r === 5 && feat.length && Math.random() < (b === 'element' ? 0.75 : 0.70)) {
+      h = HERO[feat[C.rnd(feat.length)]];
+    } else {
+      var pool = poolFor(b, r);
+      if (!pool.length) pool = D.HEROES.filter(function (z) { return z.rarity === r && !z.excl; });
+      h = pool[C.rnd(pool.length)];
+    }
     return h;
+  }
+  function grantHero(id) {
+    var s = S(), h = HERO[id], tag, isNew = false;
+    if (!s.roster[h.id]) {
+      s.roster[h.id] = C.newEntry(h.id); tag = 'NEW!'; isNew = true;
+      var t = C.team(), e = t.indexOf(null); if (e >= 0 && !busy()) t[e] = h.id;
+    } else if (s.roster[h.id].aw < 5) {
+      s.roster[h.id].aw++; tag = 'LIMIT ✦' + s.roster[h.id].aw;
+    } else {
+      var g = 300 * h.rarity * h.rarity; s.gold += g; tag = '+' + fmt(g) + '●';
+    }
+    return { id: h.id, r: h.rarity, tag: tag, isNew: isNew };
   }
   function pull(n) {
     var s = S(), cost = n === 10 ? 450 : 50;
     if (s.gems < cost) { C.toast('Not enough gems ◆'); return; }
     s.gems -= cost; s.pulls += n;
+    s.sparks = (s.sparks | 0) + n;
     var res = [], got4 = false;
     for (var i = 0; i < n; i++) {
-      var h = roll(banner, n === 10 && i === 9 && !got4 ? 4 : 0), tag, isNew = false;
+      var h = roll(banner, n === 10 && i === 9 && !got4 ? 4 : 0);
       if (h.rarity >= 4) got4 = true;
-      if (!s.roster[h.id]) { s.roster[h.id] = C.newEntry(h.id); tag = 'NEW!'; isNew = true; var t = C.team(), e = t.indexOf(null); if (e >= 0 && !busy()) t[e] = h.id; }
-      else if (s.roster[h.id].aw < 5) { s.roster[h.id].aw++; tag = 'LIMIT ✦' + s.roster[h.id].aw; }
-      else { var g = 300 * h.rarity * h.rarity; s.gold += g; tag = '+' + fmt(g) + '●'; }
-      res.push({ id: h.id, r: h.rarity, tag: tag, isNew: isNew });
+      res.push(grantHero(h.id));
     }
     C.save(); C.renderAll(); C.checkAch();
     animatePull(res, n, cost);
   }
+  function openSparkModal() {
+    var s = S(), sp = s.sparks | 0, info = bannerInfo(banner);
+    var choices = (info.feat && info.feat.length ? info.feat : BANNERS.gala.feat).filter(function (id) { return !!HERO[id]; });
+    var html = '<div class="spark-modal"><h3>♛ Spark Exchange</h3>' +
+      '<p class="hint">Trade <b>' + SPARK_COST + ' Sovereign Crests</b> for any featured 5★ heroine. You have <b>' + sp + '</b> Crests.</p>' +
+      '<div class="spark-grid">' + choices.map(function (id) {
+        var h = HERO[id], owned = !!s.roster[id];
+        return '<div class="spark-card" style="--c:' + D.EL[h.el].color + '">' +
+          '<div class="sc-pic">' + ART.portrait(h) + '</div>' +
+          '<div class="sc-info"><b>' + h.name + '</b><small>' + h.title + ' · ' + D.EL[h.el].name + (owned ? ' · Owned' : ' · NEW!') + '</small>' +
+          '<em>' + h.skill.name + '</em></div>' +
+          '<button class="small' + (sp >= SPARK_COST ? '' : ' ghost') + '" data-spark="' + id + '"' + (sp >= SPARK_COST ? '' : ' disabled') + '>Claim (' + SPARK_COST + ')</button>' +
+          '</div>';
+      }).join('') + '</div>' +
+      '<div class="modal-actions"><button id="sparkClose" class="ghost">Close</button></div></div>';
+    C.showModal(html, 'spark');
+    $('#sparkClose').onclick = C.closeModal;
+    on('#modalBody [data-spark]', function (btn) {
+      var id = btn.dataset.spark, st = S();
+      if ((st.sparks | 0) < SPARK_COST || !HERO[id]) return;
+      st.sparks -= SPARK_COST;
+      var r = grantHero(id);
+      C.sfx('fanfare', 5); C.save(); C.renderAll(); C.checkAch();
+      C.closeModal();
+      C.toast('Sparked ' + HERO[id].name + '! (' + r.tag + ')');
+      if (r.isNew && window.OSLive2D) window.OSLive2D.playSummonReveal(HERO[id], { isNew: true });
+    });
+  }
   function animatePull(res, n, cost) {
     var best = Math.max.apply(null, res.map(function (x) { return x.r; }));
-    var fake = best >= 5 && Math.random() < 0.5, shown = fake ? 4 : best;
+    var fake = best >= 5 && Math.random() < 0.6, shown = fake ? 4 : best;
     var sc = FX.q < 0.5 ? 0.55 : 1;
     var beams = ''; for (var k = 0; k < 8; k++) beams += '<i style="--r:' + (k * 45) + 'deg;animation-delay:' + (k * 0.05) + 's"></i>';
     var crack = '<svg class="cracks" viewBox="0 0 100 130" preserveAspectRatio="none"><path class="k1" d="M50 6 L44 30 L57 44 L46 62"/><path class="k2" d="M46 62 L59 80 L47 98 L54 124 M57 44 L75 52 L82 72 M44 30 L27 40 L20 62"/></svg>';
@@ -305,7 +413,8 @@
       '<polygon points="100,22 167,139 33,139" class="c-t"/><polygon points="100,178 33,61 167,61" class="c-t"/>' +
       [0, 60, 120, 180, 240, 300].map(function (a) { var r = a * Math.PI / 180; return '<circle cx="' + (100 + Math.cos(r) * 88).toFixed(1) + '" cy="' + (100 + Math.sin(r) * 88).toFixed(1) + '" r="5" class="c-n"/>'; }).join('') + '</svg>';
     var html = '<div class="summon-stage noclose r' + shown + '"><div class="sum-circle">' + circle + '</div><div class="sum-beams">' + beams + '</div><div class="stage-glow"></div><div class="eggs n' + n + '">' + res.map(function (x, i) {
-      return '<div class="egg-wrap" data-i="' + i + '"><div class="egg e' + (fake && x.r >= 5 ? 4 : x.r) + '" style="animation-delay:' + (i * 0.05) + 's"><i></i>' + crack + '</div><div class="egg-card"></div></div>';
+      var egR = (fake && x.r >= 5 ? 4 : x.r);
+      return '<div class="egg-wrap" data-i="' + i + '"><div class="egg e' + egR + (egR >= 5 ? ' r5-halo' : '') + '" style="animation-delay:' + (i * 0.05) + 's"><i></i>' + crack + '</div><div class="egg-card"></div></div>';
     }).join('') + '</div><div class="modal-actions"><button id="sSkip" class="ghost">Skip ▶▶</button></div></div>';
     C.showModal(html, 'summon');
     var stage = document.querySelector('.summon-stage'), done = false, timers = [];
@@ -349,13 +458,13 @@
     var rs = 1750;
     if (fake) {
       T(1700, function () {
-        stage.classList.remove('r4'); stage.classList.add('r5', 'upgrade');
-        C.$$('.summon-stage .egg.e4').forEach(function (eg, i) { var w = eg.parentNode; if (res[+w.dataset.i].r >= 5) { eg.classList.remove('e4'); eg.classList.add('e5', 'up'); FX.eggCrack(w, 5); } });
-        var e = document.querySelector('.summon-stage .eggs'); if (e) { var b = e.getBoundingClientRect(); FX.summonBloom(b.left + b.width / 2, b.top + b.height / 2, 4); }
-        FX.banner(stage, '<b>!!</b><small>RAINBOW!</small>', 'rainbow', 1100);
-        C.sfx('fanfare', 4);
+        stage.classList.remove('r4'); stage.classList.add('r5', 'upgrade', 'fakeout');
+        C.$$('.summon-stage .egg.e4').forEach(function (eg) { var w = eg.parentNode; if (res[+w.dataset.i].r >= 5) { eg.classList.remove('e4'); eg.classList.add('e5', 'up', 'r5-halo'); FX.eggCrack(w, 5); } });
+        var e = document.querySelector('.summon-stage .eggs'); if (e) { var b = e.getBoundingClientRect(); FX.summonBloom(b.left + b.width / 2, b.top + b.height / 2, 5); }
+        FX.banner(stage, '<b>✦ RAINBOW UPGRADE! ✦</b><small>5★ SOVEREIGN AWAKENS</small>', 'rainbow', 1200);
+        C.sfx('reveal', 5);
       });
-      rs = 2500;
+      rs = 2550;
     }
     var step = n === 10 ? 200 : 450;
     res.forEach(function (x, i) { T(rs + i * step, function () { C.sfx('crack'); reveal(i); }); });
@@ -367,30 +476,86 @@
     if (v == null) { try { v = localStorage.getItem(TRADE_KEY); } catch (e) {} }
     return (v === '100' || v === '1000' || v === 'max') ? v : '10';
   }
+  function destroyBannerRig() {
+    var ba = $('#bannerArt');
+    if (ba && window.OSLive2D) window.OSLive2D.destroyIn(ba);
+  }
+  C.viewHooks.push(function (v) { if (v !== 'summon') destroyBannerRig(); });
+
   function renderSummon() {
-    var s = S(), b = BANNERS[banner];
-    $('#bannerTabs').innerHTML = Object.keys(BANNERS).map(function (k) { return '<button class="pchip' + (k === banner ? ' on' : '') + '" data-b="' + k + '">' + (k === 'featured' ? '✦ Featured' : 'Standard') + '</button>'; }).join('');
-    on('#bannerTabs [data-b]', function (n) { banner = n.dataset.b; renderSummon(); });
-    var feat = b.feat.length ? b.feat : ['kagura', 'ondine', 'lumi', 'lilith'];
-    $('#bannerArt').style.setProperty('--bg', 'url(' + abs(b.bg) + ')');
-    $('#bannerArt').innerHTML = '<div class="bfeat">' + feat.map(function (id) { return '<div class="bf foil5">' + ART.portrait(HERO[id]) + '<span>' + HERO[id].name + '</span></div>'; }).join('') + '</div>' +
-      '<div class="btext"><b>' + b.name + '</b><small>' + b.desc + '</small></div>';
-    $('#pityInfo').innerHTML = 'Rates 3★ 65% · 4★ 30% · 5★ 5% · 10-pull guarantees a 4★+<br><span class="pity">Pity <b>' + s.pity[banner] + '</b>/' + PITY + '</span> <span class="pitybar"><i style="width:' + (s.pity[banner] / PITY * 100) + '%"></i></span> guaranteed 5★ at ' + PITY;
+    var s = S(), b = bannerInfo(banner);
+    if (!s.pity || typeof s.pity !== 'object') s.pity = { gala: 0, featured: 0, element: 0, standard: 0 };
+    if (typeof s.pity[banner] !== 'number') s.pity[banner] = 0;
+    var sp = s.sparks | 0;
+    $('#bannerTabs').innerHTML = Object.keys(BANNERS).map(function (k) {
+      var bi = bannerInfo(k);
+      return '<button class="pchip' + (k === banner ? ' on' : '') + '" data-b="' + k + '">' + bi.tab + '</button>';
+    }).join('');
+    on('#bannerTabs [data-b]', function (n) { banner = n.dataset.b; bannerFocusIdx = 0; C.sfx('click'); renderSummon(); });
+
+    var feat = (b.feat && b.feat.length ? b.feat : ['kagura', 'ondine', 'lumi', 'lilith']).filter(function (id) { return !!HERO[id]; });
+    if (bannerFocusIdx >= feat.length || bannerFocusIdx < 0) bannerFocusIdx = 0;
+    var focusHero = HERO[feat[bannerFocusIdx]] || HERO.solaria;
+    var fCol = D.EL[focusHero.el].color;
+
+    destroyBannerRig();
+    var ba = $('#bannerArt');
+    ba.style.setProperty('--bg', 'url(' + abs(b.bg) + ')');
+    ba.style.setProperty('--c', fCol);
+    ba.innerHTML =
+      '<div class="banner-live">' +
+        '<div class="bl-stage" id="bannerRigStage">' + ART.portrait(focusHero) + '</div>' +
+        '<div class="bl-info">' +
+          '<div class="bl-head"><span class="bl-badge">' + b.name + '</span>' + (focusHero.gala ? '<span class="bl-gala">5★ GALA</span>' : '<span class="bl-gala">5★ RATE UP</span>') + '</div>' +
+          '<h3 class="bl-name">' + elDot(focusHero.el) + focusHero.name + '</h3>' +
+          '<div class="bl-title">' + focusHero.title + '</div>' +
+          '<div class="bl-skill"><b>' + focusHero.skill.name + '</b> · ' + focusHero.skill.desc + '</div>' +
+          '<div class="bl-acts">' +
+            '<button class="small ghost" id="blPrev" aria-label="Previous">◀</button>' +
+            '<button class="small" id="blPreview">✦ Preview Skill</button>' +
+            '<button class="small ghost" id="blNext" aria-label="Next">▶</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="bl-chips">' + feat.map(function (id, idx) {
+        var fh = HERO[id];
+        return '<button class="bl-chip' + (idx === bannerFocusIdx ? ' on' : '') + '" data-fi="' + idx + '" style="--c:' + D.EL[fh.el].color + '">' + ART.portrait(fh) + '<span>' + fh.name + '</span></button>';
+      }).join('') + '</div>' +
+      '<div class="btext"><small>' + b.desc + '</small></div>';
+
+    if (window.OSLive2D && $('#bannerRigStage')) {
+      window.OSLive2D.mount($('#bannerRigStage'), focusHero, { mode: 'status', interactive: true, stars: focusHero.rarity });
+    }
+    if ($('#blPrev')) $('#blPrev').onclick = function () { C.sfx('click'); bannerFocusIdx = (bannerFocusIdx - 1 + feat.length) % feat.length; renderSummon(); };
+    if ($('#blNext')) $('#blNext').onclick = function () { C.sfx('click'); bannerFocusIdx = (bannerFocusIdx + 1) % feat.length; renderSummon(); };
+    if ($('#blPreview')) $('#blPreview').onclick = function () { C.sfx('click'); if (window.OSLive2D) window.OSLive2D.playUltimatePreview(focusHero); };
+    on('#bannerArt .bl-chip', function (btn) { C.sfx('click'); bannerFocusIdx = +btn.dataset.fi; renderSummon(); });
+
+    var r5pct = Math.round((b.rate5 || 0.05) * 100);
+    var r3pct = 100 - 30 - r5pct;
+    var sparkPct = Math.min(100, (sp / SPARK_COST) * 100);
+    $('#pityInfo').innerHTML =
+      'Rates 3★ ' + r3pct + '% · 4★ 30% · 5★ <b>' + r5pct + '%</b> · 10-pull guarantees 4★+<br>' +
+      '<span class="pity">Pity <b>' + s.pity[banner] + '</b>/' + PITY + '</span> <span class="pitybar"><i style="width:' + (s.pity[banner] / PITY * 100) + '%"></i></span> guaranteed 5★ at ' + PITY +
+      '<div class="spark-bar"><span>♛ Sovereign Crests <b>' + sp + '</b>/' + SPARK_COST + '</span>' +
+      '<span class="pitybar spark"><i style="width:' + sparkPct + '%"></i></span>' +
+      '<button id="sparkBtn" class="small' + (sp >= SPARK_COST ? '' : ' ghost') + '">Exchange' + (sp >= SPARK_COST ? ' ★' : '') + '</button></div>';
+    if ($('#sparkBtn')) $('#sparkBtn').onclick = function () { C.sfx('click'); openSparkModal(); };
+
     $('#pull1').disabled = s.gems < 50; $('#pull10').disabled = s.gems < 450;
     var tc = Math.round(500 * Math.pow(1.12, s.highest + s.abyssBest * 0.5));
-    // Gold trade amount selector: amount = ◆ received (multiples of 10). Price per 10 ◆ is fixed (does not grow per purchase).
     var tsel = tradeSel();
     var maxUnits = tc > 0 ? Math.floor(s.gold / tc) : 0;
     var units = tsel === 'max' ? maxUnits : (+tsel) / 10;
     var tcost = tc * units, tamt = 10 * units, canTrade = units > 0 && s.gold >= tcost;
     var ta = $('#tradeAmt');
     if (ta) {
-      C.$$('#tradeAmt .topt').forEach(function (b) {
-        var n = b.dataset.n, u = n === 'max' ? maxUnits : (+n) / 10;
-        b.classList.toggle('on', n === tsel);
-        b.classList.toggle('poor', u < 1 || s.gold < tc * u);
-        b.setAttribute('aria-pressed', n === tsel ? 'true' : 'false');
-        b.onclick = function () { C.sfx('click'); try { localStorage.setItem(TRADE_KEY, n); } catch (e) {} tradeSelCache = n; renderSummon(); };
+      C.$$('#tradeAmt .topt').forEach(function (btn) {
+        var n = btn.dataset.n, u = n === 'max' ? maxUnits : (+n) / 10;
+        btn.classList.toggle('on', n === tsel);
+        btn.classList.toggle('poor', u < 1 || s.gold < tc * u);
+        btn.setAttribute('aria-pressed', n === tsel ? 'true' : 'false');
+        btn.onclick = function () { C.sfx('click'); try { localStorage.setItem(TRADE_KEY, n); } catch (e) {} tradeSelCache = n; renderSummon(); };
       });
     }
     $('#buyGems').textContent = 'Trade ' + fmt(tcost) + ' ● → ' + fmt(tamt) + ' ◆';
@@ -406,7 +571,8 @@
   $('#pull1').onclick = function () { C.sfx('click'); pull(1); };
   $('#pull10').onclick = function () { C.sfx('click'); pull(10); };
   C.view('summon', renderSummon);
-  C.pull = pull; C.setBanner = function (b) { banner = b; };
+  C.pull = pull; C.setBanner = function (b) { banner = b; bannerFocusIdx = 0; };
+  C.openSparkModal = openSparkModal;
 
   // ================================================================ forge
   var forgeFilter = 'all';
@@ -419,7 +585,27 @@
       var sd = D.GEAR.slots[k], ok = s.gold >= cc.gold && s.mats[bm] >= cc.mats;
       return '<button class="craft" data-k="' + k + '"' + (ok ? '' : ' disabled') + '><span class="gico">' + sd.icon + '</span><b>Craft ' + sd.name + '</b><small>' + fmt(cc.gold) + ' ● + ' + cc.mats + ' ' + D.EL[bm].name + '</small></button>';
     }).join('');
-    $('#craftOdds').textContent = 'Crafting odds favour rarer gear: Common 23% · Rare 35% · Epic 26% · Legendary 13% · Mythic 3%. Uses your most plentiful Essence.';
+    $('#craftOdds').innerHTML = 'Crafting odds favour rarer gear: Common 23% · Rare 35% · Epic 26% · Legendary 13% · Mythic 3%. Uses your most plentiful Essence.' +
+      '<div class="mythic-sets">' +
+      ['seraphic', 'astral'].map(function (sk) {
+        var sd = D.SETS && D.SETS[sk]; if (!sd) return '';
+        var elReq = sk === 'seraphic' ? 'light' : 'dark';
+        var gCost = Math.round(cc.gold * 6), mCost = 40, unlocked = s.highest >= 25;
+        var canM = unlocked && s.gold >= gCost && s.mats[elReq] >= mCost;
+        return '<div class="ms-card"><div><b>✦ ' + sd.name + ' (Mythic Set)</b><small>' + sd.desc + '</small></div>' +
+          '<button class="small' + (canM ? '' : ' ghost') + '" data-mset="' + sk + '"' + (canM ? '' : ' disabled') + '>' +
+          (unlocked ? ('Forge · ' + fmt(gCost) + '● + ' + mCost + ' ' + D.EL[elReq].name) : '🔒 Clear Floor 25') + '</button></div>';
+      }).join('') + '</div>';
+    on('#craftOdds [data-mset]', function (btn) {
+      var sk = btn.dataset.mset, elReq = sk === 'seraphic' ? 'light' : 'dark';
+      var c2 = craftCost(), gCost = Math.round(c2.gold * 6), mCost = 40;
+      if (s.highest < 25 || s.gold < gCost || s.mats[elReq] < mCost) return;
+      s.gold -= gCost; s.mats[elReq] -= mCost;
+      var g = C.makeSanctumGear(sk), r = C.addGear(g);
+      C.sfx('fanfare', 5); C.save(); C.renderAll();
+      FX.burstAt(btn, ['#ff4d8d', '#ffd54a', '#ffffff'], 45, { star: true, speed: 5 });
+      C.toast(r.salvaged ? 'Inventory full: salvaged for ' + fmt(r.salvaged) + ' ●' : 'Forged Mythic ' + g.name + '!');
+    });
     on('#craftRow .craft', function (n) {
       var c2 = craftCost(), m = bestMat();
       if (s.gold < c2.gold || s.mats[m] < c2.mats) return;
@@ -592,7 +778,7 @@
     $('#setAutoSk').onchange = function () { s.opts.autoSkills = this.checked; C.save(); };
     $('#setVfx').onchange = function () { FX.setQuality(this.value); C.toast('VFX quality: ' + this.value); };
     $('#setCutin').onchange = function () { s.opts.cutin = this.value; if (FX.setCutinMode) FX.setCutinMode(this.value); C.save(); C.toast('Skill Cut-Ins: ' + this.value); };
-    $('#stats').innerHTML = 'Realm floors ' + s.highest + '/25 · Abyss best ' + s.abyssBest + ' · Best combo ' + s.stats.maxCombo + ' · Wins ' + s.stats.wins + '/' + s.stats.battles +
+    $('#stats').innerHTML = 'Realm floors ' + s.highest + '/' + (C.MAX_REALM || 30) + ' · Abyss best ' + s.abyssBest + ' · Best combo ' + s.stats.maxCombo + ' · Wins ' + s.stats.wins + '/' + s.stats.battles +
       ' · Bosses ' + s.stats.bosses + ' · Orbs ' + fmt(s.stats.orbs) + ' · Skills ' + s.stats.skills + ' · Summons ' + s.pulls + ' · Evolutions ' + s.stats.evos;
   }
   C.view('quests', renderQuests, function () {

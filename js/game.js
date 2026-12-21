@@ -9,7 +9,8 @@
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
   function offCap() { return (12 + (S.upg.offcap || 0)) * 3600; }
-  var VERSION = '2.5.1';
+  var VERSION = '2.6.0';
+  var MAX_REALM = (D.REALMS && D.REALMS.length ? D.REALMS.length * 5 : 30);
   var MODES = {};
   function MM() { return B && MODES[B.mode]; }
   var clouds = {};
@@ -47,7 +48,7 @@
       gear: [], gearSeq: 1,
       presets: [['akane', 'shizuku', 'midori', null, null], [null, null, null, null, null], [null, null, null, null, null]], pi: 0,
       helper: 0, upg: { time: 0, gold: 0, idle: 0, hp: 0, atk: 0, rcv: 0, crit: 0, combo: 0, chain: 0, skill: 0, xp: 0, offcap: 0, offrate: 0, evcur: 0, raidsig: 0, wbmed: 0, towerrw: 0, expspeed: 0, expslot: 0, gem: 0, skyamp: 0, enhpow: 0, fxrate: 0, offdrill: 0 }, pup: { forge: 0, hearth: 0, chrono: 0, archive: 0, dilate: 0, fxplus: 0 },
-      pity: { featured: 0, standard: 0 }, pulls: 0,
+      pity: { gala: 0, featured: 0, element: 0, standard: 0 }, sparks: 0, pulls: 0,
       quests: { day: '', list: [], p: {}, claimed: {} }, ach: {}, vault: { day: '', runs: 0 },
       autoRun: null, opts: { autoRepeat: false, autoSkills: true, cutin: 'full', sort: 'rarity', filter: 'all' },
       stats: { maxCombo: 0, battles: 0, wins: 0, orbs: 0, bosses: 0, skills: 0, evos: 0 },
@@ -87,7 +88,10 @@
     o.totalSouls = Math.max(+o.totalSouls || 0, o.souls || 0);
     if (!o.sup || typeof o.sup !== 'object' || Array.isArray(o.sup)) o.sup = {};
     for (var sk in o.sup) { var sv = Math.floor(+o.sup[sk]); if (!(sv > 0)) delete o.sup[sk]; else o.sup[sk] = Math.min(sv, 50); }
-    o.highest = clamp(o.highest | 0, 0, 25); o.floor = clamp(o.floor | 0, 1, Math.min(25, o.highest + 1));
+    o.highest = clamp(o.highest | 0, 0, MAX_REALM); o.floor = clamp(o.floor | 0, 1, Math.min(MAX_REALM, o.highest + 1));
+    if (!o.pity || typeof o.pity !== 'object') o.pity = { gala: 0, featured: 0, element: 0, standard: 0 };
+    ['gala', 'featured', 'element', 'standard'].forEach(function (bk) { if (typeof o.pity[bk] !== 'number') o.pity[bk] = 0; });
+    o.sparks = Math.max(0, o.sparks | 0);
     return o;
   }
   function migrateV1(o) {
@@ -769,7 +773,7 @@
   // ================================================================ battle
   var B = null;
   var sel = { mode: 'realm', floor: 1 };
-  function realmOf(f) { return D.REALMS[clamp(Math.floor((f - 1) / 5), 0, 4)]; }
+  function realmOf(f) { return D.REALMS[clamp(Math.floor((f - 1) / 5), 0, D.REALMS.length - 1)]; }
   function scaleHp(f) { return 300 * Math.pow(1.24, f - 1); }
   function scaleAtk(f) { return 55 * Math.pow(1.16, f - 1); }
   function mkEnemy(def, f, mult, boss) {
@@ -876,6 +880,11 @@
     $('#retreatBtn').classList.remove('hidden');
     if (CM && CM.onStart) CM.onStart(B);
     renderBattle();
+    var b0 = B.enemies && B.enemies.filter(function (e) { return e.boss; })[0];
+    if (b0 && (B.mode === 'raid' || B.mode === 'wb' || (B.mode === 'abyss' && B.floor % 10 === 0))) {
+      sfx('bossWarn');
+      FX.bossEntrance(b0.name, b0.title || (B.mode === 'wb' ? 'World Boss' : B.mode === 'raid' ? 'Raid Boss' : 'Abyss Milestone'), ART.enemy(b0), D.EL[b0.el].color, { tag: B.mode === 'wb' ? 'WARNING // WORLD BOSS' : B.mode === 'raid' ? 'WARNING // RAID BOSS' : 'WARNING // ABYSS BOSS' });
+    }
     if (CM && CM.intro) CM.intro(B);
   }
   function aliveEnemies() { return B.enemies.filter(function (e) { return e.hp > 0; }); }
@@ -1130,11 +1139,10 @@
   }
   async function bossIntro(e) {
     phase = 'locked'; FX.fever(0);
-    sfx('alarm');
-    var d = FX.banner($('#arena'), '<div class="warn-stripes"></div><small>WARNING · BOSS</small><b>' + e.name + '</b><i>' + e.title + '</i>', 'boss', 2000);
-    FX.shake($('#arena'), 8);
+    sfx('bossWarn');
     FX.bossAura(enemyEl(e), D.EL[e.el].color);
-    await sleep(1700);
+    var tag = B && B.mode === 'abyss' ? 'WARNING // ABYSS BOSS' : 'WARNING // REALM BOSS';
+    await FX.bossEntrance(e.name, e.title || 'Realm Boss', ART.enemy(e), D.EL[e.el].color, { tag: tag });
     if (e.pre) for (var i = 0; i < e.pre.length; i++) {
       var p = e.pre[i];
       if (p.t === 'jam') placeOrbs(JAM, p.n);
@@ -1155,6 +1163,17 @@
     var x = Math.random() * tot;
     for (var i = 0; i < ws.length; i++) { x -= ws[i]; if (x <= 0) return i; }
     return 0;
+  }
+  function makeSanctumGear(setId, slot) {
+    var setKey = (setId && D.SETS && D.SETS[setId]) ? setId : pick(['seraphic', 'astral']);
+    var sl = slot || pick(['weapon', 'armor', 'charm']);
+    var g = makeGear(sl, 4);
+    g.set = setKey;
+    g.main = Math.round(g.main * 1.35);
+    if (g.sub) g.sub.v = Math.round(g.main * 0.45);
+    var sn = D.SANCTUM_SETS && D.SANCTUM_SETS[setKey] && D.SANCTUM_SETS[setKey][sl];
+    g.name = (D.SETS[setKey] ? D.SETS[setKey].name : 'Celestial') + ' ' + (sn || D.GEAR.slots[sl].name);
+    return g;
   }
   function makeGear(slot, rar) {
     var G = D.GEAR, sd = G.slots[slot], R = G.rar[rar];
@@ -1234,7 +1253,7 @@
     if (mode === 'realm') {
       first = B.floor > S.highest;
       if (first) { S.highest = B.floor; gems = B.floor % 5 === 0 ? 60 : 20; }
-      S.floor = Math.min(B.floor + 1, 25, S.highest + 1);
+      S.floor = Math.min(B.floor + 1, MAX_REALM, S.highest + 1);
     } else if (mode === 'abyss') {
       if (B.floor > S.abyssBest) { S.abyssBest = B.floor; gems = B.floor % 5 === 0 ? 40 : 10; first = true; }
       S.abyssSel = B.floor + 1;
@@ -1250,7 +1269,8 @@
     // gear drop
     var gearHtml = '';
     if (B.bossKills || Math.random() < (mode === 'vault' ? 0.7 : 0.35)) {
-      var g = makeGear(pick(['weapon', 'armor', 'charm']), rollRarity(B.bossKills ? 1.2 : 0.2 + Math.min(1, f / 40)));
+      var sanctumDrop = ((mode === 'realm' && B.floor >= 26) || (mode === 'abyss' && B.floor >= 30)) && (B.bossKills ? Math.random() < 0.7 : Math.random() < 0.22);
+      var g = sanctumDrop ? makeSanctumGear() : makeGear(pick(['weapon', 'armor', 'charm']), rollRarity(B.bossKills ? 1.2 : 0.2 + Math.min(1, f / 40)));
       var res = addGear(g), R = D.GEAR.rar[g.rar];
       gearHtml = '<div class="loot" style="--c:' + R.color + '"><span class="gico">' + D.GEAR.slots[g.slot].icon + '</span><div><b>' + g.name + '</b><small>' + R.name + ' ' + D.GEAR.slots[g.slot].name + ' · +' + g.main + '% ' + g.stat.toUpperCase() + (res.salvaged ? ' · inventory full, salvaged +' + fmt(res.salvaged) + '●' : '') + '</small></div></div>';
     }
@@ -1259,7 +1279,7 @@
     S.stats.wins++; track('win', 1);
     save(); renderAll();
     var title = mode === 'abyss' ? 'Abyss depth ' + B.floor + ' cleared!' : mode === 'vault' ? 'Vault raided!' : B.realm.name + ' ' + (((B.floor - 1) % 5) + 1) + '/5 cleared!';
-    var canNext = mode === 'realm' ? B.floor < 25 : mode === 'abyss';
+    var canNext = mode === 'realm' ? B.floor < MAX_REALM : mode === 'abyss';
     var vaultLeft = mode === 'vault' ? 3 - S.vault.runs : 1;
     showModal('<div class="result win"><div class="rbanner">VICTORY</div><h2>' + title + ' ♡</h2>' +
       '<div class="rewards">' + lines.join('') + '<span class="rw xp">+' + fmt(B.xp) + ' XP each</span><span class="rw">Best combo ' + B.best + '</span></div>' + gearHtml +
@@ -1268,7 +1288,7 @@
       '<div id="repeatNote" class="hint"></div>' +
       '<div class="modal-actions">' + (canNext ? '<button id="mNext" class="big">' + (mode === 'abyss' ? 'Dive deeper ▼' : 'Next Floor ▶') + '</button>' : '') +
       '<button id="mReplay" class="ghost"' + (vaultLeft <= 0 ? ' disabled' : '') + '>Replay</button><button id="mClose" class="ghost">Close</button></div></div>');
-    if ($('#mNext')) $('#mNext').onclick = function () { closeModal(); if (mode === 'abyss') { sel.floor = B.floor + 1; startBattle('abyss', sel.floor); } else { S.floor = Math.min(25, B.floor + 1, S.highest + 1); startBattle('realm', S.floor); } };
+    if ($('#mNext')) $('#mNext').onclick = function () { closeModal(); if (mode === 'abyss') { sel.floor = B.floor + 1; startBattle('abyss', sel.floor); } else { S.floor = Math.min(MAX_REALM, B.floor + 1, S.highest + 1); startBattle('realm', S.floor); } };
     $('#mReplay').onclick = function () { closeModal(); if (mode === 'realm') S.floor = B.floor; startBattle(mode, B.floor); };
     $('#mClose').onclick = function () { clearRepeat(); closeModal(); endBattleUI(); };
     if (S.opts.autoRepeat && vaultLeft > 0) {
@@ -1568,10 +1588,10 @@
     var LM = MODES[sel.mode];
     var lab = B && MODES[B.mode] ? MODES[B.mode].label(B.floor).title : B ? (B.mode === 'abyss' ? 'Abyss · Depth ' + B.floor : B.mode === 'vault' ? 'Daily Vault' : B.realm.name + ' · ' + (((B.floor - 1) % 5) + 1) + '/5') : L.title;
     $('#floorLabel').innerHTML = lab + ((B ? B.waves.length && B.waves[B.waves.length - 1][0].boss : L.boss) ? ' <span class="bosstag">BOSS</span>' : '');
-    $('#waveLabel').textContent = B ? 'Wave ' + (B.wave + 1) + '/' + B.waves.length + ' · Turn ' + (B.turn + 1) + (MODES[B.mode] && MODES[B.mode].waveExtra ? MODES[B.mode].waveExtra(B) : '') : LM ? (L.sub || '') : (sel.mode === 'realm' ? 'Cleared ' + S.highest + '/25 floors' : sel.mode === 'abyss' ? 'Best depth ' + S.abyssBest : 'Runs left today: ' + (S.vault.day === today() ? 3 - S.vault.runs : 3));
+    $('#waveLabel').textContent = B ? 'Wave ' + (B.wave + 1) + '/' + B.waves.length + ' · Turn ' + (B.turn + 1) + (MODES[B.mode] && MODES[B.mode].waveExtra ? MODES[B.mode].waveExtra(B) : '') : LM ? (L.sub || '') : (sel.mode === 'realm' ? 'Cleared ' + S.highest + '/' + MAX_REALM + ' floors' : sel.mode === 'abyss' ? 'Best depth ' + S.abyssBest : 'Runs left today: ' + (S.vault.day === today() ? 3 - S.vault.runs : 3));
     var inB = B && !B.over;
     $('#prevFloor').disabled = !!inB || sel.mode === 'vault' || !!LM || (sel.mode === 'realm' ? S.floor <= 1 : sel.floor <= 1);
-    $('#nextFloor').disabled = !!inB || sel.mode === 'vault' || !!LM || (sel.mode === 'realm' ? S.floor >= Math.min(25, S.highest + 1) : sel.floor >= S.abyssBest + 1);
+    $('#nextFloor').disabled = !!inB || sel.mode === 'vault' || !!LM || (sel.mode === 'realm' ? S.floor >= Math.min(MAX_REALM, S.highest + 1) : sel.floor >= S.abyssBest + 1);
     $('#repeatBtn').classList.toggle('on', !!S.opts.autoRepeat);
     $('#repeatBtn').textContent = '⟳ Repeat' + (S.opts.autoRepeat ? ' ON' : '');
     if (!B) {
@@ -1616,7 +1636,7 @@
   $$('#tabs button').forEach(function (b) { b.addEventListener('click', function () { sfx('click'); switchView(b.dataset.view); }); });
   $('#startBtn').onclick = function () { sfx('click'); startBattle(); };
   $('#prevFloor').onclick = function () { if (sel.mode === 'realm') { if (S.floor > 1) S.floor--; } else if (sel.mode === 'abyss' && sel.floor > 1) sel.floor--; sfx('click'); renderBattle(); };
-  $('#nextFloor').onclick = function () { if (sel.mode === 'realm') { if (S.floor < Math.min(25, S.highest + 1)) S.floor++; } else if (sel.mode === 'abyss' && sel.floor < S.abyssBest + 1) sel.floor++; sfx('click'); renderBattle(); };
+  $('#nextFloor').onclick = function () { if (sel.mode === 'realm') { if (S.floor < Math.min(MAX_REALM, S.highest + 1)) S.floor++; } else if (sel.mode === 'abyss' && sel.floor < S.abyssBest + 1) sel.floor++; sfx('click'); renderBattle(); };
   $('#repeatBtn').onclick = function () { S.opts.autoRepeat = !S.opts.autoRepeat; save(); sfx('click'); renderBattle(); toast('Auto-repeat ' + (S.opts.autoRepeat ? 'ON: cleared floors replay automatically' : 'OFF')); };
   $('#retreatBtn').onclick = function () {
     if (!B || (phase !== 'idle' && !B.over)) return;
@@ -1736,7 +1756,7 @@
     save: save, toast: toast, showModal: showModal, closeModal: closeModal, renderAll: renderAll, renderTop: renderTop, switchView: switchView,
     view: function (name, fn, tick) { VIEWS[name] = fn; if (tick) fn.tick = tick; }, get currentView() { return currentView; },
     team: team, heroStats: heroStats, statsFor: statsFor, power: power, capOf: capOf, xpNeed: xpNeed, trainCost: trainCost, leadOf: leadOf, leadDesc: leadDesc, awList: awList,
-    bondNeed: bondNeed, bondLine: bondLine, gainBond: gainBond, gearById: gearById, makeGear: makeGear, rollRarity: rollRarity, addGear: addGear, salvageValue: salvageValue,
+    bondNeed: bondNeed, bondLine: bondLine, gainBond: gainBond, gearById: gearById, makeGear: makeGear, makeSanctumGear: makeSanctumGear, MAX_REALM: MAX_REALM, rollRarity: rollRarity, addGear: addGear, salvageValue: salvageValue,
     goldMult: goldMult, idleRate: idleRate, SU: SU, SUP_MAX: SUP_MAX, soulsGainFor: soulsGainFor, soulMult: soulMult, soulGoldMult: soulGoldMult, soulGainMult: soulGainMult, lifeSouls: lifeSouls, essMult: essMult, xpGainMult: xpGainMult, chronMult: chronMult, upgCapMult: upgCapMult, capBonus: capBonus, offlineAscMult: offlineAscMult, newEntry: newEntry, track: track, claimable: claimable, achValue: achValue, ensureQuests: ensureQuests, updateBadges: updateBadges, checkAch: checkAch,
     startBattle: startBattle, endBattleUI: endBattleUI, helpers: helpers, defaultSave: defaultSave, fixSave: fixSave, migrateV1: migrateV1, SAVE_KEY: SAVE_KEY, OLD_KEY: OLD_KEY, VERSION: VERSION,
     heroModal: null, hooks: [], viewHooks: [], U: U, PU: PU, gemMult: gemMult, modeMult: modeMult, offCap: offCap, helperNow: function () { return curHelper(); }, MODES: MODES,

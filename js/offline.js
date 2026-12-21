@@ -54,7 +54,7 @@
       ehp = mobs * sc(f) + (fi === 5 ? 7 * sc(f) : 0);
       bosses = fi === 5 ? 1 : 0;
       eatk = sa(f) * (fi === 5 ? 1.2 : 1) * 1.6;
-      matEl = mode === 'abyss' ? ATTR[(f - 26 + 500) % 5] : ATTR[clamp(Math.floor((f - 1) / 5), 0, 4)];
+      var rIdx = clamp(Math.floor((f - 1) / 5), 0, D.REALMS.length - 1); matEl = mode === 'abyss' ? ATTR[(f - 26 + 500) % 5] : (D.REALMS[rIdx] ? D.REALMS[rIdx].el : ATTR[rIdx % 5]);
       name = mode === 'abyss' ? 'Abyss depth ' + floor : 'Realm floor ' + floor;
     } else if (mode === 'vault') {
       f = Math.max(3, S().highest); waves = 2; mobs = 4;
@@ -130,7 +130,7 @@
       var gems = 0;
       if (mode === 'realm') {
         if (floor > s.highest) { s.highest = floor; gems = floor % 5 === 0 ? 60 : 20; }
-        s.floor = Math.min(floor + 1, 25, s.highest + 1);
+        s.floor = Math.min(floor + 1, C.MAX_REALM || 30, s.highest + 1);
       } else if (mode === 'abyss') {
         if (floor > s.abyssBest) { s.abyssBest = floor; gems = floor % 5 === 0 ? 40 : 10; }
         s.abyssSel = floor + 1;

@@ -5,12 +5,12 @@
   function S() { return C.S; }
 
   // ---------------------------------------------------------------- gear sets (bonuses applied in game.js gearBonus)
-  D.SETS = {
+  D.SETS = Object.assign(D.SETS || {}, {
     reef: { name: 'Abyssal Siren', bonus: [{ n: 2, s: { hp: 15 } }, { n: 3, s: { atk: 20, rcv: 15 } }], desc: '2pc +15% HP · 3pc +20% ATK, +15% RCV' },
     coliseum: { name: 'Champion\u2019s', bonus: [{ n: 2, s: { atk: 15 } }, { n: 3, s: { atk: 15, crit: 10 } }], desc: '2pc +15% ATK · 3pc +15% ATK, +10% crit' },
     labyrinth: { name: 'Thornweave', bonus: [{ n: 2, s: { rcv: 25 } }, { n: 3, s: { hp: 20, atk: 20 } }], desc: '2pc +25% RCV · 3pc +20% HP, +20% ATK' },
     citadel: { name: 'Eclipse Regalia', bonus: [{ n: 2, s: { atk: 25 } }, { n: 3, s: { atk: 30, hp: 20, crit: 5 } }], desc: '2pc +25% ATK · 3pc +30% ATK, +20% HP, +5% crit' }
-  };
+  });
   var SLOTNAME = { weapon: { reef: 'Trident', coliseum: 'Gladius', labyrinth: 'Longbow', citadel: 'Scythe' }, armor: { reef: 'Pearl Mail', coliseum: 'Arena Plate', labyrinth: 'Vine Corset', citadel: 'Eclipse Gown' }, charm: { reef: 'Siren Shell', coliseum: 'Laurel', labyrinth: 'Fae Locket', citadel: 'Moon Sigil' } };
   function setGear(tierIdx, slot) {
     var T = TIERS[tierIdx], g = C.makeGear(slot, 4);

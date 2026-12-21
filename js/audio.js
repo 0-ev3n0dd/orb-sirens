@@ -68,6 +68,16 @@ window.OSAudio = (function () {
     heal: function (t) { [0, 4, 7, 12].forEach(function (k, i) { tone(note(k + 7), t + i * 0.06, 0.3, 'sine', 0.1); }); },
     hurt: function (t) { tone(220, t, 0.22, 'sawtooth', 0.14, 90); noise(t, 0.15, 0.25, 600, 200, 1, 'lowpass'); },
     cutin: function (t) { noise(t, 0.45, 0.35, 300, 5000, 1.5); tone(400, t + 0.1, 0.35, 'triangle', 0.08, 1200); },
+    bossWarn: function (t) {
+      tone(95, t, 0.55, 'sawtooth', 0.16, 42);
+      noise(t, 0.35, 0.28, 1200, 220, 1.2, 'bandpass');
+      for (var i = 0; i < 2; i++) {
+        tone(520, t + 0.08 + i * 0.26, 0.14, 'sawtooth', 0.11, 380);
+        tone(780, t + 0.08 + i * 0.26, 0.12, 'triangle', 0.07, 520);
+      }
+      tone(140, t + 0.52, 0.45, 'sawtooth', 0.14, 55);
+      noise(t + 0.52, 0.4, 0.22, 3200, 500, 1.5);
+    },
     alarm: function (t) { for (var i = 0; i < 3; i++) { tone(660, t + i * 0.36, 0.16, 'square', 0.1); tone(440, t + i * 0.36 + 0.17, 0.16, 'square', 0.1); } },
     shield: function (t) { tone(300, t, 0.3, 'triangle', 0.12, 600); tone(900, t + 0.05, 0.25, 'sine', 0.06); },
     crack: function (t) { noise(t, 0.12, 0.5, 3000, 1200, 4); noise(t + 0.09, 0.1, 0.35, 2000, 900, 4); },

@@ -6,6 +6,13 @@ A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
 
+## v2.6.0: Phase 2 AAA Content & Summons expansion
+
+- **100% Real Art + 5 New 5★ Sovereign Gala Heroines:** Added bespoke anime portraits for the 5 remaining placeholder heroines (Saffron, Perla, Juniper, Prisma, Morrigan) plus 5 brand-new adult 5★ Sovereign Gala heroines — **Solaria** (Fire), **Nereia** (Water), **Sylvara** (Wood), **Astrea** (Light), and **Vespera** (Dark) — all rigged on the WebGL Live2D engine.
+- **Overhauled Summon Tab & Spark Exchange:** Expanded to 4 banners (**Sovereign Gala** at 6% 5★ rate, **Featured: Blades & Blessings**, rotating daily **Elemental Focus**, and **Standard**), added a live **WebGL Live2D Banner Showcase** with heroine selector chips and Skill Preview, added **Spark Exchange** (earn 1 Sovereign Crest per pull; trade 50 for any featured 5★), and upgraded 5★ rainbow fake-out/halo reveals.
+- **Boss Entrance Cinematics:** Full-screen warning splash with hazard bars, boss portrait zoom, screen shake, and a new synth warning stinger for Realm, Abyss, Raid, and World bosses — strictly scoped to the Battle tab and respecting the Skill Cut-Ins setting.
+- **Realm 6: Celestial Sanctum & 2 Mythic Gear Sets:** Added Floors 26–30 with new Celestial enemies, Floor 30 Boss **Aurelion** (*Celestial Sovereign*), and two new Mythic Gear Sets (**Seraphic Aegis** and **Eclipse Sovereign**) dropping from Realm 6 / deep Abyss and forgeable in the Forge.
+
 ## v2.5.1: offline auto battles no longer stop after one defeat
 
 - **Repeat ON keeps farming:** offline auto battles used to end at the first loss (e.g. 15 battles in 1h 43m on Realm floor 25 at a 98% win rate). With Repeat on, a loss now just counts as a loss and the next battle retries the same stage, so the run covers the whole away time (up to the offline cap, Vault runs, Arena tickets and World Boss attempts). Wins and losses are tallied and every win pays its rewards.
