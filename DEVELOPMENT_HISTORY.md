@@ -1,0 +1,146 @@
+# Orb Sirens — Full Development History & Architecture Guide
+
+> **Live Site:** https://0-ev3n0dd.github.io/orb-sirens/  
+> **Repository:** `0-ev3n0dd/orb-sirens` (`main` branch → GitHub Pages)  
+> **Current Version:** `v2.8.0` (`c6e7a1b`, Dec 21, 2026)  
+> **Total Commits (through v2.8.0):** 38 commits over 13 days (Dec 9 – Dec 21, 2026)
+
+---
+
+## 1. Project Overview & Design Constraints
+
+**Orb Sirens** is a Puzzle & Dragons-style orb-matching ecchi incremental RPG built as a **100% static, zero-build, zero-dependency** web application (plain HTML, CSS, and vanilla JS loaded via `<script>` tags).
+
+### Standing Constraints
+- **Browser-only / zero installs:** Must run directly from GitHub Pages in both desktop Chromium/Helium and mobile browsers (tested at `412×915` phone viewport), including locked-down work laptops that cannot install anything.
+- **No build step or runtime bundler:** All 25 scripts under `js/` load sequentially in `index.html` using global namespaces (`OSCore`, `OS_ART`/`OSArt`, `OSLive2D`, `FX`, etc.) with manual `?v=X.Y.Z` query-string cache-busting.
+- **Content policy:** All characters are **adults**, clothed in stylish/flirty fantasy pinup outfits — **never explicit**.
+- **Persistence:** Client-side `localStorage` under key `orbSirens.save.v2` (with forward-compatible migrations for legacy saves, plus `orbSirens.tradeAmt` for the gem trade selector and pather settings).
+
+---
+
+## 2. Current Codebase & Asset Map (v2.8.0)
+
+Total code footprint: **~9,611 lines** across `index.html`, `css/style.css`, and 25 JS modules.
+
+### Core Files
+| File | Lines | Responsibility |
+| --- | ---: | --- |
+| `index.html` | 169 | App shell, tab bar, modals, versioned CSS + 24 `<script>` tags |
+| `css/style.css` | 1,005 | Mobile-first responsive theme, cards, modals, battle VFX gating (`html.os-offbattle`), 2:3 vertical stage framing, layered cutout + background styling |
+| `js/data.js` | 103 | Core elements, initial heroine definitions, realms/floors, gear & base tables |
+| `js/content.js` | 154 | Expanded v1.0+ heroines, bosses, gear sets, quests, rebirth data |
+| `js/content2.js` | 102 | v2.0–v2.2 heroines (Raid/Event/Tower/World Boss/Skyfall additions) |
+| `js/content3.js` | 158 | v2.6.0 Phase 2 content: 5 Sovereign Gala 5★ heroines (`solaria`, `nereia`, `sylvara`, `astrea`, `vespera`), Realm 6: Celestial Sanctum (Floors 26–30 + Boss Aurelion), 2 Mythic Gear Sets (`Seraphic Aegis`, `Eclipse Sovereign`), Spark/Gala banner config |
+| `js/art.js` | 133 | `OS_ART` / `OSArt`: `heroImgSrc(id)` (`.webp` cutout), `heroBgSrc(id)` (`.jpg` bespoke stage), `portrait(hero)` (layered cutout + bg), `enemy()`, `bust()` cache-busting |
+| `js/audio.js` | 132 | Procedural Web Audio synthesizer (orb ticks, combo chimes, fanfare, boss warning stinger) |
+| `js/live2d.js` | 817 | Custom zero-dependency **WebGL 2D Mesh-Rigging Engine** (`OSLive2D`): 24×24 subdivided mesh deformer, independent `.l2d-bg` parallax backdrop behind transparent premultiplied-alpha WebGL `.l2d-cv` character mesh, breathing, head tilt, hair/cloth wind sway, touch/mouse parallax, elemental rim lighting, eye glint, silhouette reveal, mobile WebGL context budget/cleanup (`WEBGL_lose_context`), Canvas2D fallback |
+| `js/fx.js` | 815 | Layered particle engine, elemental spell VFX, rigged full-screen Skill Ultimates (`FX.cutIn`), Boss Entrance Cinematics (`FX.bossEntrance`), combo/Fever edge glow, gacha animations |
+| `js/orbs.js` | 291 | Match pattern detector (4/5/6-line, Cross, L, T, 3×3, Cluster), Pattern Chains, Skyfall buffs, Effect Orbs (Enhanced, Jammer, Poison, Bomb, Locked, Prism) |
+| `js/game.js` | 1,825 | Core state `S`, save/load/migration, combat loop, orb board drag/swap, damage math, Ascension Rebirth (`S.totalSouls`, Soul Shop `S.sup`, Rebirth Milestones), Summon banners & Spark Exchange (`S.sparks`) |
+| `js/meta.js` | 810 | Heroines box/roster, Team builder, interactive Status Window (`heroModal` with live rigged stage, tap dialogue, Inspect, Preview Skill, Replay Summon), Forge/Gear, Quests, Summon UI |
+| `js/modes.js` | 484 | Adventure Hub, Arena, Login Rewards, Codex, shared mode runner |
+| `js/raids.js` | 281 | Co-op / solo Raid bosses & exclusive drops |
+| `js/worldboss.js` | 170 | Rotating World Bosses & damage tiers |
+| `js/tower.js` | 140 | Endless/tiered Spire Tower |
+| `js/expeditions.js` | 114 | Idle timed expeditions |
+| `js/events.js` | 218 | Rotating limited-time events & event reward multipliers |
+| `js/story.js` | 179 | Visual-novel style story chapters & bond dialogues |
+| `js/offline.js` | 319 | Offline auto-battle simulator & Welcome-Back modal (handles Repeat farming through losses + Auto-play climb retry/fallback) |
+| `js/upgrades.js` | 78 | Permanent & prestige upgrade panels |
+| `js/pather-core.js` | 308 | Beam-search P&D combo solver (pattern-aware + orb-effect-aware) |
+| `js/pather-worker.js` | 8 | Web Worker wrapper for off-thread solving |
+| `js/pather-svg.js` | 156 | SVG overlay layer that stays visible during pointer drag |
+| `js/pather.js` | 522 | Pather UI, settings, worker recovery on mobile freeze, status/debug info |
+| `js/auto.js` | 120 | Auto-play executor driving the solved pather path with speed/instant/loop controls |
+
+### Asset Inventory (151 image files)
+- `assets/heroes/` — **44** transparent `560×840` (2:3) RGBA `.webp` full-body heroine cutouts
+- `assets/hero-bg/` — **44** bespoke `560×840` (2:3) full-bleed `.jpg` fantasy stage backgrounds (1 unique scene per heroine)
+- `assets/bg/` — **12** realm & battle stage `.jpg` backgrounds (including Realm 6 `celestial_sanctum.jpg`)
+- `assets/bosses/` — **6** realm boss `.jpg` portraits (including Floor 30 `aurelion.jpg`)
+- `assets/enemies/` — **22** regular enemy `.jpg` portraits
+- `assets/raids/` — **16** raid boss `.jpg` portraits
+- `assets/worldboss/` — **7** world boss `.jpg` portraits
+
+---
+
+## 3. Chronological Development History
+
+### Era 1: Prototype & Combo Pather Foundation (`v0.1` – `v0.5.1`, Dec 9, 2026)
+- **`8090e12` — `v0.1`:** Initial playable prototype. 6×5 P&D-style orb-matching combat, incremental RPG loop, 15 starter heroines (`akane`, `fern`, `hikari`, `kagura`, `lilith`, `lumi`, `marina`, `midori`, `noire`, `ondine`, `rin`, `sakura`, `shizuku`, `sunny`, `yoru`), basic `index.html` + `css/style.css` + `js/data.js`, `js/art.js`, `js/game.js`.
+- **`7af7704` — `v0.2`:** Added built-in **Combo Pather** (`js/pather-core.js`, `js/pather-worker.js`, `js/pather.js`) — beam-search solver running in a Web Worker with a customizable board path overlay.
+- **`e039dd2` — `v0.3`:** Pather path now stays visible while dragging with live progress/deviation highlighting; added hide-while-drag toggle (default off) and settings v2 migration.
+- **`5affc3b` — `v0.4`:** Replaced canvas overlay with dedicated SVG layer (`js/pather-svg.js`) so the path stays crisp during drag; fixed premature drag termination on `lostpointercapture`; introduced `?v=` cache-busting.
+- **`12b4c60`, `4059fb3`, `d88bc2c` — `v0.5` / `v0.5.1`:** Added `js/auto.js` — **Auto** button executes the solved pather path automatically, with speed/instant/timer settings, continuous Auto-play loop, hotkeys, single-row pather button layout, and cache-bust bump.
+
+### Era 2: AAA Overhaul, Cinematic VFX & Pattern Combat (`v1.0` – `v1.2`, Dec 11–13, 2026)
+- **`0de3d6a`, `505b26c` — `v1.0`:** Major expansion turning the prototype into a full gacha RPG:
+  - 5 Realms with custom backgrounds (`assets/bg/`), 5 Realm Bosses (`assets/bosses/`), 22 enemies (`assets/enemies/`).
+  - Leader skills, Awakenings, Gear/Forge, Evolution, Bond system, Gacha Banners with pity, Daily Quests, and initial Rebirth system.
+  - Procedural Web Audio (`js/audio.js`) and desktop battle fit / compact summon cards.
+- **`7972613` — `v1.1`:** **Cinematic VFX Overhaul** (`js/fx.js`) — layered particle engine, elemental spell effects, skill cut-ins, Fever mode visuals, gacha summoning theatrics, and boss badge fix.
+- **`5cfeec4` — `v1.2`:** **Match Patterns & Pattern Chains** (`js/orbs.js`) — 4/5/6-line, Cross, L-shape, T-shape, 3×3 Box, and Cluster matches with distinct combat bonuses, signature VFX, pather pattern targeting, and in-game Pattern Guide.
+
+### Era 3: Adventure Hub & Endgame Systems (`v2.0` – `v2.2.1`, Dec 14–15, 2026)
+- **`261bd1c`, `f3429b7` — `v2.0`:** Added the **Adventure Hub** (`js/modes.js`) and 7 new endgame/meta systems:
+  - Raids (`js/raids.js`, 16 raid bosses in `assets/raids/`), World Boss (`js/worldboss.js`, 7 world bosses in `assets/worldboss/`), Tower (`js/tower.js`), Expeditions (`js/expeditions.js`), Limited-Time Events (`js/events.js`), Story chapters (`js/story.js`), Arena, Login Calendar, and Heroine Codex.
+- **`526c639`, `d01cc87` — `v2.1`:** Event reward multipliers, expanded upgrade panel (`js/upgrades.js`), and prestige upgrades.
+- **`e20e553`, `34ebfbf`, `67b3621` — `v2.2` / `v2.2.1`:** Skyfall buffs, Effect Orbs (Enhanced, Jammer, Poison, Bomb, Locked), **Prism Orbs**, 5 new heroines (`js/content2.js`), pather awareness of orb effects, and auto-repeat support on Event and Adventure Hub mode results.
+
+### Era 4: Offline Battles, Mobile Freeze Hardening & Economy Polish (`v2.3` – `v2.3.7`, Dec 15–16, 2026)
+- **`8b3f6e1` — `v2.3`:** Added `js/offline.js` — offline auto-battle simulation and Welcome-Back reward modal.
+- **`4a9792f`, `2fbf110` — `v2.3.1`:** Fixed Welcome-Back offline check on reopen, added hidden-tab offline credit, and preserved saved Auto-play flag when no battle is loaded.
+- **`3fa6636` — `v2.3.2`:** Redraw blank orb board and run offline check automatically when a frozen mobile browser tab resumes.
+- **`ddbe1d4` — `v2.3.3`:** Pather worker watchdog — if a solve takes >3s after a mobile freeze killed the worker, automatically respawns a fresh worker and falls back to main-thread solving.
+- **`8e37695` — `v2.3.4`:** Unstick battle phase returning to `idle` and prevent pather/auto loops from halting on transient errors.
+- **`65cbb59` — `v2.3.5`:** Keep pather status line synced after errors, normalize legacy pather flags on load, and add **Copy debug info** button in Pather Settings.
+- **`32f8852` — `v2.3.6`:** Fixed startup crash on saves containing Arena/Tower daily quests that prevented the pather from binding at boot.
+- **`ee98ef5` — `v2.3.7`:** Added `×10 / ×100 / ×1000 / Max` ◆ trade amount selector to `#buyGems` on the Summon screen (`localStorage` key `orbSirens.tradeAmt`).
+
+### Era 5: Ascension Rebirth & Battle VFX Isolation (`v2.4.0` – `v2.4.1`, Dec 18–19, 2026)
+- **`321f373` — `v2.4.0`:** Complete **Ascension Rebirth Overhaul**:
+  - Compounding passive scaled by lifetime Souls (`S.totalSouls`, migrated from `S.souls` so spending Souls never weakens passive stats) × `1.12^rebirths` stats and `1.20^rebirths` gold.
+  - Superlinear Abyss Soul gain (`abyssBest^1.35`).
+  - Permanent 10-upgrade **Soul Shop** (`S.sup`) across Cap Breaks, Combat, Economy & Modes, and Momentum (Inheritance Vault).
+  - 7 retroactive **Rebirth Milestones** (R1–R20, including R3 Realm Quick-Skip to Floor 25 with Abyss unlocked).
+- **`6780745` — `v2.4.1`:** Isolated battle-only VFX (`fx-stage`, new battle-only `btop` canvas layer for loot/cut-in/enrage flashes, `.cutin2` banners, combo/Fever `body::before/after` edge glow, screen shake) to the Battle tab via `html.os-offbattle`, while keeping background Auto-play and Summon animations unaffected.
+
+### Era 6: WebGL Live2D Mesh Rigging & Phase 2 Content (`v2.5.0` – `v2.6.0`, Dec 20–21, 2026)
+- **`2c12a09` — `v2.5.0`:** **Phase 1 AAA Presentation Overhaul**:
+  - Built custom zero-dependency **WebGL 2D Mesh-Rigging Engine** (`js/live2d.js`, `window.OSLive2D`): 24×24 subdivided mesh deformer with breathing, head tilt, touch/mouse parallax, hair/cloth wind sway, elemental rim lighting, eye glint, silhouette reveal, mobile-safe WebGL context cap/cleanup (`WEBGL_lose_context`), and Canvas2D fallback.
+  - **Interactive Status Window Models** (`heroModal` in `js/meta.js`): live rigged stage, tap dialogue bubbles, Full-Art Inspect, Preview Skill, Replay Summon.
+  - **Rigged Full-Screen Skill Ultimates** (`FX.cutIn`) with `Full / Fast / Off` Settings toggle (auto-paced during Auto-play, gated to Battle tab).
+  - **First-Time Character Summon Cinematic** (`OSLive2D.playSummonReveal`) with silhouette tease, elemental flash, rigged entrance, sequential rarity stars, and Skip/Continue.
+- **`ba76c64` — `v2.5.1`:** Fixed `js/offline.js` so offline auto-combat with Repeat ON continues farming through losses across the full away duration (awarding all win rewards), and climbing with Auto-play ON retries losses and falls back to the last cleared floor after 5 consecutive defeats.
+- **`0ed1ea3`, `3a3d1ec`, `86dfa89` — `v2.6.0`:** **Phase 2 AAA Content & Summons Expansion**:
+  - Replaced the 5 remaining SVG placeholder portraits (`saffron`, `perla`, `juniper`, `prisma`, `morrigan`) and added **5 brand-new adult 5★ Sovereign Gala heroines** in `js/content3.js`: **Solaria** (Fire), **Nereia** (Water), **Sylvara** (Wood), **Astrea** (Light), **Vespera** (Dark) — bringing the roster to **44 heroines** with 100% real art.
+  - Overhauled Summon tab: 4 banners (**Sovereign Gala** at 6% 5★ rate, **Featured**, rotating daily **Elemental Focus**, **Standard**), **Live2D Rigged Banner Showcase**, and **50-pull Spark Exchange** (`S.sparks` Sovereign Crests).
+  - **Boss Entrance Cinematics** (`FX.bossEntrance` + synth warning stinger, with CSS opacity and `ART.enemy` `.jpg` rendering fixes).
+  - **Realm 6: Celestial Sanctum** (Floors 26–30, `assets/bg/celestial_sanctum.jpg`, Floor 30 Boss **Aurelion** `assets/bosses/aurelion.jpg`) + 2 Mythic Gear Sets (**Seraphic Aegis**, **Eclipse Sovereign**), keeping Rebirth/R3 backwards-compatible at Floor 25.
+
+### Era 7: Art Style Overhaul & Decoupled Layered Backgrounds (`v2.6.1` – `v2.8.0`, Dec 21, 2026)
+- **`c951bf4` — `v2.6.1` (Pilot 1):** Initial 5-heroine art style overhaul pilot for the 5 Sovereign Gala 5★s in 2:3 vertical (`560×840`) full-body standing format. Updated `js/live2d.js` and `css/style.css` for 2:3 aspect-preserving vertical stages (Status Window, Inspect, Summon Reveal, Gala Showcase) and `object-fit: cover; object-position: 50% 12%` upper-body framing on square thumbnails; added `?v=` cache-busting to hero art URLs.
+- **`5914d7b` — `v2.6.2` (Pilot 2 — Style Locked):** Redrew all 5 Sovereign Gala 5★s directly against the user's reference style: crisp dark ink outlines, clean flat 2-tone Western-anime cartoon-pinup cel-shading, bold exaggerated hourglass proportions, clean solid-color outfit shapes with thick simple trim, distinct poses, and flat 1-color elemental graphic smoke on pure `#000000`. Approved by user.
+- **`8afc61e` — `v2.7.0` (Full 44/44 Style Overhaul):** Redrew all **39 remaining non-Gala heroines** across 3★, 4★, and 5★ in the approved v2.6.2 style while preserving each character's hair, outfit motif, element, and personality, bringing all **44/44** heroines to unified `560×840` (2:3) full-body art.
+- **`c6e7a1b` — `v2.8.0` (Decoupled Cutouts & 44 Bespoke Backgrounds):**
+  - **44/44 Transparent Character Cutouts (`assets/heroes/<id>.webp`):** Stripped pure-black backdrops and flat elemental smoke walls into clean `560×840` RGBA `.webp` cutouts with outline-safe anti-aliased edges; removed legacy `assets/heroes/*.jpg`.
+  - **44/44 Bespoke High-Production Backgrounds (`assets/hero-bg/<id>.jpg`):** Generated one unique `560×840` full-bleed fantasy stage scene per heroine tailored to her title, lore, and element (zero people/text).
+  - **Independent Layered Rendering & Differential Parallax:** `OS_ART` / `OSArt` exposes `heroImgSrc(id)` and `heroBgSrc(id)` separately. `OSLive2D.mount()` renders a dedicated `.l2d-bg` bottom layer (`scale(1.08)` + counter-pointer motion + subtle ambient drift) beneath a transparent premultiplied-alpha WebGL character mesh (`.l2d-cv`), exposing `{ bgEl, canvas }` on the stage instance. All roster/team/banner/codex/story cards layer each cutout cleanly over her bespoke scene.
+
+---
+
+## 4. Technical Notes for Future Development (Animations & Releases)
+
+### Animation-Ready Layer Architecture (`v2.8.0+`)
+Because character models (`assets/heroes/<id>.webp`) and backgrounds (`assets/hero-bg/<id>.jpg`) are now **100% decoupled**:
+- `OSLive2D.mount(container, hero, opts)` returns an instance with `{ bgEl, canvas, destroy, triggerTap, setMode, setReveal, setFlash, setGlint, backend }`.
+- The character canvas (`.l2d-cv`) uses transparent premultiplied-alpha WebGL (`gl.clearColor(0, 0, 0, 0)`), so future upgrades — such as multi-part skeletal/bone rigs, hair/bust/limb physics, eye-blink/lip-sync overlays, attack lunges, or dynamic foreground particle/lighting layers — can animate the character layer freely without distorting or smudging the background.
+- The background layer (`.l2d-bg`) can independently run camera zooms, hit-stop shakes, dramatic color grading, or weather/ember overlays during skills and summon reveals.
+
+### Standard Release Checklist
+1. Bump `VERSION` in `js/game.js`.
+2. Update `?v=X.Y.Z` on `css/style.css` and all `<script>` tags in `index.html`, plus the logo `<small>vX.Y.Z</small>` label.
+3. Update the fallback version string in `js/art.js` and `js/live2d.js`.
+4. Add a changelog entry to `README.md` (and update `DEVELOPMENT_HISTORY.md` for major milestones).
+5. Syntax-check modified JS files (`node --check js/*.js`), commit and push to `main`, and verify live on `https://0-ev3n0dd.github.io/orb-sirens/` at phone viewport (`412×915`) with zero console/page/network errors.
