@@ -152,6 +152,16 @@ Rendering only. Damage, economy and saves are untouched. Still no build step and
 - **Art cleanup:** 16 heroine cutouts had leftover black background patches removed (halos, bows, gaps in hair). All 25 enemy cutouts were re-matted. No character was repainted.
 - **Adding a heroine:** add her painting and background, then a `DATA` entry with joints and arm limits. Without an entry she still appears in showcase scenes through the older mesh deformer. Add a blink cell to the atlas for eyelids.
 
+### Era 10: Guilds, Mythic Tier and Long-Term Progression (`v4.0.0`, Dec 22, 2026)
+- **`js/content4.js`** (data only): Mythic heroines, Realms 7-8, enemies, guild sets, achievements, quests. **`js/ascend.js`** (`OSAscend`): Paragon, Constellations, Relics, Tempering, Season, Mythic Altar, Gauntlet. **`js/guild.js`** (`OSGuild`): everything in the Guild page. **`css/v4.css`** is loaded last.
+- **Dual elements:** `hero.el2`. `buildTeam()` adds `el2`, `sub` (second-strike share) and `reson`. `playTurn()` builds one action per element; `teamInfo()` reports both so the path solver values both colours. Single-element heroines take exactly the old path (verified identical to v2.8 damage).
+- **Permanent bonuses:** push a function to `Core.bonuses` that takes the save and returns percentages (`atk hp rcv crit critd combo boss skill lead dual gold idle xp gem ess mode time`; `time` is hundredths of a second). `XB(key)` in game.js sums and caches them; call `Core.dirty()` after changing one.
+- **Hooks:** `Core.trackers` (every quest event), `Core.winHooks` (every win), `Core.onXp`, `MODES[x].onWave(B)` (awaited before each new wave), `MODES[x].entrance` (boss entrance tag), `Core.peak()` (use for unlocks, so Rebirth never re-locks a feature).
+- **Save:** new fields `guild`, `myth`, `para`, `relics`, `stars`, `season`, `gaunt`, and `roster[id].mst`. Older saves gain them through `fixSave`.
+- **Guild simulation:** `tick()` advances members by elapsed time (14 days at most) from `guild.t`. Weekly state resets on `M.wkey()`, daily on `M.dkey()`. Raid tiers (`rMax`) and dungeon depths (`dUnit`) are fixed ladders; Titan and war scale to measured damage (`stats.dpt`).
+- **Mythic art:** `assets/heroes/m_<base>.webp` are recolours of the base painting and share its rig (`DATA['m_x']` in rig.js) with their own blink cells (44-53; the atlas is now 8x8). `assets/hero-bg/m_*.jpg`, `assets/guild/*.jpg`, `bosses/twilia|genesis`, six enemies and eight backgrounds are composites or regrades of existing art. Bespoke paintings can replace any of them at the same path and size.
+- **CSS note:** `--a` is a registered angle (animated foil). Element pairs use `--e1` and `--e2`.
+
 ---
 
 ## 4. Technical Notes for Future Development (Animations & Releases)

@@ -33,6 +33,7 @@
   function giveHero(id) {
     var s = S(); if (!HERO[id]) return '';
     if (!s.roster[id]) { s.roster[id] = C.newEntry(id); var t = C.team(), e = t.indexOf(null); if (e >= 0 && !(C.B && !C.B.over)) t[e] = id; return 'NEW heroine: ' + HERO[id].name + '!'; }
+    if (s.roster[id].aw >= 5 && HERO[id].mythic) { s.myth.shards += 40; return HERO[id].name + ' (max) → +40 Mythic Shards'; }
     if (s.roster[id].aw < 5) { s.roster[id].aw++; return HERO[id].name + ' Limit ✦' + s.roster[id].aw; }
     s.gold += 50000; return HERO[id].name + ' (max) → +50k ●';
   }
@@ -252,7 +253,7 @@
 
   // ================================================================ hub framework
   var PAGES = [], curPage = null;
-  var ICO = { login: 'login', raids: 'raid', raid: 'raid', event: 'event', events: 'event', worldboss: 'wb', wb: 'wb', tower: 'tower', exp: 'exp', expeditions: 'exp', story: 'story', arena: 'arena', codex: 'codex' };
+  var ICO = { login: 'login', raids: 'raid', raid: 'raid', event: 'event', events: 'event', worldboss: 'wb', wb: 'wb', tower: 'tower', exp: 'exp', expeditions: 'exp', story: 'story', arena: 'arena', codex: 'codex', guild: 'guild', ascend: 'ascend', altar: 'altar', season: 'season', gauntlet: 'gauntlet' };
   function page(id, def) { def.id = id; PAGES.push(def); PAGES.sort(function (a, b) { return (a.order || 50) - (b.order || 50); }); }
   function pageById(id) { return PAGES.filter(function (p) { return p.id === id; })[0]; }
   function open(id) { curPage = id || null; C.switchView('hub'); }
@@ -359,7 +360,7 @@
   function rankOf(p) { var r = RANKS[0]; RANKS.forEach(function (x) { if (p >= x.p) r = x; }); return r; }
   function arenaDay() { var A = S().arena; if (A.day !== dkey()) { A.day = dkey(); A.tix = 5; A.rivals = []; } if (!A.rivals.length) rollRivals(); return A; }
   function rollRivals() {
-    var A = S().arena, R = rng(hash(dkey() + ':' + A.wins + ':' + A.pts)), ids = D.HEROES.filter(function (h) { return h.rarity >= 4; }).map(function (h) { return h.id; });
+    var A = S().arena, R = rng(hash(dkey() + ':' + A.wins + ':' + A.pts)), ids = D.HEROES.filter(function (h) { return h.rarity >= 4 && (!h.mythic || S().highest >= 25); }).map(function (h) { return h.id; });
     A.rivals = [0.8, 1.0, 1.25].map(function (diff, i) {
       var team = []; while (team.length < 3) { var id = ids[Math.floor(R() * ids.length)]; if (team.indexOf(id) < 0) team.push(id); }
       return { name: RIVAL_NAMES[Math.floor(R() * RIVAL_NAMES.length)], team: team, diff: diff, pts: [12, 20, 32][i] };
@@ -415,7 +416,7 @@
   // ================================================================ Codex
   function codexLists() {
     var foes = Object.keys(D.ENEMIES).map(function (k) { return D.ENEMIES[k]; }).concat(Object.keys(D.BOSSES).map(function (k) { return D.BOSSES[k]; }));
-    if (D.RAID_BOSSES) foes = foes.concat(D.RAID_BOSSES); if (D.WORLD_BOSSES) foes = foes.concat(D.WORLD_BOSSES);
+    if (D.RAID_BOSSES) foes = foes.concat(D.RAID_BOSSES); if (D.WORLD_BOSSES) foes = foes.concat(D.WORLD_BOSSES); if (D.GUILD_BOSSES) foes = foes.concat(D.GUILD_BOSSES);
     return { heroes: D.HEROES, foes: foes };
   }
   function codexPct() { var L = codexLists(), s = S(), h = L.heroes.filter(function (x) { return s.roster[x.id]; }).length, f = L.foes.filter(function (x) { return s.codex.seen[x.id]; }).length; return { h: h, f: f, ht: L.heroes.length, ft: L.foes.length, pct: Math.floor((h + f) / (L.heroes.length + L.foes.length) * 100) }; }

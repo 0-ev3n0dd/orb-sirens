@@ -104,11 +104,11 @@ window.OSGL = (function () {
   function setParty(ids, live) {
     var key = ids.join(','); if (setParty.key === key && heroes.length) return; setParty.key = key; var spot = 0;
     heroes = ids.map(function (id, i) { if (!id) return null; var s = SPOT[Math.min(5, spot++)], h = D.HEROES.filter(function (x) { return x.id === id; })[0]; if (!h) return null;
-      return { id: id, i: i, el: h.el, m: rig.model(id, ART.heroImgSrc(h)), A: new RG.Actor(id, i * 7.3 + 1.7), s: s, x: 0, y: 0, k: 1, ox: 0, oy: 0, dash: null, flash: 0, charge: 0, chargeT: 0, trail: [], enter: 0.9 + spot * 0.09, ph: R() * 6 }; });
+      return { id: id, i: i, el: h.el, el2: h.el2 || null, m: rig.model(id, ART.heroImgSrc(h)), A: new RG.Actor(id, i * 7.3 + 1.7), s: s, x: 0, y: 0, k: 1, ox: 0, oy: 0, dash: null, flash: 0, charge: 0, chargeT: 0, trail: [], enter: 0.9 + spot * 0.09, ph: R() * 6 }; });
     layout();
   }
   function layout(snap) {
-    if (!W) return; var hh = H * (W > 560 ? 0.97 : 1.02); if (H < 200 && foes.some(function (f) { return f.boss; })) hh = Math.min(hh, (H * 0.975 - 40) / 0.86); /* keep heads clear of the boss bar */ heroes.forEach(function (h) { if (!h) return; h.x = h.s[0] / 100 * W; h.y = h.s[1] / 100 * H; h.k = hh * h.s[2] / 790; });
+    if (!W) return; var hh = H * (W > 560 ? 0.97 : 1.02); if (foes.some(function (f) { return f.boss; })) hh = Math.min(hh, (H * 0.975 - (innerWidth >= 1000 ? 96 : innerWidth <= 620 ? 40 : 84)) / 0.86); /* keep heads clear of the boss bar */ heroes.forEach(function (h) { if (!h) return; h.x = h.s[0] / 100 * W; h.y = h.s[1] / 100 * H; h.k = hh * h.s[2] / 790; });
     if (snap) foes.forEach(place);
   }
   function place(f) {
@@ -257,7 +257,7 @@ window.OSGL = (function () {
     sys.draw(batch, 0); batch.flush(view, camv, T);
     var order = heroes.filter(Boolean).sort(function (a, b) { return (a.dash || a.cast > 0 ? 9 : a.s[3]) - (b.dash || b.cast > 0 ? 9 : b.s[3]); });
     function hero(h) {
-      var far = 1 - (h.s[2] - 0.67) / 0.23, el = ELC[h.el] || [1, 1, 1], amb2 = [c.amb[0] * (1 - 0.20 * far), c.amb[1] * (1 - 0.20 * far), c.amb[2] * (1 - 0.14 * far)], base = { y: h.y, scale: h.k, view: view, cam: camv, el: el, amb: amb2, key: key, dir: [c.dir[0], c.dir[1], (c.dir[2] + L * 0.55) * (1 - 0.35 * far), h.charge * 0.55 + (h.A.glow || 0) * 0.5] };
+      var far = 1 - (h.s[2] - 0.67) / 0.23, el = ELC[h.el] || [1, 1, 1], amb2 = [c.amb[0] * (1 - 0.20 * far), c.amb[1] * (1 - 0.20 * far), c.amb[2] * (1 - 0.14 * far)], base = { y: h.y, scale: h.k, view: view, cam: camv, el: el, amb: amb2, key: key, dir: [c.dir[0], c.dir[1], (c.dir[2] + L * 0.55) * (1 - 0.35 * far), h.charge * 0.55 + (h.A.glow || 0) * 0.5 + (h.el2 ? 0.16 : 0)] }; if (h.el2) { base.el = ELC[h.el2] || el; base.key = [key[0] * 0.55 + el[0] * 0.8, key[1] * 0.55 + el[1] * 0.8, key[2] * 0.55 + el[2] * 0.8]; }
       if (c.refl && q() >= 0.6 && !h.dash) rig.draw(h.m, h.A, Object.assign({}, base, { x: h.x + h.ox, squashY: -0.55, alpha: c.refl, tint: c.fog.slice(0, 3), tintAmt: 0.35 }));
       h.trail.forEach(function (g) { rig.draw(h.m, g.A, Object.assign({}, base, { x: h.x + g.x, alpha: g.a * 0.55, tint: el, tintAmt: 0.85, additive: 0.9 })); });
       rig.draw(h.m, h.A, Object.assign({}, base, { x: h.x + h.ox, flash: h.flash * 0.42, sheen: 0.10 }));

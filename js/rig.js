@@ -60,6 +60,9 @@ window.OSRig = (function () {
     for (var y = 0; y < GY; y++) for (var x = 0; x < GX; x++) { var a = y * r + x; idx[k++] = a; idx[k++] = a + r; idx[k++] = a + 1; idx[k++] = a + 1; idx[k++] = a + r; idx[k++] = a + r + 1; }
     return idx;
   }
+  // blink atlas cells: painted heroines in id order, then the Mythic forms, who share their base's skeleton
+  Object.keys(DATA).sort().forEach(function (k, i) { DATA[k].cell = i; });
+  ['solaria', 'nereia', 'sylvara', 'astrea', 'vespera', 'kagura', 'yukihime', 'nerissa', 'hana', 'morrigan'].forEach(function (k, i) { DATA['m_' + k] = Object.assign({}, DATA[k], { cell: 44 + i }); });
   var DEF = { j: [280, 140, 280, 190, 285, 305, 280, 390, 210, 220, 170, 295, 200, 350, 355, 220, 390, 295, 380, 360, 240, 785, 320, 785], p: [], b: [0, 0], e: [], l: [0.3, 0.3, 0.3, 0.3] };
   // 10 floats per vertex: position | chest, head, loose, legPin | armL, foreL, armR, foreR
   function build(id) {
@@ -130,7 +133,7 @@ window.OSRig = (function () {
     vec2 uv=vPx/vec2(560.,840.); vec4 t=texture(uTex,uv); 
     if(uBlink.x>.01){ vec2 b=(vPx-uBlink.yz)/vec2(112.,64.);
       if(b.x>.005&&b.x<.995&&b.y>.005&&b.y<.995){ vec4 e=abs(vPx.x-uEye[0].x)<abs(vPx.x-uEye[1].x)?uEye[0]:uEye[1];
-        float lid=e.y-e.w*1.35+e.w*2.75*uBlink.x; vec4 s=texture(uBlinkTex,(uCell+b)/vec2(8.,6.)); float on=uBlink.x>.93?1.:smoothstep(lid+.8,lid-.8,vPx.y);
+        float lid=e.y-e.w*1.35+e.w*2.75*uBlink.x; vec4 s=texture(uBlinkTex,(uCell+b)/vec2(8.,8.)); float on=uBlink.x>.93?1.:smoothstep(lid+.8,lid-.8,vPx.y);
         vec3 pc=s.rgb; t.rgb=mix(t.rgb,pc*t.a,s.a*on);
         if(uBlink.x<.93) t.rgb*=1.-.85*s.a*smoothstep(1.9,.4,abs(vPx.y-lid))*step(abs(vPx.x-e.x),e.z); } }
     if(t.a<.004) discard;
@@ -243,14 +246,14 @@ window.OSRig = (function () {
   // one renderer per GL context
   function Renderer(gl) {
     var pr = compile(gl, VS, FS), U = uniforms(gl, pr, UN), uj = gl.getUniformLocation(pr, 'uJ'), ue = gl.getUniformLocation(pr, 'uEye'), ib = gl.createBuffer(), cache = {}, nz = noise(gl), me = this;
-    var blinkT = texture(gl, 'assets/heroes/blink.webp?v=3.1.1');
+    var blinkT = texture(gl, 'assets/heroes/blink.webp?v=4.0.0');
     me.noise = nz;
     me.model = function (id, src) {
       if (cache[id]) return cache[id];
       var vao = gl.createVertexArray(); gl.bindVertexArray(vao); var vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, build(id), gl.STATIC_DRAW);
       [[0, 2, 0], [1, 4, 8], [2, 4, 24]].forEach(function (a) { gl.enableVertexAttribArray(a[0]); gl.vertexAttribPointer(a[0], a[1], gl.FLOAT, false, 40, a[2]); });
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices(), gl.STATIC_DRAW); gl.bindVertexArray(null);
-      return cache[id] = { vao: vao, tex: texture(gl, src, { pre: true }), R: DATA[id] || DEF, cell: Object.keys(DATA).sort().indexOf(id) };
+      return cache[id] = { vao: vao, tex: texture(gl, src, { pre: true }), R: DATA[id] || DEF, cell: DATA[id] ? DATA[id].cell : -1 };
     };
     var J10 = new Float32Array(20);
     // o: {x,y,scale,rot,flip,squashY,alpha,view:[w,h,ox,oy],cam:[cx,cy,zoom,roll],el,amb,key,dir:[x,y,amt,aura],flash,reveal,dissolve,tint,tintAmt,additive,sheen,noGround}

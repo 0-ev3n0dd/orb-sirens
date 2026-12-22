@@ -9,7 +9,7 @@
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
   function offCap() { return (12 + (S.upg.offcap || 0)) * 3600; }
-  var VERSION = '3.1.1';
+  var VERSION = '4.0.0';
   function ST(fn) { var o = window.OSStage; if (o && o[fn]) { try { return o[fn].apply(o, Array.prototype.slice.call(arguments, 1)); } catch (e) { console.warn('stage', fn, e); } } }
   var MAX_REALM = (D.REALMS && D.REALMS.length ? D.REALMS.length * 5 : 30);
   var MODES = {};
@@ -17,8 +17,8 @@
   var clouds = {};
   var HERO = {}; D.HEROES.forEach(function (h) { HERO[h.id] = h; });
   var BEATS = { fire: 'wood', wood: 'water', water: 'fire', light: 'dark', dark: 'light' };
-  var CAP = { 3: 40, 4: 60, 5: 80, 6: 99 };
-  var EVO = { 3: { gold: 5000, mats: 20 }, 4: { gold: 40000, mats: 60 }, 5: { gold: 250000, mats: 150 } };
+  var CAP = { 3: 40, 4: 60, 5: 80, 6: 99, 7: 130 };
+  var EVO = { 3: { gold: 5000, mats: 20 }, 4: { gold: 40000, mats: 60 }, 5: { gold: 250000, mats: 150 }, 6: { gold: 4000000, mats: 260, shards: 80 } }; // 6 -> 7 is Mythic only
 
   function $(s) { return document.querySelector(s); }
   function $$(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
@@ -40,7 +40,7 @@
 
   // ================================================================ save
   var S;
-  function newEntry(id) { return { lvl: 1, xp: 0, aw: 0, stars: HERO[id].rarity, bond: 1, bondXp: 0, eq: {} }; }
+  function newEntry(id) { return { lvl: 1, xp: 0, aw: 0, stars: HERO[id].rarity, bond: 1, bondXp: 0, mst: 0, eq: {} }; }
   function defaultSave() {
     return {
       v: 2, gold: 0, gems: 300, souls: 0, totalSouls: 0, sup: {}, rebirths: 0, highest: 0, floor: 1, abyssBest: 0, abyssSel: 1,
@@ -63,7 +63,8 @@
       login: { day: '', n: 0, streak: 0, total: 0 },
       arena: { day: '', tix: 5, pts: 0, wins: 0, best: 0, rivals: [] },
       codex: { seen: {}, claimed: {} },
-      titles: {}, title: '', medals: 0, v2seen: true, tut: 0
+      titles: {}, title: '', medals: 0,
+      myth: { shards: 0, pity: 0, dust: 0 }, para: { xp: 0, lvl: 0, pts: {} }, relics: { cores: 0, lvl: {} }, stars: { dust: 0, on: {} }, season: { id: '', xp: 0, got: {} }, gaunt: { week: '', best: 0, runs: 0, day: '', att: 0, claimed: {} }, guild: null, v2seen: true, tut: 0
     };
   }
   function fixSave(o) {
@@ -71,7 +72,7 @@
     if (o.v2seen === undefined) o.v2seen = false;
     if (o.tut === undefined) o.tut = ((o.stats && o.stats.battles > 0) || o.highest > 0) ? 9 : 0; // v3: only brand-new saves see the coach
     for (k in d) if (o[k] === undefined) o[k] = d[k];
-    ['mats', 'upg', 'pup', 'pity', 'opts', 'stats', 'vault', 'quests', 'raid', 'wb', 'tower', 'exp', 'ev', 'story', 'login', 'arena', 'codex'].forEach(function (g) { if (!o[g] || typeof o[g] !== 'object') o[g] = JSON.parse(JSON.stringify(d[g])); for (var k2 in d[g]) if (o[g][k2] === undefined) o[g][k2] = d[g][k2]; });
+    ['mats', 'upg', 'pup', 'pity', 'opts', 'stats', 'vault', 'quests', 'raid', 'wb', 'tower', 'exp', 'ev', 'story', 'login', 'arena', 'codex', 'myth', 'para', 'relics', 'stars', 'season', 'gaunt'].forEach(function (g) { if (!o[g] || typeof o[g] !== 'object') o[g] = JSON.parse(JSON.stringify(d[g])); for (var k2 in d[g]) if (o[g][k2] === undefined) o[g][k2] = d[g][k2]; });
     Object.keys(o.roster).forEach(function (id) {
       if (!HERO[id]) { delete o.roster[id]; return; }
       var e = o.roster[id], ne = newEntry(id);
@@ -128,6 +129,7 @@
     return fixSave(defaultSave());
   }
   function save() {
+    xbCache = null;
     if (window.__osNoSave) return;
     if (window.OSOffline) { try { OSOffline.snapshot(); } catch (e) { } }
     S.last = Date.now();
@@ -162,25 +164,27 @@
     var r = s.rebirths | 0, sv = s.sup && typeof s.sup === 'object' ? +s.sup.soulHarv : 0; sv = sv > 0 ? Math.min(Math.floor(sv), 10) : 0;
     return Math.max(1, Math.floor(base * Math.pow(1.18, sv) * (r >= 5 ? 1.15 : 1) * (r >= 12 ? 1.5 : 1)));
   }
-  function xpGainMult() { return (1 + 0.15 * SU('astralMint')) * (RB() >= 2 ? 1.25 : 1); }
-  function essMult() { return (1 + 0.15 * SU('astralMint')) * (RB() >= 8 ? 1.25 : 1); }
+  function xpGainMult() { return (1 + XB('xp') / 100) * (1 + 0.15 * SU('astralMint')) * (RB() >= 2 ? 1.25 : 1); }
+  function essMult() { return (1 + XB('ess') / 100) * (1 + 0.15 * SU('astralMint')) * (RB() >= 8 ? 1.25 : 1); }
   function bondMult() { return essMult(); }
   function chronMult() { return (1 + 0.2 * SU('chronicle')) * (RB() >= 5 ? 1.10 : 1); }
   function offlineAscMult() { return RB() >= 12 ? 1.5 : 1; }
   function comboAmpMult() { return Math.pow(1.10, SU('comboAmp')); }
-  function skillPowMult() { return 1 + 0.15 * SU('skillRes'); }
+  function comboX() { return comboAmpMult() * (1 + XB('combo') / 100); }
+  function critX() { return 1.5 * comboAmpMult() * (1 + XB('critd') / 100); }
+  function skillPowMult() { return (1 + 0.15 * SU('skillRes')) * (1 + XB('skill') / 100); }
   function skillStartBonus() { return SU('skillRes') + (RB() >= 5 ? 2 : 0); }
-  function leadAmpMult() { return 1 + 0.08 * SU('leadAmp'); }
+  function leadAmpMult() { return 1 + 0.08 * SU('leadAmp') + XB('lead') / 100; }
   function gearAscMult() { return 1 + 0.12 * SU('gearAscend'); }
   function U(k) { return (S && S.upg && S.upg[k]) || 0; }
   function PU(k) { return (S && S.pup && S.pup[k]) || 0; }
-  function gemMult() { return (1 + 0.03 * U('gem')) * (1 + 0.15 * SU('astralMint')); }
+  function gemMult() { return (1 + XB('gem') / 100) * (1 + 0.03 * U('gem')) * (1 + 0.15 * SU('astralMint')); }
   function modeMult(kind) {
     var u = kind === 'ev' ? 0.04 * U('evcur') : kind === 'raid' ? 0.04 * U('raidsig') : kind === 'wb' ? 0.04 * U('wbmed') : kind === 'tower' ? 0.05 * U('towerrw') : 0;
-    return (1 + u) * (1 + 0.1 * PU('archive')) * chronMult();
+    return (1 + u) * (1 + 0.1 * PU('archive')) * chronMult() * (1 + XB('mode') / 100);
   }
-  function goldMult() { return (1 + 0.25 * S.upg.gold) * soulGoldMult() * (1 + 0.5 * PU('hearth')); }
-  function idleRate() { return (0.3 + S.highest * 0.4 + S.abyssBest * 0.6) * (1 + 0.5 * S.upg.idle) * goldMult(); }
+  function goldMult() { return (1 + 0.25 * S.upg.gold) * soulGoldMult() * (1 + 0.5 * PU('hearth')) * (1 + XB('gold') / 100); }
+  function idleRate() { return (0.3 + S.highest * 0.4 + S.abyssBest * 0.6) * (1 + 0.5 * S.upg.idle) * (1 + XB('idle') / 100) * goldMult(); }
   function bondNeed(r) { return 3 + r * 2; }
   function gearById(gid) { for (var i = 0; i < S.gear.length; i++) if (S.gear[i].id === gid) return S.gear[i]; return null; }
   function awList(id, e) { var h = HERO[id]; e = e || S.roster[id]; return h.aw.slice(0, Math.min(h.aw.length, 1 + (e.aw || 0))); }
@@ -189,19 +193,28 @@
     var b = { atk: 0, hp: 0, rcv: 0, crit: 0 };
     if (!e.eq) return b;
     var sets = {};
-    for (var s in e.eq) { var g = gearById(e.eq[s]); if (!g) continue; b[g.stat] += g.main; if (g.sub) b[g.sub.k] += g.sub.v; b.crit += g.crit || 0; if (g.set) sets[g.set] = (sets[g.set] || 0) + 1; }
+    for (var s in e.eq) { var g = gearById(e.eq[s]); if (!g) continue; var gm = 1 + 0.08 * (g.plus || 0); b[g.stat] += g.main * gm; if (g.sub) b[g.sub.k] += g.sub.v * gm; b.crit += g.crit || 0; if (g.set) sets[g.set] = (sets[g.set] || 0) + 1; }
     if (D.SETS) for (var k in sets) { var sd = D.SETS[k]; if (sd) sd.bonus.forEach(function (bn) { if (sets[k] >= bn.n) for (var st in bn.s) b[st] += bn.s[st]; }); }
     return b;
   }
+  // v4: every long-term system (guild tech, paragon, constellations, relics) reports percentages here through Core.bonuses
+  var bonusFns = [], xbCache = null, winHooks = [], trackers = [];
+  function XB(k) {
+    if (!S) return 0;
+    if (!xbCache) { xbCache = {}; bonusFns.forEach(function (f) { try { var o = f(S) || {}; for (var q in o) xbCache[q] = (xbCache[q] || 0) + (+o[q] || 0); } catch (e) { console.warn('bonus', e); } }); }
+    return xbCache[k] || 0;
+  }
+  function masteryNeed(l) { return 4 + l * 2; }
+  function masteryLvl(e) { var x = (e && e.mst) || 0, l = 0; while (l < 50 && x >= masteryNeed(l)) { x -= masteryNeed(l); l++; } return { l: l, x: x, need: masteryNeed(l) }; }
   function statsFor(id, e) {
     var d = HERO[id];
     var lm = 1 + 0.1 * (e.lvl - 1), am = 1 + 0.15 * (e.aw || 0), em = Math.pow(1.25, (e.stars || d.rarity) - d.rarity), bm = 1 + 0.02 * ((e.bond || 1) - 1);
-    var g = gearBonus(e), m = lm * am * em * bm * soulMult() * (1 + 0.1 * PU('forge'));
+    var g = gearBonus(e), m = lm * am * em * bm * soulMult() * (1 + 0.1 * PU('forge')) * (1 + 0.01 * masteryLvl(e).l);
     return {
-      hp: Math.round(d.hp * m * (1 + g.hp / 100) * (1 + 0.1 * S.upg.hp)),
-      atk: Math.round(d.atk * m * (1 + g.atk / 100) * (1 + 0.05 * U('atk'))),
-      rcv: Math.round(d.rcv * m * (1 + g.rcv / 100) * (1 + 0.08 * U('rcv'))),
-      crit: 0.08 + g.crit / 100 + 0.01 * U('crit')
+      hp: Math.round(d.hp * m * (1 + g.hp / 100) * (1 + 0.1 * S.upg.hp) * (1 + XB('hp') / 100)),
+      atk: Math.round(d.atk * m * (1 + g.atk / 100) * (1 + 0.05 * U('atk')) * (1 + XB('atk') / 100)),
+      rcv: Math.round(d.rcv * m * (1 + g.rcv / 100) * (1 + 0.08 * U('rcv')) * (1 + XB('rcv') / 100)),
+      crit: 0.08 + g.crit / 100 + 0.01 * U('crit') + XB('crit') / 100
     };
   }
   function heroStats(id) { return statsFor(id, S.roster[id]); }
@@ -210,10 +223,10 @@
   function leadOf(id, e) {
     var d = HERO[id], L = d.lead, up = (1 + 0.15 * (((e && e.stars) || d.rarity) - d.rarity)) * leadAmpMult();
     function b(v) { return v ? 1 + (v - 1) * up : 1; }
-    return { name: L.name, el: L.el, atk: b(L.atk), hp: b(L.hp), rcv: b(L.rcv), combo: L.combo ? [L.combo[0], b(L.combo[1])] : null, rainbow: L.rainbow ? [L.rainbow[0], b(L.rainbow[1])] : null, time: (L.time || 0) * up, sky: L.sky || null, skyfx: L.skyfx || null, cut: L.cut || 0 };
+    return { name: L.name, el: L.el, el2: L.el2 || null, atk: b(L.atk), hp: b(L.hp), rcv: b(L.rcv), combo: L.combo ? [L.combo[0], b(L.combo[1])] : null, rainbow: L.rainbow ? [L.rainbow[0], b(L.rainbow[1])] : null, time: (L.time || 0) * up, sky: L.sky || null, skyfx: L.skyfx || null, cut: L.cut || 0 };
   }
   function leadDesc(id, e) {
-    var L = leadOf(id, e), parts = [], who = L.el ? D.EL[L.el].name : 'All';
+    var L = leadOf(id, e), parts = [], who = L.el ? D.EL[L.el].name + (L.el2 ? ' & ' + D.EL[L.el2].name : '') : 'All';
     var st = [];
     if (L.atk > 1) st.push('ATK ×' + L.atk.toFixed(2).replace(/\.?0+$/, ''));
     if (L.hp > 1) st.push('HP ×' + L.hp.toFixed(2).replace(/\.?0+$/, ''));
@@ -237,13 +250,13 @@
   var FRIEND_NAMES = ['Yuki_P', 'RaidMommy', 'ComboKing', 'Sakuya77', 'OrbWhisperer', 'NekoTamer', 'SkyfallSam', 'Hoshi', 'LilithSimp', 'TPA_Tanaka', 'KitsuneFan', 'Valkyr'];
   function helpers() {
     var seed = Math.floor(Date.now() / 3600000), out = [], used = {};
-    var pool = D.HEROES.filter(function (h) { return h.rarity >= 4; });
+    var pool = D.HEROES.filter(function (h) { return h.rarity >= 4 && (!h.mythic || S.highest >= 20); });
     var s = seed;
     function r(n) { s = (s * 9301 + 49297) % 233280; return Math.floor(s / 233280 * n); }
     for (var i = 0; i < 3; i++) {
       var h; do { h = pool[r(pool.length)]; } while (used[h.id] && Object.keys(used).length < pool.length);
       used[h.id] = 1;
-      var st = Math.min(6, h.rarity + (S.highest >= 15 ? 1 : 0));
+      var st = h.mythic ? 6 : Math.min(6, h.rarity + (S.highest >= 15 ? 1 : 0));
       var lvl = Math.min(CAP[st], 5 + S.highest * 3 + S.abyssBest * 2);
       out.push({ id: h.id, owner: FRIEND_NAMES[(seed + i * 5) % FRIEND_NAMES.length], e: { lvl: lvl, aw: 2 + r(3), stars: st, bond: 1, eq: {} } });
     }
@@ -505,7 +518,7 @@
         if (g.rows && g.pat !== 'line6') { var rc = {}; g.cells.forEach(function (p) { rc[p[0]] = (rc[p[0]] || 0) + 1; }); for (var rk in rc) if (rc[rk] === COLS) FX.rowSweep(cellClient(+rk, 0).y, bR.left, bR.right, elName, cw); }
         if (B) {
           if (elName === 'heal') FX.wisp(ctr, $('#hpbar'), 'heal', 60);
-          else B.team.forEach(function (h, k) { if (h && h.el === elName) FX.wisp(ctr, document.querySelector('#teamRow .tslot[data-i="' + k + '"]'), elName, 40 + k * 50); });
+          else B.team.forEach(function (h, k) { if (h && (h.el === elName || h.el2 === elName)) FX.wisp(ctr, document.querySelector('#teamRow .tslot[data-i="' + k + '"]'), elName, 40 + k * 50); });
         }
         // ---- effect orbs cleared in this match
         fxCells.forEach(function (x) { OB.vfxClear(x[1], cellClient(x[0][0], x[0][1]), cw, elName); });
@@ -558,14 +571,17 @@
   // v3: running per-heroine damage totals while the board resolves (leader and chain multipliers land at the end, as in the damage step)
   function liveTally(combos, TF, n) {
     if (!B || B.over || !window.OSStage) return;
-    var cm = (1 + (0.25 + 0.01 * U('combo')) * Math.max(0, n - 1)) * comboAmpMult();
+    var cm = (1 + (0.25 + 0.01 * U('combo')) * Math.max(0, n - 1)) * comboX();
     var out = B.team.map(function (h) {
       if (!h) return 0;
-      var base = 0, cross = 0;
-      combos.forEach(function (c) { if (c.t !== h.el) return; var bv = 1 + 0.25 * (c.n - 3); if (c.pat) { if (c.pat === 'cross') cross++; else bv *= PAT_INFO[c.pat].m; } if (c.n === 4) bv *= Math.pow(1.5, h.tpa); base += bv; });
-      base += (TF.blast[h.el] || 0) * FXK.blast;
-      return base ? h.atk * base * Math.pow(2.5, cross) * cm * (1 + Math.min(FXK.enhCap, enhPer() * (TF.enh[h.el] || 0))) : 0;
+      return one(h, h.el, 1) + (h.el2 ? one(h, h.el2, h.sub) : 0);
     });
+    function one(h, ael, w) {
+      var base = 0, cross = 0;
+      combos.forEach(function (c) { if (c.t !== ael) return; var bv = 1 + 0.25 * (c.n - 3); if (c.pat) { if (c.pat === 'cross') cross++; else bv *= PAT_INFO[c.pat].m; } if (c.n === 4) bv *= Math.pow(1.5, h.tpa); base += bv; });
+      base += (TF.blast[ael] || 0) * FXK.blast;
+      return base ? h.atk * w * base * Math.pow(2.5, cross) * cm * (1 + Math.min(FXK.enhCap, enhPer() * (TF.enh[ael] || 0))) : 0;
+    }
     ST('tally', out);
   }
   function comboPop(x, y, n) {
@@ -906,6 +922,9 @@
     return { waves: waves, realm: realm, el: realm.el };
   }
   function battleFloorValue() { return sel.mode === 'abyss' ? 25 + sel.floor : sel.mode === 'vault' ? Math.max(3, S.highest) : sel.floor; }
+  // Mythic heroines strike once per element. Second strike 60% (7 star 85%), +10% per Twin Soul awakening.
+  function subPow(e, aw) { return (((e && e.stars) || 6) >= 7 ? 0.85 : 0.6) + 0.1 * awCount(aw || [], 'dual') + XB('dual') / 100; }
+  function resonance(e) { return ((e && e.stars) || 6) >= 7 ? 1.75 : 1.4; } // both elements matched in one turn
   function buildTeam() {
     var t = team(), h = curHelper(), leaders = [];
     if (t[0]) leaders.push(leadOf(t[0], S.roster[t[0]]));
@@ -914,20 +933,20 @@
     t.forEach(function (id, i) { if (id) members.push({ id: id, e: S.roster[id], slot: i, helper: false }); });
     if (h) members.push({ id: h.id, e: h.e, slot: 5, helper: true, owner: h.owner });
     var allAw = [], rowAw = { fire: 0, water: 0, wood: 0, light: 0, dark: 0 }, out = [], time = 0;
-    members.forEach(function (m) { var l = awList(m.id, m.e); m.aw = l; allAw = allAw.concat(l); rowAw[HERO[m.id].el] += awCount(l, 'row'); });
+    members.forEach(function (m) { var l = awList(m.id, m.e); m.aw = l; allAw = allAw.concat(l); rowAw[HERO[m.id].el] += awCount(l, 'row'); if (HERO[m.id].el2) rowAw[HERO[m.id].el2] += awCount(l, 'row'); });
     leaders.forEach(function (L) { time += L.time; });
     var sb = awCount(allAw, 'sb');
     members.forEach(function (m) {
       var d = HERO[m.id], st = statsFor(m.id, m.e), atk = st.atk, hp = st.hp, rcv = st.rcv;
-      leaders.forEach(function (L) { if (!L.el || L.el === d.el) { atk *= L.atk; hp *= L.hp; rcv *= L.rcv; } });
-      out[m.slot] = { id: m.id, el: d.el, atk: Math.round(atk), hp: Math.round(hp), rcv: Math.round(rcv), crit: st.crit, cd: Math.max(0, Math.ceil(d.skill.cd / 2) - sb - U('skill') - skillStartBonus()), slot: m.slot, helper: m.helper, owner: m.owner,
+      leaders.forEach(function (L) { if (!L.el || L.el === d.el || L.el === d.el2 || (L.el2 && (L.el2 === d.el || L.el2 === d.el2))) { atk *= L.atk; hp *= L.hp; rcv *= L.rcv; } });
+      out[m.slot] = { id: m.id, el: d.el, el2: d.el2 || null, sub: d.el2 ? subPow(m.e, m.aw) : 0, reson: d.el2 ? resonance(m.e) : 1, atk: Math.round(atk), hp: Math.round(hp), rcv: Math.round(rcv), crit: st.crit, cd: Math.max(0, Math.ceil(d.skill.cd / 2) - sb - U('skill') - skillStartBonus()), slot: m.slot, helper: m.helper, owner: m.owner,
         tpa: awCount(m.aw, 'tpa'), c7: awCount(m.aw, 'combo7'), aw: m.aw };
     });
     for (var i = 0; i < 6; i++) if (!out[i]) out[i] = null;
     return { team: out, leaders: leaders, rowAw: rowAw, te: awCount(allAw, 'te') * 0.5 + time, autoHeal: awCount(allAw, 'heal') };
   }
   function moveTime() {
-    var base = 4.5 + 0.3 * S.upg.time + 0.2 * PU('chrono');
+    var base = XB('time') / 100 + 4.5 + 0.3 * S.upg.time + 0.2 * PU('chrono');
     if (B && !B.over) { var mm = MODES[B.mode], tt = base + B.timeBonus; return mm && mm.moveTime ? mm.moveTime(tt, B) : tt; }
     if (!S) return base;
     try { return base + buildTeam().te; } catch (e) { return base; }
@@ -957,9 +976,9 @@
     if (CM && CM.onStart) CM.onStart(B);
     renderBattle();
     var b0 = B.enemies && B.enemies.filter(function (e) { return e.boss; })[0];
-    if (b0 && (B.mode === 'raid' || B.mode === 'wb' || (B.mode === 'abyss' && B.floor % 10 === 0))) {
+    if (b0 && (B.mode === 'raid' || B.mode === 'wb' || (CM && CM.entrance) || (B.mode === 'abyss' && B.floor % 10 === 0))) {
       sfx('bossWarn');
-      FX.bossEntrance(b0.name, b0.title || (B.mode === 'wb' ? 'World Boss' : B.mode === 'raid' ? 'Raid Boss' : 'Abyss Milestone'), ART.enemy(b0), D.EL[b0.el].color, { tag: B.mode === 'wb' ? 'WARNING // WORLD BOSS' : B.mode === 'raid' ? 'WARNING // RAID BOSS' : 'WARNING // ABYSS BOSS' });
+      FX.bossEntrance(b0.name, b0.title || (B.mode === 'wb' ? 'World Boss' : B.mode === 'raid' ? 'Raid Boss' : 'Abyss Milestone'), ART.enemy(b0), D.EL[b0.el].color, { tag: CM && CM.entrance ? 'WARNING // ' + CM.entrance : B.mode === 'wb' ? 'WARNING // WORLD BOSS' : B.mode === 'raid' ? 'WARNING // RAID BOSS' : 'WARNING // ABYSS BOSS' });
     }
     if (CM && CM.intro) CM.intro(B);
   }
@@ -1030,7 +1049,7 @@
     if (n > B.best) B.best = n;
     if (n >= 7) track('combo7', 1);
     if (n >= 4) bigCombo(n);
-    var cm = (1 + (0.25 + 0.01 * U('combo')) * Math.max(0, n - 1)) * comboAmpMult();
+    var cm = (1 + (0.25 + 0.01 * U('combo')) * Math.max(0, n - 1)) * comboX();
     var pats = combos.filter(function (c) { return c.pat; }), chainN = pats.length, chM = chainM(chainN) * (chainN >= 2 ? 1 + 0.03 * U('chain') : 1);
     var LT = lastTurn = { combos: n, extra: n - nRaw, pats: pats.map(function (c) { return c.pat; }), chain: chainN >= 2 ? chainN : 0, chainM: chM, hits: [], dr: 0, broke: null };
     patternEffects(pats, LT);
@@ -1068,9 +1087,12 @@
     if (TF.chg) { var cgn = Math.min(FXK.chgMax, TF.chg); B.team.forEach(function (hh) { if (hh && hh.cd > 0) hh.cd = Math.max(0, hh.cd - cgn); }); renderTeamRow(); FX.number(view, $('#hpbar'), '⏩ Skills −' + cgn + ' CD', 'buff'); }
     // attacks
     var rowsBy = {}; combos.forEach(function (c) { rowsBy[c.t] = (rowsBy[c.t] || 0) + c.rows; });
-    for (var i = 0; i < B.team.length; i++) {
-      var h = B.team[i]; if (!h) continue;
-      var mine = combos.filter(function (c) { return c.t === h.el; });
+    var acts = [], got = {}, tallyR = {}; combos.forEach(function (c) { got[c.t] = 1; });
+    B.team.forEach(function (x, k) { if (!x) return; var rs = x.el2 && got[x.el] && got[x.el2] ? x.reson : 1; acts.push([k, x.el, rs]); if (x.el2) acts.push([k, x.el2, x.sub * rs]); });
+    if (acts.some(function (a) { var x = B.team[a[0]]; return x.el2 && got[x.el] && got[x.el2]; })) FX.banner($('#boardWrap'), '<small>Both elements matched</small><b>Resonance</b>', 'lead', 900);
+    for (var ai = 0; ai < acts.length; ai++) {
+      var i = acts[ai][0], h = B.team[i], ael = acts[ai][1], hw = acts[ai][2];
+      var mine = combos.filter(function (c) { return c.t === ael; });
       if (!mine.length) continue;
       var t = currentTarget(); if (!t) break;
       var base = 0, crossN = 0, has = {};
@@ -1080,33 +1102,33 @@
         if (c.n === 4) bv *= Math.pow(1.5, h.tpa);
         base += bv;
       });
-      base += (TF.blast[h.el] || 0) * FXK.blast;
-      var enhX = 1 + Math.min(FXK.enhCap, enhPer() * (TF.enh[h.el] || 0));
-      var rowM = 1 + 0.1 * (rowsBy[h.el] || 0) * (B.rowAw[h.el] || 0);
+      base += (TF.blast[ael] || 0) * FXK.blast;
+      var enhX = 1 + Math.min(FXK.enhCap, enhPer() * (TF.enh[ael] || 0));
+      var rowM = 1 + 0.1 * (rowsBy[ael] || 0) * (B.rowAw[ael] || 0);
       var c7 = n >= 7 ? Math.pow(2, h.c7) : 1;
       var pierce = !!has.tshape, vdp = !!has.box3x3, mass = has.line5 || has.line6 || has.blob, two = has.line4;
       var targets = mass ? aliveEnemies() : two ? [t].concat(aliveEnemies().filter(function (e) { return e !== t; }).slice(0, 1)) : [t];
-      var raw = h.atk * base * Math.pow(2.5, crossN) * cm * leadM * rowM * c7 * chM * enhX;
+      var raw = h.atk * hw * base * Math.pow(2.5, crossN) * cm * leadM * rowM * c7 * chM * enhX;
       if (PM && PM.heroMult) { var hmul = PM.heroMult(h, nRaw, combos, B); if (!hmul) continue; raw *= hmul; }
       var slot = document.querySelector('#teamRow .tslot[data-i="' + i + '"]');
       if (slot) { slot.classList.remove('atk'); void slot.offsetWidth; slot.classList.add('atk'); }
-      ST('tallyOne', i, raw);
+      tallyR[i] = (tallyR[i] || 0) + raw; ST('tallyOne', i, tallyR[i]);
       var from = ST('attack', i, enemyEl(targets[0])) || slot;
-      for (var ti = 1; ti < targets.length; ti++) FX.spell(h.el, from, enemyEl(targets[ti]));
-      await FX.spell(h.el, from, enemyEl(targets[0]));
+      for (var ti = 1; ti < targets.length; ti++) FX.spell(ael, from, enemyEl(targets[ti]));
+      await FX.spell(ael, from, enemyEl(targets[0]));
       for (ti = 0; ti < targets.length; ti++) {
         var tt = targets[ti]; if (tt.hp <= 0) continue;
-        var em = elemMult(h.el, tt.el); if (pierce && em < 1) em = 1;
+        var em = elemMult(ael, tt.el); if (pierce && em < 1) em = 1;
         var crit = Math.random() < h.crit + (pierce ? 0.25 : 0);
-        var dmg = raw * em * (crit ? 1.5 * comboAmpMult() : 1);
+        var dmg = raw * em * (crit ? critX() : 1) * (tt.boss ? 1 + XB('boss') / 100 : 1);
         var kind = crit ? 'crit' : em > 1 ? 'weak' : em < 1 ? 'resist' : '';
         if (vdp && ((tt.shieldT > 0 && nSh < tt.shield) || tt.barrierT > 0)) kind = 'void';
         else if (tt.shieldT > 0 && nSh < tt.shield) { dmg = 0; kind = 'shield'; sfx('shield'); }
         else if (tt.barrierT > 0) { dmg *= (1 - tt.barrier); if (!crit) kind = 'resist'; }
         if (pierce && kind !== 'shield' && kind !== 'crit') kind = kind === 'void' ? 'void' : 'pierce';
-        LT.hits.push({ hero: h.id, el: h.el, target: tt.name, dmg: Math.round(dmg), kind: kind, mass: !!mass, two: !!two, vdp: vdp, pierce: pierce, crossN: crossN, targets: targets.length });
-        if (dmg > 0) { sfx('hit', h.el); if (crit) sfx('crit'); }
-        hitEl = h.el; await hitEnemy(tt, dmg, D.EL[h.el].color, kind);
+        LT.hits.push({ hero: h.id, el: ael, target: tt.name, dmg: Math.round(dmg), kind: kind, mass: !!mass, two: !!two, vdp: vdp, pierce: pierce, crossN: crossN, targets: targets.length });
+        if (dmg > 0) { sfx('hit', ael); if (crit) sfx('crit'); }
+        hitEl = ael; await hitEnemy(tt, dmg, D.EL[ael].color, kind);
       }
       await sleep(70);
     }
@@ -1214,6 +1236,7 @@
     B.wave++;
     if (B.wave >= B.waves.length) { victory(); return; }
     B.enemies = B.waves[B.wave]; B.target = 0;
+    var WM = MODES[B.mode]; if (WM && WM.onWave) { await WM.onWave(B); if (!B || B.over) return; }
     renderBattle();
     var boss = B.enemies.filter(function (e) { return e.boss; })[0];
     if (boss) await bossIntro(boss);
@@ -1280,6 +1303,9 @@
   function bondLine(id) { var e = S.roster[id], tier = e.bond <= 3 ? 0 : e.bond <= 7 ? 1 : 2; return HERO[id].lines[tier]; }
   function grantXp(total) {
     var ups = []; total = Math.round(total * (1 + 0.1 * U('xp')) * xpGainMult());
+    var capped = 0, inTeam = 0;
+    team().forEach(function (id) { if (id) { inTeam++; if (S.roster[id].lvl >= capOf(id)) capped++; } });
+    if (Core.onXp) Core.onXp(total * (0.35 + 0.65 * capped / Math.max(1, inTeam)));
     team().forEach(function (id) {
       if (!id) return;
       var o = S.roster[id], cap = capOf(id); if (o.lvl >= cap) return;
@@ -1304,11 +1330,17 @@
     ensureQuests();
     S.quests.list.forEach(function (id) { var q = D.QUESTS.filter(function (x) { return x.id === id; })[0]; if (q && q.ev === ev) S.quests.p[id] = (S.quests.p[id] || 0) + n; });
     if (ev === 'skill') S.stats.skills++;
+    trackers.forEach(function (f) { try { f(ev, n); } catch (e) { console.warn('tracker', e); } });
     updateBadges();
   }
   function achValue(k) {
     if (k === 'owned') return Object.keys(S.roster).length;
     if (k === 'max6') return Object.keys(S.roster).filter(function (id) { return S.roster[id].stars >= 6; }).length;
+    if (k === 'mythics') return Object.keys(S.roster).filter(function (id) { return HERO[id].mythic; }).length;
+    if (k === 'max7') return Object.keys(S.roster).filter(function (id) { return S.roster[id].stars >= 7; }).length;
+    if (k === 'guildLvl') return S.guild ? S.guild.lvl : 0;
+    if (k === 'paragon') return S.para.lvl;
+    if (k === 'gaunt') return S.stats.gaunt || 0;
     if (k === 'maxBond') return Object.keys(S.roster).reduce(function (m, id) { return Math.max(m, S.roster[id].bond); }, 0);
     if (k === 'highest' || k === 'abyssBest' || k === 'pulls') return S[k];
     return S.stats[k] || 0;
@@ -1327,7 +1359,7 @@
   function clearRepeat() { if (repeatT) { clearInterval(repeatT); repeatT = null; } }
   function victory() {
     B.over = true; phase = 'idle'; FX.fever(0);
-    sfx('victory');
+    sfx('victory'); team().forEach(function (id) { if (id && S.roster[id]) S.roster[id].mst = (S.roster[id].mst || 0) + 1 + B.bossKills; }); winHooks.forEach(function (f) { try { f(B); } catch (e) { console.warn('win hook', e); } });
     var VM = MODES[B.mode];
     if (VM && VM.victory) { S.stats.wins++; track('win', 1); var vb = B; VM.victory(vb); save(); renderAll(); checkAch(); return; }
     var f = B.f, mode = B.mode, gems = 0, lines = [], first = false;
@@ -1521,6 +1553,7 @@
       var from = sk.from.map(function (x) { return E.indexOf(x); }), to = E.indexOf(sk.to);
       for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) if (from.indexOf(grid[r][c]) >= 0) { grid[r][c] = to; flash[r + ',' + c] = now; wave.push(cellClient(r, c)); }
       FX.orbWave(wave, sk.to, origin, cwv);
+      if (sk.to2) { var f2 = sk.from2.map(function (x) { return E.indexOf(x); }), t2 = E.indexOf(sk.to2), w2 = []; for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) if (f2.indexOf(grid[r][c]) >= 0) { grid[r][c] = t2; flash[r + ',' + c] = now; w2.push(cellClient(r, c)); } FX.orbWave(w2, sk.to2, origin, cwv); }
     } else if (sk.type === 'board') {
       newBoard(sk.types, true);
       for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) { flash[r + ',' + c] = now; wave.push(cellClient(r, c)); }
@@ -1640,7 +1673,7 @@
     var bd = $('#drBadge'); if (bd) { bd.textContent = B.dr ? '🛡 ' + Math.round(B.dr.pct * 100) + '% DR' : ''; bd.className = B.dr ? 'on' : ''; }
     $('#hpbar').classList.toggle('dr', !!B.dr);
   }
-  function foil(st) { return ' foil' + Math.min(6, Math.max(3, st)); }
+  function foil(st) { return ' foil' + Math.min(7, Math.max(3, st)); }
   function renderTeamRow() {
     var row = $('#teamRow'), t = team(), h = curHelper();
     var slots = t.concat([h ? h.id : null]);
@@ -1649,7 +1682,7 @@
       var d = HERO[id], bh = B && B.team[i], cd = bh ? bh.cd : null, e = i === 5 ? h.e : S.roster[id];
       var ready = bh && cd === 0 && !B.over;
       return '<div class="tslot' + foil(e.stars) + (ready ? ' ready' : '') + (i === 5 ? ' helper' : '') + '" data-i="' + i + '" style="--c:' + D.EL[d.el].color + '">' +
-        ART.portrait(d) + elDot(d.el) + (i === 0 ? '<span class="lead">L</span>' : i === 5 ? '<span class="lead h">H</span>' : '') +
+        ART.portrait(d) + (d.el2 ? '<span class="elb duo" style="--e1:' + D.EL[d.el].color + ';--e2:' + D.EL[d.el2].color + '"></span>' : elDot(d.el)) + (i === 0 ? '<span class="lead">L</span>' : i === 5 ? '<span class="lead h">H</span>' : '') +
         (bh && !ready ? '<i class="cdm" style="--p:' + Math.round(100 * (1 - Math.min(1, cd / Math.max(1, d.skill.cd)))) + '%"></i>' : '') +
         '<div class="cd">' + (bh ? (ready ? 'SKILL' : cd) : 'Lv' + e.lvl) + '</div></div>';
     }).join('');
@@ -1719,6 +1752,7 @@
     ST('view', v);
   }
   function renderAll() {
+    xbCache = null;
     renderTop(); renderBattle(); updateBadges();
     if (VIEWS[currentView]) VIEWS[currentView]();
     Core.viewHooks.forEach(function (fn) { try { fn(currentView); } catch (e) { console.warn(e); } });
@@ -1836,7 +1870,7 @@
     } else {
       try { var T = buildTeam(); list = T.team; for (var k2 in rowM) rowM[k2] = 0.1 * (T.rowAw[k2] || 0); } catch (e) { list = []; }
     }
-    list.forEach(function (h) { if (h) { atk[h.el] += h.atk; tpaW[h.el] += h.atk * Math.pow(1.5, h.tpa || 0); rcv += h.rcv; } });
+    list.forEach(function (h) { if (h) { atk[h.el] += h.atk; tpaW[h.el] += h.atk * Math.pow(1.5, h.tpa || 0); rcv += h.rcv; if (h.el2) { atk[h.el2] += h.atk * h.sub; tpaW[h.el2] += h.atk * h.sub * Math.pow(1.5, h.tpa || 0); } } });
     var tpaM = {}; for (var e2 in atk) tpaM[e2] = atk[e2] ? tpaW[e2] / atk[e2] : 1;
     return { atk: atk, rcv: rcv, target: target, tpaM: tpaM, rowM: rowM, shield: shield, combo: combo, enhP: enhPer() };
   }
@@ -1853,7 +1887,8 @@
     hurtTeam: hurtTeam, placeOrbs: placeOrbs, aliveEnemies: aliveEnemies, enemyEl: enemyEl, renderEnemies: renderEnemies, renderHp: renderHp, renderBattle: renderBattle, renderTeamRow: renderTeamRow,
     mkEnemy: mkEnemy, scaleHp: scaleHp, scaleAtk: scaleAtk, grantXp: grantXp, buildTeam: buildTeam, defeatFn: function () { defeat(); }, victoryFn: function () { victory(); },
     setClouds: function (list) { clouds = {}; (list || []).forEach(function (k) { clouds[k] = 1; }); }, get clouds() { return clouds; }, gearBonus: gearBonus,
-    get grid() { return grid; }, get fxg() { return fxg; }, WILD: WILD, applyOrbFx: applyOrbFx, applyWild: applyWild, addBuff: addBuff, renderSky: renderSky, JAM: JAM, POI: POI, ROWS: ROWS, COLS: COLS, cellClient: cellClient, bossIntroFn: bossIntro, get phase() { return phase; }, set phase(v) { phase = v; }, clearRepeat: clearRepeat
+    get grid() { return grid; }, get fxg() { return fxg; }, WILD: WILD, applyOrbFx: applyOrbFx, applyWild: applyWild, addBuff: addBuff, renderSky: renderSky, JAM: JAM, POI: POI, ROWS: ROWS, COLS: COLS, cellClient: cellClient, bossIntroFn: bossIntro, get phase() { return phase; }, set phase(v) { phase = v; }, clearRepeat: clearRepeat,
+    XB: XB, bonuses: bonusFns, dirty: function () { xbCache = null; }, winHooks: winHooks, trackers: trackers, masteryLvl: masteryLvl, subPow: subPow, resonance: resonance, onXp: null, peak: function () { return S.rebirths > 0 ? Math.max(25, S.highest) : S.highest; }, hitEnemy: hitEnemy, currentTarget: currentTarget, chooseOverlay: null
   };
   window.OSCore = Core;
 

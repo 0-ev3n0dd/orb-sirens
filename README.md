@@ -1,10 +1,25 @@
-# Orb Sirens ♡ (v3.1.1)
+# Orb Sirens ♡ (v4.0.0)
 
 A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It is pure static HTML/CSS/JS with no build step and no installs, so it runs on GitHub Pages in any modern browser, desktop or phone.
 
 **Play:** https://0-ev3n0dd.github.io/orb-sirens/
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
+
+## v4.0.0: Guilds and Mythics
+**Mythic heroines.** Ten ascended forms that start at 6★ and reach 7★, each with two elements. A Mythic strikes once per element, and matching both colours in one turn triggers Resonance (×1.4, or ×1.75 at 7★). Call them from the Mythic banner (floor 20) or pick the one you want at the Mythic Altar for 120 shards.
+
+**Guilds** (floor 5). Join one of four or found your own.
+- *Raid:* a weekly four-boss wing with shared, persistent health and endless tiers.
+- *Dungeons:* four themed runs of five rooms on one health bar, with a blessing to choose between rooms and depths that never end.
+- *Titan siege:* a new guild world boss every three days, ranked against nine rival guilds.
+- *War:* a week-long points race against one rival guild.
+- *Hall:* donations, daily orders, 12 guild upgrades, a weekly shop, members, chat and log.
+- Guildmates, rivals and chat are simulated on your device. They keep contributing while you are away, and two of them fight beside you.
+
+**Long-term progression**, all kept through Rebirth: endless Paragon levels, five Constellations (250 stars), 12 Relics, gear Tempering to +15, heroine Mastery, and a free 50-level Season every 28 days.
+
+**Also new:** Realms 7 and 8 (floors 31 to 40) with two bosses and six enemies, the Boss Gauntlet, two guild gear sets, 16 achievements and two daily quests.
 
 ## v3.1.1: Plays from a folder
 - Fixed heroines, enemies and backgrounds staying black when `index.html` is opened directly from a folder instead of a website. The downloadable zip now carries what it needs for full graphics.

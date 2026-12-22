@@ -6,6 +6,9 @@
   function S() { return C.S; }
   function abs(p) { return new URL(p, location.href).href; }
   function busy() { return C.B && !C.B.over; }
+  function dots(d) { return d.el2 ? '<span class="elb duo" style="--e1:' + D.EL[d.el].color + ';--e2:' + D.EL[d.el2].color + '"></span>' : elDot(d.el); }
+  function elNames(d) { return '<b style="color:' + D.EL[d.el].color + '">' + D.EL[d.el].name + '</b>' + (d.el2 ? ' + <b style="color:' + D.EL[d.el2].color + '">' + D.EL[d.el2].name + '</b>' : ''); }
+  C.elDots = dots;
   function on(sel, fn) { C.$$(sel).forEach(function (n) { n.addEventListener('click', function (e) { C.sfx('click'); fn(n, e); }); }); }
 
   // ================================================================ realms
@@ -42,7 +45,7 @@
     var d = HERO[id], o = S().roster[id]; opts = opts || {};
     var st = o ? o.stars : d.rarity;
     return '<div class="card' + C.foil(st) + (opts.locked ? ' locked' : '') + (o && C.team().indexOf(id) >= 0 && !opts.noTeam ? ' inteam' : '') + '" data-id="' + id + '" style="--c:' + D.EL[d.el].color + (opts.delay ? ';animation-delay:' + opts.delay + 's' : '') + '">' +
-      '<div class="pic">' + (opts.locked ? '<div class="sil" style="--bg:url(\'' + abs(ART.heroBgSrc(d)) + '\');--m:url(\'' + abs(ART.heroImgSrc(d)) + '\')"><i></i></div>' : ART.portrait(d)) + '</div>' + elDot(d.el) +
+      '<div class="pic">' + (opts.locked ? '<div class="sil" style="--bg:url(\'' + abs(ART.heroBgSrc(d)) + '\');--m:url(\'' + abs(ART.heroImgSrc(d)) + '\')"><i></i></div>' : ART.portrait(d)) + '</div>' + dots(d) +
       (opts.tag ? '<div class="tag">' + opts.tag + '</div>' : '') + (o && C.team().indexOf(id) >= 0 && !opts.noTeam ? '<span class="teamtag">TEAM</span>' : '') +
       '<div class="info"><b>' + (opts.locked ? '???' : d.name) + '</b><span class="stars">' + stars(st) + '</span>' +
       (o && !opts.locked ? '<span class="lv">Lv' + o.lvl + (o.aw ? ' ✦' + o.aw : '') + '</span>' : '') + '</div></div>';
@@ -59,7 +62,7 @@
     $('#teamSlots').innerHTML = t.map(function (id, i) {
       if (!id) return '<div class="tslot empty" data-slot="' + i + '"><span>+</span></div>';
       var d = HERO[id];
-      return '<div class="tslot' + C.foil(s.roster[id].stars) + '" data-id="' + id + '" style="--c:' + D.EL[d.el].color + '">' + ART.portrait(d) + elDot(d.el) + (i === 0 ? '<span class="lead">L</span>' : '') + '<div class="cd">Lv' + s.roster[id].lvl + '</div></div>';
+      return '<div class="tslot' + C.foil(s.roster[id].stars) + '" data-id="' + id + '" style="--c:' + D.EL[d.el].color + '">' + ART.portrait(d) + dots(HERO[id]) + (i === 0 ? '<span class="lead">L</span>' : '') + '<div class="cd">Lv' + s.roster[id].lvl + '</div></div>';
     }).join('');
     var ids = Object.keys(s.roster);
     var f = s.opts.filter || 'all';
@@ -123,24 +126,25 @@
     var s = S(), d = HERO[id], o = s.roster[id]; if (!o) return;
     tab = tab || 'stats';
     var st = C.heroStats(id), t = C.team(), inTeam = t.indexOf(id), cap = C.capOf(id), b = busy();
-    var cost = C.trainCost(o.lvl), evo = o.stars < 6 ? C.EVO[o.stars] : null;
+    var cost = C.trainCost(o.lvl), evo = o.stars < (d.mythic ? 7 : 6) ? C.EVO[o.stars] : null, my = C.masteryLvl(o), dual = d.el2 ? Math.round(C.subPow(o, C.awList(id, o)) * 100) : 0;
     var aw = d.aw.map(function (k, i) { var a = D.AWAKE[k], unl = i < 1 + o.aw; return '<span class="aw' + (unl ? '' : ' off') + '" title="' + a.name + ': ' + a.desc + (unl ? '' : ' (unlocks at ✦' + i + ')') + '">' + a.icon + '<i>' + a.name + '</i></span>'; }).join('');
     var bondP = o.bond >= 10 ? 100 : o.bondXp / C.bondNeed(o.bond) * 100;
     var body = '';
     if (tab === 'stats') {
-      body = '<div class="statgrid"><span>Element</span><b style="color:' + D.EL[d.el].color + '">' + D.EL[d.el].name + '</b>' +
+      body = '<div class="statgrid"><span>Element</span><span>' + elNames(d) + '</span>' +
         '<span>Level</span><b>' + o.lvl + ' / ' + cap + (o.lvl < cap ? ' <span class="hint">(' + o.xp + '/' + C.xpNeed(o.lvl) + ' XP)</span>' : ' MAX') + '</b>' +
-        '<span>HP</span><b>' + fmt(st.hp) + '</b><span>ATK</span><b>' + fmt(st.atk) + '</b><span>RCV</span><b>' + fmt(st.rcv) + '</b><span>Crit</span><b>' + Math.round(st.crit * 100) + '%</b><span>Power</span><b>' + fmt(C.power(id)) + '</b></div>' +
+        '<span>HP</span><b>' + fmt(st.hp) + '</b><span>ATK</span><b>' + fmt(st.atk) + '</b><span>RCV</span><b>' + fmt(st.rcv) + '</b><span>Crit</span><b>' + Math.round(st.crit * 100) + '%</b><span>Power</span><b>' + fmt(C.power(id)) + '</b><span>Mastery</span><b>' + my.l + '/50 <span class="hint">+' + my.l + '% stats' + (my.l < 50 ? ' · ' + my.x + '/' + my.need + ' wins' : '') + '</span></b></div>' +
+        (d.el2 ? '<div class="skillbox duo" style="--e1:' + D.EL[d.el].color + ';--e2:' + D.EL[d.el2].color + '"><small>MYTHIC · DUAL ELEMENT</small>Strikes with ' + D.EL[d.el].name + ' at 100% and ' + D.EL[d.el2].name + ' at ' + dual + '%. Match both in one turn for <b>Resonance ×' + C.resonance(o) + '</b> on both strikes.</div>' : '') +
         '<div class="skillbox"><small>ACTIVE SKILL · CD ' + d.skill.cd + '</small><b>' + d.skill.name + '</b><br>' + d.skill.desc + '</div>' +
         '<div class="skillbox lead"><small>LEADER SKILL</small><b>' + d.lead.name + '</b><br>' + C.leadDesc(id, o) + '</div>' +
         '<div class="awrow">' + aw + '</div>' +
         '<div class="bio">' + d.bio + '</div>';
     } else if (tab === 'evolve') {
-      var canEvo = evo && o.lvl >= cap && s.gold >= evo.gold && s.mats[d.el] >= evo.mats;
+      var canEvo = evo && o.lvl >= cap && s.gold >= evo.gold && s.mats[d.el] >= evo.mats && (!evo.shards || (s.myth.shards >= evo.shards && s.mats[d.el2] >= evo.mats));
       body = '<div class="evo"><div class="evo-st"><span class="stars">' + stars(o.stars) + '</span> → <span class="stars ' + (o.stars + 1 >= 6 ? 'asc' : '') + '">' + (evo ? stars(o.stars + 1) : 'MAX') + '</span></div>' +
-        (evo ? '<p>Evolving raises the level cap to <b>' + C.CAP[o.stars + 1] + '</b>, all stats <b>×1.25</b> and boosts her leader skill.' + (o.stars + 1 === 6 ? ' <b class="asc">6★ Ascended</b> unlocks a prismatic frame.' : '') + '</p>' +
-          '<div class="evo-req"><span class="' + (o.lvl >= cap ? 'ok' : 'no') + '">Level ' + o.lvl + '/' + cap + '</span><span class="' + (s.gold >= evo.gold ? 'ok' : 'no') + '">' + fmt(evo.gold) + ' ●</span><span class="' + (s.mats[d.el] >= evo.mats ? 'ok' : 'no') + '" style="--c:' + D.EL[d.el].color + '">' + s.mats[d.el] + '/' + evo.mats + ' ' + D.EL[d.el].name + ' Essence</span></div>' +
-          '<div class="modal-actions"><button id="hEvo" class="big"' + (canEvo ? '' : ' disabled') + '>Evolve ✧</button></div>' : '<p>She has reached the peak: <b class="asc">6★ Ascended</b>.</p>') +
+        (evo ? '<p>Evolving raises the level cap to <b>' + C.CAP[o.stars + 1] + '</b>, all stats <b>×1.25</b> and boosts her leader skill.' + (o.stars + 1 === 7 ? ' <b class="asc">7★ Transcendent</b> raises her second strike from 60% to 85% and Resonance from ×1.4 to ×1.75.' : o.stars + 1 === 6 ? ' <b class="asc">6★ Ascended</b> unlocks a prismatic frame.' : '') + '</p>' +
+          '<div class="evo-req"><span class="' + (o.lvl >= cap ? 'ok' : 'no') + '">Level ' + o.lvl + '/' + cap + '</span><span class="' + (s.gold >= evo.gold ? 'ok' : 'no') + '">' + fmt(evo.gold) + ' ●</span><span class="' + (s.mats[d.el] >= evo.mats ? 'ok' : 'no') + '" style="--c:' + D.EL[d.el].color + '">' + s.mats[d.el] + '/' + evo.mats + ' ' + D.EL[d.el].name + ' Essence</span>' + (evo.shards ? '<span class="' + (s.mats[d.el2] >= evo.mats ? 'ok' : 'no') + '">' + s.mats[d.el2] + '/' + evo.mats + ' ' + D.EL[d.el2].name + ' Essence</span><span class="' + (s.myth.shards >= evo.shards ? 'ok' : 'no') + '">' + s.myth.shards + '/' + evo.shards + ' Mythic Shards</span>' : '') + '</div>' +
+          '<div class="modal-actions"><button id="hEvo" class="big"' + (canEvo ? '' : ' disabled') + '>Evolve ✧</button></div>' : '<p>She has reached the peak: <b class="asc">' + (d.mythic ? '7★ Transcendent' : '6★ Ascended') + '</b>.</p>') +
         '<p class="hint">Essence drops from realm floors of her element and the Daily Vault.</p></div>';
     } else if (tab === 'gear') {
       body = '<div class="eqslots">' + Object.keys(D.GEAR.slots).map(function (slot) {
@@ -160,7 +164,7 @@
       '<div class="portrait hero-stage-canvas" id="heroRigStage">' + ART.portrait(d) + '</div>' +
       '<div class="stage-bubble" id="heroBubble"></div>' +
       '<div class="stage-head">' +
-        '<div><h2>' + d.name + '</h2><div class="hint">' + d.title + '</div></div>' +
+        '<div><h2>' + d.name + (d.mythic ? ' <span class="mytag">Mythic</span>' : '') + '</h2><div class="hint">' + d.title + '</div></div>' +
         '<div class="stage-meta"><div class="stars big' + (o.stars >= 6 ? ' asc' : '') + '">' + stars(o.stars) + (o.aw ? ' <span class="awk">✦' + o.aw + '</span>' : '') + '</div>' +
         '<div class="bondmini">♡ ' + D.BOND_TITLES[o.bond - 1] + '</div></div>' +
       '</div>' +
@@ -219,7 +223,8 @@
     if ($('#hRemove')) $('#hRemove').onclick = function () { var i = t.indexOf(id); t[i] = null; var nt = t.filter(Boolean); while (nt.length < 5) nt.push(null); s.presets[s.pi] = nt; C.save(); C.renderAll(); C.closeModal(); };
     if ($('#hAdd')) $('#hAdd').onclick = function () { var i = t.indexOf(null); if (i >= 0) { t[i] = id; C.save(); C.renderAll(); C.closeModal(); C.toast(d.name + ' joined Team ' + (s.pi + 1) + '!'); } };
     if ($('#hEvo')) $('#hEvo').onclick = function () {
-      if (!evo || o.lvl < cap || s.gold < evo.gold || s.mats[d.el] < evo.mats) return;
+      if (!evo || o.lvl < cap || s.gold < evo.gold || s.mats[d.el] < evo.mats || (evo.shards && (s.myth.shards < evo.shards || s.mats[d.el2] < evo.mats))) return;
+      if (evo.shards) { s.myth.shards -= evo.shards; s.mats[d.el2] -= evo.mats; }
       s.gold -= evo.gold; s.mats[d.el] -= evo.mats; o.stars++; s.stats.evos++;
       C.sfx('fanfare', o.stars); C.save(); C.renderAll();
       var bx = document.querySelector('.hero-stage .portrait, .hero-detail .portrait'); if (bx) FX.burstAt(bx, ['#ffd54a', '#ff8ac4', '#8af1ff', '#fff'], 60, { speed: 6, star: true, ring: 40 });
@@ -252,7 +257,7 @@
   function gearOwner(g) { var s = S(); for (var id in s.roster) { var eq = s.roster[id].eq; for (var k in eq) if (eq[k] === g.id) return id; } return null; }
   function gearCard(g) {
     var R = D.GEAR.rar[g.rar], who = gearOwner(g);
-    return '<div class="gear r' + g.rar + '" style="--c:' + R.color + '"><span class="gico">' + D.GEAR.slots[g.slot].icon + '</span><div><b>' + g.name + '</b><small>' + R.name + ' · +' + g.main + '% ' + g.stat.toUpperCase() +
+    return '<div class="gear r' + g.rar + '" style="--c:' + R.color + '"><span class="gico">' + D.GEAR.slots[g.slot].icon + '</span><div><b>' + g.name + (g.plus ? ' <em class="plus">+' + g.plus + '</em>' : '') + '</b><small>' + R.name + ' · +' + Math.round(g.main * (1 + 0.08 * (g.plus || 0))) + '% ' + g.stat.toUpperCase() +
       (g.sub ? ' · +' + g.sub.v + '% ' + g.sub.k.toUpperCase() : '') + (g.crit ? ' · +' + g.crit + '% Crit' : '') + '</small>' + (who ? '<em>on ' + HERO[who].name + '</em>' : '') + '</div></div>';
   }
   C.gearCard = gearCard; C.gearOwner = gearOwner;
@@ -271,6 +276,10 @@
     return D.HEROES.filter(function (h) { return h.rarity === 5 && !h.excl && h.el === el; }).map(function (h) { return h.id; });
   }
   var BANNERS = {
+    mythic: {
+      tab: '⚭ Mythic', name: 'Mythic Convergence', desc: 'Ten ascended heroines with two elements each. They start at 6★ and can reach 7★. Every pull also gives 1 Mythic Shard.',
+      feat: D.MYTHICS || [], rate6: 0.025, rate5: 0.12, cost: [100, 900], pity: 70, need: 20, bg: 'assets/bg/mythic_throne.jpg'
+    },
     gala: {
       tab: '♛ Gala',
       name: 'Sovereign Gala',
@@ -336,6 +345,10 @@
     if (typeof s.pity[b] !== 'number') s.pity[b] = 0;
     var x = Math.random(), r = x < r5 ? 5 : x < r5 + 0.30 ? 4 : 3;
     s.pity[b]++;
+    if (info.rate6) { // Mythic banner: 6 stars or better pity, nothing below 4 stars
+      if (x < info.rate6 || s.pity[b] >= info.pity) { s.pity[b] = 0; return HERO[info.feat[C.rnd(info.feat.length)]]; }
+      var p5 = D.HEROES.filter(function (z) { return z.rarity === (x < info.rate6 + r5 ? 5 : 4) && !z.excl; }); return p5[C.rnd(p5.length)];
+    }
     if (s.pity[b] >= PITY) r = 5;
     if (forceMin && r < forceMin) r = forceMin;
     if (r === 5) s.pity[b] = 0;
@@ -356,16 +369,18 @@
       var t = C.team(), e = t.indexOf(null); if (e >= 0 && !busy()) t[e] = h.id;
     } else if (s.roster[h.id].aw < 5) {
       s.roster[h.id].aw++; tag = 'LIMIT ✦' + s.roster[h.id].aw;
+    } else if (h.mythic) { s.myth.shards += 40; tag = '+40 Shards';
     } else {
       var g = 300 * h.rarity * h.rarity; s.gold += g; tag = '+' + fmt(g) + '●';
     }
     return { id: h.id, r: h.rarity, tag: tag, isNew: isNew };
   }
   function pull(n) {
-    var s = S(), cost = n === 10 ? 450 : 50;
+    var s = S(), bi = bannerInfo(banner), cost = bi.cost ? bi.cost[n === 10 ? 1 : 0] : n === 10 ? 450 : 50;
+    if (bi.need && C.peak() < bi.need) { C.toast('Clear floor ' + bi.need + ' to open this banner.'); return; }
     if (s.gems < cost) { C.toast('Not enough gems ◆'); return; }
     s.gems -= cost; s.pulls += n;
-    s.sparks = (s.sparks | 0) + n;
+    if (bi.rate6) s.myth.shards += n; else s.sparks = (s.sparks | 0) + n;
     var res = [], got4 = false;
     for (var i = 0; i < n; i++) {
       var h = roll(banner, n === 10 && i === 9 && !got4 ? 4 : 0);
@@ -506,8 +521,8 @@
       '<div class="banner-live">' +
         '<div class="bl-stage" id="bannerRigStage">' + ART.portrait(focusHero) + '</div>' +
         '<div class="bl-info">' +
-          '<div class="bl-head"><span class="bl-badge">' + b.name + '</span>' + (focusHero.gala ? '<span class="bl-gala">5★ GALA</span>' : '<span class="bl-gala">5★ RATE UP</span>') + '</div>' +
-          '<h3 class="bl-name">' + elDot(focusHero.el) + focusHero.name + '</h3>' +
+          '<div class="bl-head"><span class="bl-badge">' + b.name + '</span>' + (focusHero.mythic ? '<span class="bl-gala my">6★ MYTHIC</span>' : focusHero.gala ? '<span class="bl-gala">5★ GALA</span>' : '<span class="bl-gala">5★ RATE UP</span>') + '</div>' +
+          '<h3 class="bl-name">' + dots(focusHero) + focusHero.name + '</h3>' +
           '<div class="bl-title">' + focusHero.title + '</div>' +
           '<div class="bl-skill"><b>' + focusHero.skill.name + '</b> · ' + focusHero.skill.desc + '</div>' +
           '<div class="bl-acts">' +
@@ -542,7 +557,15 @@
       '<button id="sparkBtn" class="small' + (sp >= SPARK_COST ? '' : ' ghost') + '">Exchange' + (sp >= SPARK_COST ? ' ★' : '') + '</button></div>';
     if ($('#sparkBtn')) $('#sparkBtn').onclick = function () { C.sfx('click'); openSparkModal(); };
 
-    $('#pull1').disabled = s.gems < 50; $('#pull10').disabled = s.gems < 450;
+    if (b.rate6) {
+      var lockM = C.peak() < b.need;
+      $('#pityInfo').innerHTML = 'Rates 6★ <b>' + (b.rate6 * 100) + '%</b> · 5★ ' + (b.rate5 * 100) + '% · 4★ ' + (100 - b.rate6 * 100 - b.rate5 * 100) + '%<br><span class="pity">Pity <b>' + s.pity[banner] + '</b>/' + b.pity + '</span> <span class="pitybar"><i style="width:' + (s.pity[banner] / b.pity * 100) + '%"></i></span> guaranteed 6★ at ' + b.pity +
+        '<div class="spark-bar"><span>Mythic Shards <b>' + s.myth.shards + '</b>/120</span><span class="pitybar spark"><i style="width:' + Math.min(100, s.myth.shards / 1.2) + '%"></i></span><button id="altarBtn" class="small' + (s.myth.shards >= 120 ? '' : ' ghost') + '">Mythic Altar</button></div>' + (lockM ? '<p class="hint">Opens when you clear floor ' + b.need + '.</p>' : '');
+      $('#altarBtn').onclick = function () { C.sfx('click'); window.OSModes.open('altar'); };
+    }
+    var c1 = b.cost ? b.cost[0] : 50, c10 = b.cost ? b.cost[1] : 450, shut = b.need && C.peak() < b.need;
+    $('#pull1').innerHTML = 'Summon ×1<br><small>◆ ' + c1 + '</small>'; $('#pull10').innerHTML = 'Summon ×10<br><small>◆ ' + c10 + '</small>';
+    $('#pull1').disabled = shut || s.gems < c1; $('#pull10').disabled = shut || s.gems < c10;
     var tc = Math.round(500 * Math.pow(1.12, s.highest + s.abyssBest * 0.5));
     var tsel = tradeSel();
     var maxUnits = tc > 0 ? Math.floor(s.gold / tc) : 0;
@@ -620,7 +643,8 @@
     on('#gearFilter [data-k]', function (n) { forgeFilter = n.dataset.k; renderForge(); });
     var list = s.gear.filter(function (g) { return forgeFilter === 'all' || g.slot === forgeFilter; }).sort(function (a, b) { return b.rar - a.rar || b.main - a.main; });
     $('#gearCount').textContent = '(' + s.gear.length + '/80)';
-    $('#gearInv').innerHTML = list.map(function (g) { return '<div class="ginv">' + gearCard(g) + (C.gearOwner(g) ? '' : '<button class="ghost small" data-sv="' + g.id + '">Salvage ' + fmt(C.salvageValue(g)) + '●</button>') + '</div>'; }).join('') || '<p class="hint">No gear yet. Gear drops from battles (bosses always drop) or craft it above.</p>';
+    $('#gearInv').innerHTML = list.map(function (g) { return '<div class="ginv">' + gearCard(g) + '<button class="small" data-tmp="' + g.id + '">Temper</button>' + (C.gearOwner(g) ? '' : '<button class="ghost small" data-sv="' + g.id + '">Salvage ' + fmt(C.salvageValue(g)) + '●</button>') + '</div>'; }).join('') || '<p class="hint">No gear yet. Gear drops from battles (bosses always drop) or craft it above.</p>';
+    on('#gearInv [data-tmp]', function (n) { if (C.temper) C.temper(+n.dataset.tmp); });
     on('#gearInv [data-sv]', function (n) { salvage([+n.dataset.sv]); });
     $('#salvageCommons').onclick = function () { salvage(s.gear.filter(function (g) { return g.rar <= 1 && !C.gearOwner(g); }).map(function (g) { return g.id; })); };
   }
