@@ -65,7 +65,7 @@
     var note = cat === 'prestige' ? '<p class="hint">Prestige upgrades cost ◆ gems, <b>survive Ascension Rebirth</b>, and unlock after you clear all 5 realms or rebirth once.</p>' : cat === 'modes' ? '<p class="hint">Gold upgrades that boost rewards from Events, Raids, World Boss, Tower and Expeditions. Event-shop upgrades are in the Event page.</p>' : '';
     box.innerHTML = tabs + note + DEFS.filter(function (u) { return u.cat === cat; }).map(function (u) {
       var l = lvl(u), maxed = l >= maxOf(u), cost = u.cost(l), lk = locked(u), cur = u.cur === 'gems' ? '◆' : '●';
-      return '<div class="upg' + (lk ? ' lock' : '') + '"><span class="uico">' + u.icon + '</span><div><b>' + u.name + '</b> <span class="hint">Lv ' + l + '/' + maxOf(u) + '</span><br><small>' + (maxed ? u.fx(l) + ' · MAX' : u.fx(l) + ' → ' + u.fx(l + 1)) + '</small></div>' +
+      return '<div class="upg' + (lk ? ' lock' : '') + '"><span class="uico">' + window.OSIcons.upg(u.key) + '</span><div><b>' + u.name + '</b> <span class="hint">Lv ' + l + '/' + maxOf(u) + '</span><br><small>' + (maxed ? u.fx(l) + ' · MAX' : u.fx(l) + ' → ' + u.fx(l + 1)) + '</small></div>' +
         '<button class="small" data-u="' + u.key + '"' + (maxed || lk || curOf(u) < cost ? ' disabled' : '') + '>' + (maxed ? 'MAX' : lk ? '🔒' : fmt(cost) + ' ' + cur) + '</button></div>';
     }).join('');
     $$('#upgrades [data-ut]').forEach(function (b) { b.onclick = function () { cat = b.dataset.ut; C.sfx('click'); render(); }; });

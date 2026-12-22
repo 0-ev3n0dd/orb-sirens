@@ -3,7 +3,7 @@
   'use strict';
   var D = window.OS_DATA;
   if (D.ELEMENTS.indexOf('jammer') < 0) D.ELEMENTS.push('jammer', 'poison');
-  D.EL.jammer = { name: 'Jammer', color: '#a9b0c0', grad: ['#ffffff', '#a9b0c0', '#3d4250'] };
+  D.EL.jammer = { name: 'Jammer', color: '#a9b0c0', grad: ['#d5dae4', '#7d8598', '#343947'] };
   D.EL.poison = { name: 'Poison', color: '#9b4dff', grad: ['#f0d8ff', '#8a35e6', '#2a0a46'] };
   D.ATTR = ['fire', 'water', 'wood', 'light', 'dark'];
 

@@ -117,6 +117,8 @@
   D.ENEMIES.astral_valkyrie = { name: 'Astral Valkyrie', el: 'light', cd: 2, pat: ['atk', 'shield', 'multi'] };
   D.ENEMIES.solar_archon = { name: 'Solar Archon', el: 'fire', cd: 2, pat: ['multi', 'jam', 'atk'] };
   D.ENEMIES.eclipse_seraph = { name: 'Eclipse Seraph', el: 'dark', cd: 2, pat: ['poi', 'barrier', 'multi'] };
+  // v3: these three shipped without an id or art, so they drew as placeholder blobs and could never be recorded in the Codex
+  ['astral_valkyrie', 'solar_archon', 'eclipse_seraph'].forEach(function (k) { D.ENEMIES[k].id = k; D.ENEMIES[k].art = 'assets/enemies/' + k + '.jpg'; });
 
   D.BOSSES.aurelion = {
     id: 'aurelion', name: 'Aurelion', title: 'Celestial Sovereign', el: 'light',

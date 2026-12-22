@@ -252,6 +252,7 @@
 
   // ================================================================ hub framework
   var PAGES = [], curPage = null;
+  var ICO = { login: 'login', raids: 'raid', raid: 'raid', event: 'event', events: 'event', worldboss: 'wb', wb: 'wb', tower: 'tower', exp: 'exp', expeditions: 'exp', story: 'story', arena: 'arena', codex: 'codex' };
   function page(id, def) { def.id = id; PAGES.push(def); PAGES.sort(function (a, b) { return (a.order || 50) - (b.order || 50); }); }
   function pageById(id) { return PAGES.filter(function (p) { return p.id === id; })[0]; }
   function open(id) { curPage = id || null; C.switchView('hub'); }
@@ -261,9 +262,9 @@
     if (curPage) {
       var P = pageById(curPage); if (!P) { curPage = null; return renderHub(); }
       var lock = P.locked && P.locked();
-      root.innerHTML = '<div class="hub-head"><button class="small ghost" id="hubBack">◀ Hub</button><h2>' + P.icon + ' ' + P.name + '</h2></div><div id="hubPage" class="hub-page p-' + P.id + '"></div>';
+      root.innerHTML = '<div class="hub-head"><button class="small ghost" id="hubBack">' + window.OSIcons.svg('prev') + ' Hub</button><h2>' + (window.OSIcons.has(ICO[P.id]) ? window.OSIcons.svg(ICO[P.id]) : P.icon) + ' ' + P.name + '</h2></div><div id="hubPage" class="hub-page p-' + P.id + '"></div>';
       $('#hubBack').onclick = function () { C.sfx('click'); curPage = null; renderHub(); };
-      if (lock) $('#hubPage').innerHTML = '<div class="glass locked-note">🔒 ' + lock + '</div>';
+      if (lock) $('#hubPage').innerHTML = '<div class="glass locked-note">' + window.OSIcons.svg('lock') + ' ' + lock + '</div>';
       else P.render($('#hubPage'));
       updateDots(); return;
     }
@@ -273,7 +274,7 @@
       '<div class="hub-grid">' + PAGES.map(function (P) {
         var lock = P.locked && P.locked(), dot = !lock && P.dot && P.dot();
         return '<button class="hub-card' + (lock ? ' locked' : '') + (dot ? ' dot' : '') + '" data-p="' + P.id + '" style="--c:' + (P.color || '#ff5fa2') + (P.art ? ';--art:url(\'' + OSAbs(P.art) + '\')' : '') + '">' +
-          '<span class="hc-art"></span><span class="hc-ico">' + P.icon + '</span><b>' + P.name + '</b><small>' + (lock ? '🔒 ' + lock : (P.sub ? P.sub() : '')) + '</small></button>';
+          '<span class="hc-art"></span><span class="hc-ico">' + (window.OSIcons.has(ICO[P.id]) ? window.OSIcons.svg(ICO[P.id]) : P.icon) + '</span><b>' + P.name + '</b><small>' + (lock ? window.OSIcons.svg('lock') + lock : (P.sub ? P.sub() : '')) + '</small></button>';
       }).join('') + '</div>';
     $$('#view-hub .hub-card').forEach(function (b) { b.onclick = function () { C.sfx('click'); curPage = b.dataset.p; renderHub(); window.scrollTo(0, 0); }; });
     $('#hubTitleBtn').onclick = titlePicker;
@@ -337,7 +338,7 @@
     C.save(); return out;
   }
   page('login', {
-    name: 'Daily Login', icon: '📅', order: 5, color: '#ffd54a',
+    name: 'Daily Login', art: 'assets/bg/celestial_sanctum.jpg', icon: '📅', order: 5, color: '#ffd54a',
     sub: function () { return loginReady() ? 'Reward ready!' : 'Day ' + ((S().login.n - 1) % 7 + 1) + '/7 · streak ' + S().login.streak; },
     dot: loginReady,
     render: function (host) {
@@ -429,14 +430,14 @@
     return '<h3>Orb Effects</h3><div class="fxcodex">' + fx + '</div><h3>Skyfall Buffs &amp; Purity</h3><div class="fxcodex">' + sky + '<div class="fxg"><div><b>Jammer/Poison −</b><p class="hint">' + OB.cutHeroes().join(', ') + '</p></div></div></div>';
   }
   page('codex', {
-    name: 'Codex', icon: '📖', order: 80, color: '#8af1ff',
+    name: 'Codex', art: 'assets/hero-bg/ayane.jpg', icon: '📖', order: 80, color: '#8af1ff',
     sub: function () { var c = codexPct(); return c.pct + '% · ' + c.h + '/' + c.ht + ' heroines'; },
     dot: function () { var c = codexPct(); return CODEX_R.some(function (r) { return c.pct >= r.p && !S().codex.claimed[r.p]; }); },
     render: function (host) {
       var L = codexLists(), s = S(), c = codexPct();
       host.innerHTML = '<div class="glass">Collection <b>' + c.pct + '%</b> · Heroines ' + c.h + '/' + c.ht + ' · Bestiary ' + c.f + '/' + c.ft + '</div><div class="chiprow">' +
         CODEX_R.map(function (r) { var ok = c.pct >= r.p, got = s.codex.claimed[r.p]; return '<button class="small' + (got ? ' ghost' : '') + '" data-cx="' + r.p + '"' + (!ok || got ? ' disabled' : '') + '>' + r.p + '% · ◆' + r.gems + (r.title ? ' + title' : '') + (got ? ' ✓' : '') + '</button>'; }).join('') + '</div>' +
-        '<h3>Heroines</h3><div class="codex-grid">' + L.heroes.map(function (h) { var own = s.roster[h.id]; return '<div class="cx' + (own ? '' : ' unk') + '" title="' + h.name + ' · ' + h.title + (h.excl ? ' (' + h.excl + ' exclusive)' : '') + '">' + ART.portrait(h) + '<small>' + (own ? h.name : '???') + '</small>' + (h.excl ? '<i class="cx-ex">' + h.excl + '</i>' : '') + '</div>'; }).join('') + '</div>' +
+        '<h3>Heroines</h3><div class="codex-grid">' + L.heroes.map(function (h) { var own = s.roster[h.id]; return '<div class="cx' + (own ? '' : ' unk') + '" title="' + h.name + ' · ' + h.title + (h.excl ? ' (' + h.excl + ' exclusive)' : '') + '">' + (own ? ART.portrait(h) : '<div class="sil" style="--bg:url(\'' + OSAbs(ART.heroBgSrc(h)) + '\');--m:url(\'' + OSAbs(ART.heroImgSrc(h)) + '\')"><i></i></div>') + '<small>' + (own ? h.name : '???') + '</small>' + (h.excl ? '<i class="cx-ex">' + h.excl + '</i>' : '') + '</div>'; }).join('') + '</div>' +
         orbCodexHtml() +
         '<h3>Bestiary</h3><div class="codex-grid foes">' + L.foes.map(function (f) { var seen = s.codex.seen[f.id]; return '<div class="cx' + (seen ? '' : ' unk') + '" title="' + (seen ? f.name : 'Unknown') + '"><img src="' + f.art + '" alt="" loading="lazy"><small>' + (seen ? f.name : '???') + '</small></div>'; }).join('') + '</div>';
       $$('[data-cx]').forEach(function (b) { b.onclick = function () { var r = CODEX_R.filter(function (x) { return x.p === +b.dataset.cx; })[0]; s.codex.claimed[r.p] = 1; s.gems += r.gems; if (r.title) giveTitle('codex', r.title); C.save(); C.renderAll(); C.toast('+' + r.gems + ' ◆'); }; });

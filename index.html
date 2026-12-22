@@ -2,44 +2,66 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Orb Sirens ♡ Puzzle Idle RPG</title>
 <meta name="description" content="A flirty anime orb-matching incremental RPG. Runs in your browser.">
 <meta name="theme-color" content="#120a1f">
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/style.css?v=2.8.0">
+<link rel="icon" href="favicon.ico">
+<link rel="preload" href="assets/fonts/dmsans.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="assets/fonts/anton.woff" as="font" type="font/woff" crossorigin>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="css/style.css?v=3.0.0">
+<link rel="stylesheet" href="css/v3.css?v=3.0.0">
 </head>
 <body>
+<div id="title">
+  <div class="tt-bg"></div><div id="ttCast"></div><div class="tt-shade"></div>
+  <div class="tt-ui">
+    <h1 class="wordmark"><span>Orb</span><span>Sirens</span></h1>
+    <p id="ttSave"></p>
+    <button id="ttGo" class="big" disabled>Loading</button>
+    <div class="tt-load"><i id="ttBar"></i></div>
+    <div class="tt-foot"><button id="ttMusic" type="button">Music</button><span>All characters are adults. Suggestive themes.</span><span id="ttVer"></span></div>
+  </div>
+</div>
 <div id="app">
   <header id="top">
-    <div class="logo">Orb <span>Sirens</span> <small>v2.8.0</small></div>
+    <div class="logo wordmark" title="v3.0.0"><span>Orb</span><span>Sirens</span></div>
     <div class="res">
-      <span class="pill gold" title="Gold">● <b id="gold">0</b></span>
-      <span class="pill gems" title="Gems">◆ <b id="gems">0</b></span>
-      <span class="pill souls hidden" id="soulPill" title="Soul Shards">✧ <b id="souls">0</b></span>
+      <span class="pill gold" title="Gold" data-ic="coin"><b id="gold">0</b></span>
+      <span class="pill gems" title="Gems" data-ic="gem"><b id="gems">0</b></span>
+      <span class="pill souls hidden" id="soulPill" title="Soul Shards" data-ic="soul"><b id="souls">0</b></span>
       <span class="pill rate" title="Idle gold per second">+<b id="rate">0</b>/s</span>
-      <button id="bgmBtn" class="icon off" title="Music on/off">♫</button>
-      <button id="muteBtn" class="icon" title="Sound effects on/off">🔊</button>
+      <button id="bgmBtn" class="icon off" title="Music on/off" aria-label="Music" data-ic="music"></button>
+      <button id="muteBtn" class="icon" title="Sound effects on/off" aria-label="Sound effects" data-ic="sound"></button>
     </div>
   </header>
 
   <main>
     <section id="view-battle" class="view">
+      <div id="bLeft">
       <div id="stagebar">
-        <button id="prevFloor" class="small">◀</button>
+        <button id="prevFloor" class="small ghost" aria-label="Previous floor" data-ic="prev"></button>
         <div id="floorLabel">Floor 1</div>
-        <button id="nextFloor" class="small">▶</button>
-        <button id="repeatBtn" class="small chip-btn" title="Auto-repeat cleared floors">⟳ Repeat</button>
-        <button id="retreatBtn" class="small ghost hidden">Retreat</button>
+        <button id="nextFloor" class="small ghost" aria-label="Next floor" data-ic="next"></button>
+        <button id="repeatBtn" class="small chip-btn" title="Auto-repeat cleared floors" aria-pressed="false" data-ic="repeat"><span>Repeat</span></button>
+        <button id="retreatBtn" class="small ghost hidden" title="Retreat" data-ic="flag"><span>Retreat</span></button>
       </div>
       <div id="arena">
+        <div id="stageBg"></div><div id="stageFloor"></div>
         <div id="waveLabel"></div>
+        <div id="nextFoe"></div>
         <div id="bossBar" class="hidden"></div>
+        <div id="party" aria-hidden="true"></div>
         <div id="enemies"></div>
+        <div id="comboHud" aria-live="off"><b id="chN"></b><span><i id="chL"></i><em id="chM"></em></span><small id="chChain"></small></div>
       </div>
-      <div id="teamRow"></div>
-      <div id="hpbar"><div id="hpfill"></div><span id="hptext"></span><span id="drBadge"></span></div>
-      <div id="skyBar"><span class="skidle">Skyfall buffs: none</span></div>
+      <div id="teamWrap"><div id="teamRow"></div><div id="tallyRow" aria-hidden="true"></div></div>
+      <div id="hpbar"><div id="hpghost"></div><div id="hpfill"></div><span id="hptext"></span><span id="drBadge"></span></div>
+      <div id="infoRow"><div id="skyBar"></div><div id="pathPill"></div></div>
+      </div>
+      <div id="bRight">
       <div id="movebar"><div id="movefill"></div></div>
       <div id="boardWrap">
         <canvas id="board"></canvas>
@@ -53,9 +75,10 @@
             <div id="ovPresets" class="chiprow"></div>
             <div id="ovHelpers" class="chiprow"></div>
             <div id="ovLead" class="hint"></div>
-            <button id="startBtn" class="big">Battle! ♡</button>
+            <button id="startBtn" class="big">Battle</button>
           </div>
         </div>
+      </div>
       </div>
     </section>
 
@@ -63,7 +86,7 @@
 
     <section id="view-realms" class="view hidden">
       <h2>Realms</h2>
-      <p class="hint">Five realms of five floors. Floor 5 of each realm is a boss with special mechanics.</p>
+      <p class="hint">Six realms of five floors. The fifth floor of each realm is a boss with its own mechanics.</p>
       <div id="realmList"></div>
     </section>
 
@@ -128,42 +151,45 @@
     </section>
   </main>
 
-  <nav id="tabs">
-    <button data-view="battle" class="active"><i>⚔</i><span>Battle</span></button>
-    <button data-view="hub"><i>✦</i><span>Hub</span></button>
-    <button data-view="realms"><i>⛩</i><span>Realms</span></button>
-    <button data-view="heroines"><i>♡</i><span>Heroines</span></button>
-    <button data-view="summon"><i>✧</i><span>Summon</span></button>
-    <button data-view="forge"><i>⚒</i><span>Forge</span></button>
-    <button data-view="quests"><i>★</i><span>Quests</span></button>
+  <nav id="tabs" aria-label="Main">
+    <button data-view="battle" class="active"><i data-ic="battle"></i><span>Battle</span></button>
+    <button data-view="hub"><i data-ic="hub"></i><span>Hub</span></button>
+    <button data-view="realms"><i data-ic="realms"></i><span>Realms</span></button>
+    <button data-view="heroines"><i data-ic="heroines"></i><span>Heroines</span></button>
+    <button data-view="summon"><i data-ic="summon"></i><span>Summon</span></button>
+    <button data-view="forge"><i data-ic="forge"></i><span>Forge</span></button>
+    <button data-view="quests"><i data-ic="quests"></i><span>Quests</span></button>
   </nav>
 
   <div id="modal" class="hidden"><div class="modal-card" id="modalBody"></div></div>
   <div id="toast"></div>
 </div>
-<script src="js/data.js?v=2.8.0"></script>
-<script src="js/content.js?v=2.8.0"></script>
-<script src="js/content2.js?v=2.8.0"></script>
-<script src="js/art.js?v=2.8.0"></script>
-<script src="js/audio.js?v=2.8.0"></script>
-<script src="js/live2d.js?v=2.8.0"></script>
-<script src="js/fx.js?v=2.8.0"></script>
-<script src="js/orbs.js?v=2.8.0"></script>
-<script src="js/content3.js?v=2.8.0"></script>
-<script src="js/game.js?v=2.8.0"></script>
-<script src="js/meta.js?v=2.8.0"></script>
-<script src="js/modes.js?v=2.8.0"></script>
-<script src="js/raids.js?v=2.8.0"></script>
-<script src="js/worldboss.js?v=2.8.0"></script>
-<script src="js/tower.js?v=2.8.0"></script>
-<script src="js/expeditions.js?v=2.8.0"></script>
-<script src="js/events.js?v=2.8.0"></script>
-<script src="js/story.js?v=2.8.0"></script>
-<script src="js/offline.js?v=2.8.0"></script>
-<script src="js/upgrades.js?v=2.8.0"></script>
-<script src="js/pather-core.js?v=2.8.0"></script>
-<script src="js/pather.js?v=2.8.0"></script>
-<script src="js/pather-svg.js?v=2.8.0"></script>
-<script src="js/auto.js?v=2.8.0"></script>
+<script src="js/icons.js?v=3.0.0"></script>
+<script src="js/data.js?v=3.0.0"></script>
+<script src="js/content.js?v=3.0.0"></script>
+<script src="js/content2.js?v=3.0.0"></script>
+<script src="js/art.js?v=3.0.0"></script>
+<script src="js/audio.js?v=3.0.0"></script>
+<script src="js/live2d.js?v=3.0.0"></script>
+<script src="js/fx.js?v=3.0.0"></script>
+<script src="js/orbs.js?v=3.0.0"></script>
+<script src="js/content3.js?v=3.0.0"></script>
+<script src="js/game.js?v=3.0.0"></script>
+<script src="js/meta.js?v=3.0.0"></script>
+<script src="js/modes.js?v=3.0.0"></script>
+<script src="js/raids.js?v=3.0.0"></script>
+<script src="js/worldboss.js?v=3.0.0"></script>
+<script src="js/tower.js?v=3.0.0"></script>
+<script src="js/expeditions.js?v=3.0.0"></script>
+<script src="js/events.js?v=3.0.0"></script>
+<script src="js/story.js?v=3.0.0"></script>
+<script src="js/offline.js?v=3.0.0"></script>
+<script src="js/upgrades.js?v=3.0.0"></script>
+<script src="js/pather-core.js?v=3.0.0"></script>
+<script src="js/pather.js?v=3.0.0"></script>
+<script src="js/pather-svg.js?v=3.0.0"></script>
+<script src="js/auto.js?v=3.0.0"></script>
+<script src="js/stage.js?v=3.0.0"></script>
+<script src="js/title.js?v=3.0.0"></script>
 </body>
 </html>

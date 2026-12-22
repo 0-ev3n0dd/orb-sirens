@@ -2,7 +2,7 @@
 
 > **Live Site:** https://0-ev3n0dd.github.io/orb-sirens/  
 > **Repository:** `0-ev3n0dd/orb-sirens` (`main` branch → GitHub Pages)  
-> **Current Version:** `v2.8.0` (`c6e7a1b`, Dec 21, 2026)  
+> **Current Version:** `v3.0.0` (Dec 21, 2026)  
 > **Total Commits (through v2.8.0):** 38 commits over 13 days (Dec 9 – Dec 21, 2026)
 
 ---
@@ -128,6 +128,15 @@ Total code footprint: **~9,611 lines** across `index.html`, `css/style.css`, and
   - **44/44 Bespoke High-Production Backgrounds (`assets/hero-bg/<id>.jpg`):** Generated one unique `560×840` full-bleed fantasy stage scene per heroine tailored to her title, lore, and element (zero people/text).
   - **Independent Layered Rendering & Differential Parallax:** `OS_ART` / `OSArt` exposes `heroImgSrc(id)` and `heroBgSrc(id)` separately. `OSLive2D.mount()` renders a dedicated `.l2d-bg` bottom layer (`scale(1.08)` + counter-pointer motion + subtle ambient drift) beneath a transparent premultiplied-alpha WebGL character mesh (`.l2d-cv`), exposing `{ bgEl, canvas }` on the stage instance. All roster/team/banner/codex/story cards layer each cutout cleanly over her bespoke scene.
 
+### Era 8: Presentation Overhaul (`v3.0.0`, Dec 21, 2026)
+Presentation only. Damage formulas, economy and the save format are untouched (one new save field, `S.tut`, tracks the coach).
+- **New files:** `css/v3.css` (loaded after `style.css`, holds every v3 visual rule), `js/icons.js` (`OSIcons`, SVG icon set), `js/stage.js` (`OSStage`, battle stage director), `js/title.js` (title, preloader, coach), `assets/fonts/`, `assets/enemies/cut/` (25 transparent enemy cutouts).
+- **`OSStage` contract:** `game.js` calls it only through the guarded `ST('name', ...)` helper. It reads state and never writes it, so a stage error cannot break a battle.
+- **Layout:** `#view-battle` is split into `#bLeft` (stage, team, HP) and `#bRight` (board, path tools). Phones stack them and the stage takes the spare height; 1000px and wider places them side by side.
+- **Adding an enemy:** put the painting at `assets/enemies/<id>.jpg` and a transparent version at `assets/enemies/cut/<id>.webp`. A missing cutout falls back to the painting with a soft edge.
+- **Music:** `OSAudio.scene('menu' | 'battle' | 'boss')`. Scores are data in `SCORES` in `js/audio.js`.
+- **Placeholder note:** `astral_valkyrie`, `solar_archon` and `eclipse_seraph` are recolors of existing creatures and are worth replacing with bespoke art.
+
 ---
 
 ## 4. Technical Notes for Future Development (Animations & Releases)
@@ -140,7 +149,7 @@ Because character models (`assets/heroes/<id>.webp`) and backgrounds (`assets/he
 
 ### Standard Release Checklist
 1. Bump `VERSION` in `js/game.js`.
-2. Update `?v=X.Y.Z` on `css/style.css` and all `<script>` tags in `index.html`, plus the logo `<small>vX.Y.Z</small>` label.
+2. Update `?v=X.Y.Z` on `css/style.css` and all `<script>` tags in `index.html`, plus the `title` on `.logo`.
 3. Update the fallback version string in `js/art.js` and `js/live2d.js`.
 4. Add a changelog entry to `README.md` (and update `DEVELOPMENT_HISTORY.md` for major milestones).
 5. Syntax-check modified JS files (`node --check js/*.js`), commit and push to `main`, and verify live on `https://0-ev3n0dd.github.io/orb-sirens/` at phone viewport (`412×915`) with zero console/page/network errors.

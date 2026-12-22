@@ -42,7 +42,7 @@
     var d = HERO[id], o = S().roster[id]; opts = opts || {};
     var st = o ? o.stars : d.rarity;
     return '<div class="card' + C.foil(st) + (opts.locked ? ' locked' : '') + (o && C.team().indexOf(id) >= 0 && !opts.noTeam ? ' inteam' : '') + '" data-id="' + id + '" style="--c:' + D.EL[d.el].color + (opts.delay ? ';animation-delay:' + opts.delay + 's' : '') + '">' +
-      '<div class="pic">' + (opts.locked ? ART.portrait(Object.assign({}, d, { art: null })) : ART.portrait(d)) + '</div>' + elDot(d.el) +
+      '<div class="pic">' + (opts.locked ? '<div class="sil" style="--bg:url(\'' + abs(ART.heroBgSrc(d)) + '\');--m:url(\'' + abs(ART.heroImgSrc(d)) + '\')"><i></i></div>' : ART.portrait(d)) + '</div>' + elDot(d.el) +
       (opts.tag ? '<div class="tag">' + opts.tag + '</div>' : '') + (o && C.team().indexOf(id) >= 0 && !opts.noTeam ? '<span class="teamtag">TEAM</span>' : '') +
       '<div class="info"><b>' + (opts.locked ? '???' : d.name) + '</b><span class="stars">' + stars(st) + '</span>' +
       (o && !opts.locked ? '<span class="lv">Lv' + o.lvl + (o.aw ? ' ✦' + o.aw : '') + '</span>' : '') + '</div></div>';
@@ -763,9 +763,11 @@
     var A = AU.opts;
     $('#settingsBox').innerHTML =
       '<label class="set"><span>Sound effects</span><input type="checkbox" id="setSfx"' + (A.sfx ? ' checked' : '') + '></label>' +
-      '<label class="set"><span>Music (synth BGM)</span><input type="checkbox" id="setBgm"' + (A.bgm ? ' checked' : '') + '></label>' +
+      '<label class="set"><span>Music</span><input type="checkbox" id="setBgm"' + (A.bgm ? ' checked' : '') + '></label>' +
       '<label class="set"><span>Volume <b id="volV">' + Math.round(A.vol * 100) + '%</b></span><input type="range" id="setVol" min="0" max="1" step="0.05" value="' + A.vol + '"></label>' +
       '<label class="set"><span>Music volume <b id="bvolV">' + Math.round(A.bgmVol * 100) + '%</b></span><input type="range" id="setBVol" min="0" max="1" step="0.05" value="' + A.bgmVol + '"></label>' +
+      '<label class="set"><span>Vibration on matches</span><input type="checkbox" id="setHap"' + (s.opts.haptics !== false ? ' checked' : '') + '></label>' +
+      '<label class="set"><span>Skip the title screen</span><input type="checkbox" id="setTitle"' + (window.OSTitle && window.OSTitle.skip ? ' checked' : '') + '></label>' +
       '<label class="set"><span>Auto-repeat cleared floors</span><input type="checkbox" id="setRepeat"' + (s.opts.autoRepeat ? ' checked' : '') + '></label>' +
       '<label class="set"><span>Auto-fire skills during Auto-play</span><input type="checkbox" id="setAutoSk"' + (s.opts.autoSkills ? ' checked' : '') + '></label>' +
       '<label class="set"><span>VFX Quality <small class="hint">(Ultra = maximum cinematic flash)</small></span>' + FX.selectHtml('setVfx') + '</label>' +
@@ -774,6 +776,8 @@
     $('#setBgm').onchange = function () { AU.unlock(); AU.set('bgm', this.checked); C.renderTop(); };
     $('#setVol').oninput = function () { AU.set('vol', +this.value); $('#volV').textContent = Math.round(this.value * 100) + '%'; };
     $('#setBVol').oninput = function () { AU.set('bgmVol', +this.value); $('#bvolV').textContent = Math.round(this.value * 100) + '%'; };
+    $('#setHap').onchange = function () { s.opts.haptics = this.checked; C.save(); };
+    $('#setTitle').onchange = function () { window.OSTitle.skip = this.checked; };
     $('#setRepeat').onchange = function () { s.opts.autoRepeat = this.checked; C.save(); };
     $('#setAutoSk').onchange = function () { s.opts.autoSkills = this.checked; C.save(); };
     $('#setVfx').onchange = function () { FX.setQuality(this.value); C.toast('VFX quality: ' + this.value); };

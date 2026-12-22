@@ -9,7 +9,8 @@
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
   function offCap() { return (12 + (S.upg.offcap || 0)) * 3600; }
-  var VERSION = '2.8.0';
+  var VERSION = '3.0.0';
+  function ST(fn) { var o = window.OSStage; if (o && o[fn]) { try { return o[fn].apply(o, Array.prototype.slice.call(arguments, 1)); } catch (e) { console.warn('stage', fn, e); } } }
   var MAX_REALM = (D.REALMS && D.REALMS.length ? D.REALMS.length * 5 : 30);
   var MODES = {};
   function MM() { return B && MODES[B.mode]; }
@@ -62,12 +63,13 @@
       login: { day: '', n: 0, streak: 0, total: 0 },
       arena: { day: '', tix: 5, pts: 0, wins: 0, best: 0, rivals: [] },
       codex: { seen: {}, claimed: {} },
-      titles: {}, title: '', medals: 0, v2seen: true
+      titles: {}, title: '', medals: 0, v2seen: true, tut: 0
     };
   }
   function fixSave(o) {
     var d = defaultSave(), k;
     if (o.v2seen === undefined) o.v2seen = false;
+    if (o.tut === undefined) o.tut = ((o.stats && o.stats.battles > 0) || o.highest > 0) ? 9 : 0; // v3: only brand-new saves see the coach
     for (k in d) if (o[k] === undefined) o[k] = d[k];
     ['mats', 'upg', 'pup', 'pity', 'opts', 'stats', 'vault', 'quests', 'raid', 'wb', 'tower', 'exp', 'ev', 'story', 'login', 'arena', 'codex'].forEach(function (g) { if (!o[g] || typeof o[g] !== 'object') o[g] = JSON.parse(JSON.stringify(d[g])); for (var k2 in d[g]) if (o[g][k2] === undefined) o[g][k2] = d[g][k2]; });
     Object.keys(o.roster).forEach(function (id) {
@@ -484,6 +486,9 @@
         var shownCombo = combos.length + Math.min(FXK.cmbMax, TF.extra);
         comboPop((cx / g.cells.length + 0.5) * cell, (cy / g.cells.length + 0.5) * cell, shownCombo);
         sfx('combo', shownCombo);
+        ST('combo', shownCombo, 1 + (0.25 + 0.01 * U('combo')) * Math.max(0, shownCombo - 1));
+        liveTally(combos, TF, shownCombo);
+        if (navigator.vibrate && S.opts.haptics !== false && !document.hidden && !autoWas) { try { navigator.vibrate(Math.min(28, 8 + shownCombo * 2)); } catch (e) { } }
         var elName = E[g.t], bR = canvas.getBoundingClientRect(), cw = bR.width / COLS;
         var cpts = g.cells.map(function (p) { return cellClient(p[0], p[1]); });
         var ctr = FX.detonate(cpts, elName, cw);
@@ -494,7 +499,7 @@
           var info = PAT_INFO[g.pat];
           FX.callout(ctr.x, ctr.y, g.pat, elName, info.fx);
           sfx('pattern', g.pat);
-          if (prevP) { FX.tether(prevP, ctr, elName, turnPats.length); FX.chainBanner(turnPats.length); sfx('chain', turnPats.length); }
+          if (prevP) { FX.tether(prevP, ctr, elName, turnPats.length); ST('chain', turnPats.length, chainM(turnPats.length)); sfx('chain', turnPats.length); }
           renderPatStrip();
         }
         if (g.rows && g.pat !== 'line6') { var rc = {}; g.cells.forEach(function (p) { rc[p[0]] = (rc[p[0]] || 0) + 1; }); for (var rk in rc) if (rc[rk] === COLS) FX.rowSweep(cellClient(+rk, 0).y, bR.left, bR.right, elName, cw); }
@@ -550,13 +555,26 @@
     }
     return combos;
   }
+  // v3: running per-heroine damage totals while the board resolves (leader and chain multipliers land at the end, as in the damage step)
+  function liveTally(combos, TF, n) {
+    if (!B || B.over || !window.OSStage) return;
+    var cm = (1 + (0.25 + 0.01 * U('combo')) * Math.max(0, n - 1)) * comboAmpMult();
+    var out = B.team.map(function (h) {
+      if (!h) return 0;
+      var base = 0, cross = 0;
+      combos.forEach(function (c) { if (c.t !== h.el) return; var bv = 1 + 0.25 * (c.n - 3); if (c.pat) { if (c.pat === 'cross') cross++; else bv *= PAT_INFO[c.pat].m; } if (c.n === 4) bv *= Math.pow(1.5, h.tpa); base += bv; });
+      base += (TF.blast[h.el] || 0) * FXK.blast;
+      return base ? h.atk * base * Math.pow(2.5, cross) * cm * (1 + Math.min(FXK.enhCap, enhPer() * (TF.enh[h.el] || 0))) : 0;
+    });
+    ST('tally', out);
+  }
   function comboPop(x, y, n) {
     var d = document.createElement('div');
     d.className = 'combo c' + Math.min(10, n);
     d.style.left = (x / (cell * COLS) * 100) + '%';
     d.style.top = (y / (cell * ROWS) * 100) + '%';
     d.style.setProperty('--s', (1 + Math.min(n, 12) * 0.07).toFixed(2));
-    d.innerHTML = '<b>' + n + '</b> Combo';
+    d.innerHTML = '<b>' + n + '</b>';
     $('#comboLayer').appendChild(d);
     setTimeout(function () { d.remove(); }, 950);
   }
@@ -590,53 +608,76 @@
         ctx.arc(0, -0.06, 0.34, Math.PI * 0.85, Math.PI * 2.15); ctx.lineTo(0.2, 0.36); ctx.lineTo(-0.2, 0.36); ctx.closePath(); break;
     }
   }
-  var orbCache = {};
+  var orbCache = {}, slotSpr = null;
+  // v3 orbs: glass sphere with a dark rim, bounce light, an inset emblem and a crisp gloss crescent
   function orbSprite(type, size) {
     var key = type + ':' + size;
     if (orbCache[key]) return orbCache[key];
     var cv = document.createElement('canvas'); cv.width = cv.height = size;
-    var c2 = cv.getContext('2d'), r = size * 0.46, g = D.EL[E[type]].grad;
+    var c2 = cv.getContext('2d'), r = size * 0.45, g = D.EL[E[type]].grad;
     var save = ctx; ctx = c2;
     c2.translate(size / 2, size / 2);
-    c2.shadowColor = 'rgba(0,0,0,.45)'; c2.shadowBlur = size * 0.06; c2.shadowOffsetY = size * 0.03;
-    var grd = c2.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.08, 0, 0, r);
-    grd.addColorStop(0, g[0]); grd.addColorStop(0.5, g[1]); grd.addColorStop(1, g[2]);
-    c2.beginPath(); c2.arc(0, 0, r, 0, Math.PI * 2); c2.fillStyle = grd; c2.fill();
-    c2.shadowColor = 'transparent';
-    c2.lineWidth = Math.max(1, r * 0.07); c2.strokeStyle = 'rgba(255,255,255,.35)'; c2.stroke();
-    c2.save(); c2.scale(r, r);
+    c2.fillStyle = 'rgba(0,0,0,.38)'; c2.beginPath(); c2.ellipse(0, r * 0.12, r * 1.0, r * 0.98, 0, 0, 7); c2.fill();
+    c2.beginPath(); c2.arc(0, 0, r, 0, 7); c2.fillStyle = ART.shade(g[2], -46); c2.fill();
+    var R1 = r * 0.945, grd = c2.createRadialGradient(-R1 * 0.28, -R1 * 0.42, R1 * 0.06, 0, R1 * 0.06, R1 * 1.08);
+    grd.addColorStop(0, ART.shade(g[1], 34)); grd.addColorStop(0.42, g[1]); grd.addColorStop(0.86, g[2]); grd.addColorStop(1, ART.shade(g[2], -34));
+    c2.beginPath(); c2.arc(0, 0, R1, 0, 7); c2.fillStyle = grd; c2.fill();
+    c2.save(); c2.beginPath(); c2.arc(0, 0, R1, 0, 7); c2.clip();
+    var bl = c2.createRadialGradient(0, R1 * 0.98, 0, 0, R1 * 0.9, R1 * 0.95);
+    c2.globalCompositeOperation = 'lighter'; bl.addColorStop(0, ART.shade(g[1], 10)); bl.addColorStop(1, 'rgba(0,0,0,0)'); c2.globalAlpha = 0.5; c2.fillStyle = bl; c2.fillRect(-r, -r, 2 * r, 2 * r);
+    c2.restore();
+    c2.save(); c2.scale(r * 0.98, r * 0.98);
     if (type === JAM) {
-      c2.lineCap = 'round'; c2.lineWidth = 0.16; c2.strokeStyle = 'rgba(40,44,56,.85)';
-      c2.beginPath(); c2.moveTo(-0.3, -0.3); c2.lineTo(0.3, 0.3); c2.moveTo(0.3, -0.3); c2.lineTo(-0.3, 0.3); c2.stroke();
+      c2.lineCap = 'round';
+      [[0.05, 'rgba(255,255,255,.35)'], [0, 'rgba(24,27,36,.95)']].forEach(function (o) {
+        c2.lineWidth = 0.17; c2.strokeStyle = o[1]; c2.beginPath(); c2.moveTo(-0.3, -0.3 + o[0]); c2.lineTo(0.3, 0.3 + o[0]); c2.moveTo(0.3, -0.3 + o[0]); c2.lineTo(-0.3, 0.3 + o[0]); c2.stroke();
+      });
     } else {
+      c2.save(); c2.translate(0, 0.055); c2.beginPath(); orbPath(type); c2.lineJoin = 'round'; c2.lineWidth = 0.12; c2.strokeStyle = c2.fillStyle = ART.shade(g[2], -60); c2.globalAlpha = 0.6; c2.stroke(); c2.fill(); c2.restore();
       c2.beginPath(); orbPath(type);
-      c2.fillStyle = 'rgba(255,255,255,.9)'; c2.fill();
-      c2.lineWidth = 0.05; c2.strokeStyle = 'rgba(0,0,0,.25)'; c2.stroke();
-      if (type === POI) { c2.fillStyle = '#3a0a5a'; c2.beginPath(); c2.arc(-0.13, -0.06, 0.08, 0, 7); c2.arc(0.13, -0.06, 0.08, 0, 7); c2.fill(); }
+      var ig = c2.createLinearGradient(0, -0.5, 0, 0.5); ig.addColorStop(0, '#ffffff'); ig.addColorStop(0.55, '#fffdf8'); ig.addColorStop(1, ART.shade(g[1], 60));
+      c2.fillStyle = ig; c2.fill();
+      if (E[type] === 'wood') { c2.strokeStyle = g[2]; c2.lineWidth = 0.05; c2.lineCap = 'round'; c2.beginPath(); c2.moveTo(0.26, -0.26); c2.lineTo(-0.27, 0.27); c2.stroke(); }
+      if (type === POI) { c2.fillStyle = '#3a0a5a'; c2.beginPath(); c2.arc(-0.13, -0.06, 0.085, 0, 7); c2.arc(0.13, -0.06, 0.085, 0, 7); c2.fill(); }
     }
     c2.restore();
-    c2.beginPath(); c2.ellipse(-r * 0.3, -r * 0.48, r * 0.45, r * 0.2, -0.45, 0, Math.PI * 2);
-    var hl = c2.createLinearGradient(0, -r, 0, -r * 0.2); hl.addColorStop(0, 'rgba(255,255,255,.85)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
-    c2.fillStyle = hl; c2.fill();
-    c2.beginPath(); c2.arc(r * 0.42, r * 0.38, r * 0.08, 0, 7); c2.fillStyle = 'rgba(255,255,255,.45)'; c2.fill();
+    // gloss crescent
+    c2.save(); c2.beginPath(); c2.arc(0, 0, R1 * 0.93, 0, 7); c2.clip();
+    c2.beginPath(); c2.arc(0, 0, R1 * 0.93, 0, 7); c2.arc(R1 * 0.05, R1 * 0.34, R1 * 1.05, 0, 7, true);
+    var hl = c2.createLinearGradient(0, -R1, 0, -R1 * 0.2); hl.addColorStop(0, 'rgba(255,255,255,.82)'); hl.addColorStop(1, 'rgba(255,255,255,.12)');
+    c2.fillStyle = hl; c2.fill('evenodd'); c2.restore();
+    c2.beginPath(); c2.arc(0, 0, R1 * 0.975, Math.PI * 0.18, Math.PI * 0.62); c2.lineWidth = Math.max(1, r * 0.045); c2.strokeStyle = 'rgba(255,255,255,.42)'; c2.stroke();
     ctx = save;
     orbCache[key] = cv; return cv;
   }
-  function drawOrb(x, y, r, type, alpha) {
-    var px = Math.round(cell * 0.92 * dpr), spr = orbSprite(type, px);
-    var s = r / (cell * 0.43) * cell * 0.92;
+  function drawOrb(x, y, r, type, alpha, sx, sy) {
+    var px = Math.round(cell * 0.94 * dpr), spr = orbSprite(type, px);
+    var s = r / (cell * 0.43) * cell * 0.94, w = s * (sx || 1), h = s * (sy || 1);
     ctx.globalAlpha = alpha;
-    ctx.drawImage(spr, x - s / 2, y - s / 2, s, s);
+    ctx.drawImage(spr, x - w / 2, y + s / 2 - h, w, h);
     ctx.globalAlpha = 1;
+  }
+  function slotSprite() {
+    var W = Math.round(cell * COLS * dpr), H = Math.round(cell * ROWS * dpr);
+    if (slotSpr && slotSpr.width === W && slotSpr.height === H) return slotSpr;
+    slotSpr = document.createElement('canvas'); slotSpr.width = W; slotSpr.height = H;
+    var x = slotSpr.getContext('2d'), k = cell * dpr;
+    x.fillStyle = '#150b26'; x.fillRect(0, 0, W, H);
+    for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) {
+      var g = x.createRadialGradient((c + 0.5) * k, (r + 0.55) * k, k * 0.1, (c + 0.5) * k, (r + 0.5) * k, k * 0.72);
+      g.addColorStop(0, (r + c) % 2 ? '#1c1033' : '#2a1848'); g.addColorStop(1, (r + c) % 2 ? '#160c28' : '#1f1238');
+      x.fillStyle = g; x.fillRect(c * k, r * k, k, k);
+    }
+    return slotSpr;
   }
   function resize() {
     var w = $('#boardWrap').clientWidth || 360;
     dpr = window.devicePixelRatio || 1;
     var nc = w / COLS;
-    if (Math.abs(nc - cell) > 0.5) orbCache = {};
+    if (Math.abs(nc - cell) > 0.5) orbCache = {}; slotSpr = null;
     cell = nc;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(cell * ROWS * dpr);
-    canvas.style.height = (cell * ROWS) + 'px';
+    canvas.style.height = (cell * ROWS) + 'px'; drawnSig = null;
   }
   var lastFrame = performance.now();
   function frame(now) {
@@ -645,36 +686,50 @@
     requestAnimationFrame(frame);
   }
   var lastFrameAt = Date.now(), frameErr = 0;
+  var slide = {}, land = {}, drawnSig = null, wasBusy = true, autoWas = false;
+  function boardBusy(now) {
+    if (dragging || held) return true;
+    var k; for (k in clearing) return true; for (k in flash) return true; for (k in clouds) return true; for (k in slide) return true; for (k in land) return true;
+    for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) if (fall[r][c] > 0 || fv[r][c] < 0 || fxg[r][c] || grid[r][c] === WILD || (bt[r][c] && now - bt[r][c] < 1700)) return true;
+    return false;
+  }
   function frameBody(now) {
     var dt = Math.min(40, now - lastFrame); lastFrame = now;
+    if (dragging) autoWas = autoDrag;
+    if (currentView === 'battle') drawBoard(now, dt);
+    boardTimers(now);
+  }
+  function drawBoard(now, dt) {
+    // v3: a settled board is not repainted, which keeps phones cool between moves
+    var busy = boardBusy(now), sig = busy ? null : grid.join('|');
+    if (!busy && !wasBusy && sig === drawnSig) return;
+    wasBusy = busy; drawnSig = sig;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(slotSprite(), 0, 0, canvas.width, canvas.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, cell * COLS, cell * ROWS);
-    for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) {
-      ctx.fillStyle = (r + c) % 2 ? 'rgba(30,14,48,.82)' : 'rgba(52,26,78,.82)';
-      ctx.fillRect(c * cell, r * cell, cell, cell);
-    }
     var R = cell * 0.43, acc = cell * 0.00011;
     for (var r2 = 0; r2 < ROWS; r2++) for (var c2 = 0; c2 < COLS; c2++) {
-      var t = grid[r2][c2];
+      var t = grid[r2][c2], k = r2 + ',' + c2;
       if (fall[r2][c2] > 0 || fv[r2][c2] < 0) {
         fv[r2][c2] += acc * dt; fall[r2][c2] -= fv[r2][c2] * dt;
         if (fall[r2][c2] <= 0) {
-          if (fv[r2][c2] > cell * 0.005) { fv[r2][c2] = -fv[r2][c2] * 0.28; fall[r2][c2] = 0.01; }
+          if (fv[r2][c2] > cell * 0.005) { fv[r2][c2] = -fv[r2][c2] * 0.2; fall[r2][c2] = 0.01; land[k] = now; }
           else { fall[r2][c2] = 0; fv[r2][c2] = 0; }
         }
       }
       if (t == null) continue;
-      var x = (c2 + 0.5) * cell, y = (r2 + 0.5) * cell - fall[r2][c2];
-      var k = r2 + ',' + c2, a = 1, rr = R;
-      if (clearing[k]) { var p = clamp((now - clearing[k]) / 160, 0, 1); a = 1 - p; rr = R * (1 + p * 0.35); }
-      if (held && dragging && held.r === r2 && held.c === c2) a = 0.3;
-      if (flash[k]) { var fp = (now - flash[k]) / 450; if (fp > 1) delete flash[k]; else rr = R * (1 + Math.sin(fp * Math.PI) * 0.28); }
+      var x = (c2 + 0.5) * cell, y = (r2 + 0.5) * cell - fall[r2][c2], a = 1, rr = R, sx = 1, sy = 1, wh = 0;
+      if (slide[k]) { var sp = (now - slide[k].t) / 95; if (sp >= 1) delete slide[k]; else { var se = Math.pow(1 - sp, 3); x += slide[k].dx * cell * se; y += slide[k].dy * cell * se; } }
+      if (land[k]) { var lp = (now - land[k]) / 190; if (lp >= 1) delete land[k]; else { var q = Math.sin(lp * Math.PI) * 0.13; sx = 1 + q * 0.7; sy = 1 - q; } }
+      if (clearing[k]) { var p = clamp((now - clearing[k]) / 160, 0, 1); a = 1 - p * p; rr = R * (1 + p * 0.3); wh = Math.sin(Math.min(1, p * 1.4) * Math.PI); }
+      if (held && dragging && held.r === r2 && held.c === c2) a = 0.26;
+      if (flash[k]) { var fp = (now - flash[k]) / 450; if (fp > 1) delete flash[k]; else { rr = R * (1 + Math.sin(fp * Math.PI) * 0.22); wh = Math.max(wh, 0.7 * (1 - fp)); } }
       if (y > -cell) {
         var tk = bt[r2][c2];
         if (tk && (fall[r2][c2] > 0 || now - tk < 1600)) { OB.drawTint(ctx, x, y, rr, D.EL[E[t]].color, fall[r2][c2] > 0 ? 1 : clamp(1 - (now - tk) / 1600, 0.2, 1), now, fall[r2][c2] > 0); }
-        drawOrb(x, y, rr, t, a);
+        drawOrb(x, y, rr, t, a, sx, sy);
         if (t === WILD) { ctx.globalAlpha = a; OB.drawWild(ctx, x, y, rr, now); ctx.globalAlpha = 1; }
         if (fxg[r2][c2]) { ctx.globalAlpha = a; OB.drawFx(ctx, x, y, rr, fxg[r2][c2], now, E[t]); ctx.globalAlpha = 1; }
+        if (wh > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = wh * 0.75; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fill(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
       }
     }
     for (var ck in clouds) {
@@ -685,13 +740,17 @@
       ctx.fillStyle = 'rgba(220,210,255,.55)'; ctx.font = 'bold ' + Math.round(cell * 0.42) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('?', cx, cy + Math.sin(now / 400 + +cp[1]) * 2);
     }
-    if (phase === 'idle' || phase === 'dragging') FX.fever(0);
     if (held && dragging && grid[held.r]) {
-      var cb = canvas.getBoundingClientRect();
-      FX.trail(cb.left + pointer.x * cb.width / (cell * COLS), cb.top + pointer.y * cb.height / (cell * ROWS), D.EL[E[grid[held.r][held.c]]].color);
-      ctx.save(); ctx.shadowColor = D.EL[E[grid[held.r][held.c]]].color; ctx.shadowBlur = 18;
-      drawOrb(pointer.x, pointer.y, R * 1.15, grid[held.r][held.c], 0.95); if (fxg[held.r][held.c]) OB.drawFx(ctx, pointer.x, pointer.y, R * 1.15, fxg[held.r][held.c], now, E[grid[held.r][held.c]]); ctx.restore();
+      var cb = canvas.getBoundingClientRect(), ht = grid[held.r][held.c];
+      FX.trail(cb.left + pointer.x * cb.width / (cell * COLS), cb.top + pointer.y * cb.height / (cell * ROWS), D.EL[E[ht]].color);
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 14 * dpr; ctx.shadowOffsetY = 7 * dpr;
+      drawOrb(pointer.x, pointer.y - cell * 0.06, R * 1.2, ht, 1); ctx.restore();
+      if (ht === WILD) OB.drawWild(ctx, pointer.x, pointer.y - cell * 0.06, R * 1.2, now);
+      if (fxg[held.r][held.c]) OB.drawFx(ctx, pointer.x, pointer.y - cell * 0.06, R * 1.2, fxg[held.r][held.c], now, E[ht]);
     }
+  }
+  function boardTimers(now) {
+    if (phase === 'idle' || phase === 'dragging') FX.fever(0);
     var mf = $('#movefill');
     if (dragging && moveStart && !(autoDrag && ignoreTimer)) {
       var left = 1 - (now - moveStart) / (moveTime() * 1000);
@@ -717,6 +776,7 @@
     var tmp = grid[nr][nc]; grid[nr][nc] = grid[held.r][held.c]; grid[held.r][held.c] = tmp;
     var tf = fxg[nr][nc]; fxg[nr][nc] = fxg[held.r][held.c]; fxg[held.r][held.c] = tf; var tb = bt[nr][nc]; bt[nr][nc] = bt[held.r][held.c]; bt[held.r][held.c] = tb;
     fall[held.r][held.c] = 0; fv[held.r][held.c] = 0;
+    slide[held.r + ',' + held.c] = { dx: nc - held.c, dy: nr - held.r, t: performance.now() }; delete slide[nr + ',' + nc];
     held = { r: nr, c: nc }; moved = true;
     dragPath.push([nr, nc]);
     if (!moveStart) moveStart = performance.now();
@@ -1012,8 +1072,10 @@
       if (PM && PM.heroMult) { var hmul = PM.heroMult(h, nRaw, combos, B); if (!hmul) continue; raw *= hmul; }
       var slot = document.querySelector('#teamRow .tslot[data-i="' + i + '"]');
       if (slot) { slot.classList.remove('atk'); void slot.offsetWidth; slot.classList.add('atk'); }
-      for (var ti = 1; ti < targets.length; ti++) FX.spell(h.el, slot, enemyEl(targets[ti]));
-      await FX.spell(h.el, slot, enemyEl(targets[0]));
+      ST('tallyOne', i, raw);
+      var from = ST('attack', i, enemyEl(targets[0])) || slot;
+      for (var ti = 1; ti < targets.length; ti++) FX.spell(h.el, from, enemyEl(targets[ti]));
+      await FX.spell(h.el, from, enemyEl(targets[0]));
       for (ti = 0; ti < targets.length; ti++) {
         var tt = targets[ti]; if (tt.hp <= 0) continue;
         var em = elemMult(h.el, tt.el); if (pierce && em < 1) em = 1;
@@ -1032,6 +1094,7 @@
     }
     LT.fx = { extra: n - nRaw, enh: TF.enh, chg: TF.chg, hb: TF.hb, shd: TF.shd, cln: TF.cln, gld: TF.gold, blast: TF.blast, bombs: TF.bombs, nRaw: nRaw };
     var turnDmg = LT.hits.reduce(function (a, x) { return a + (x.dmg || 0); }, 0);
+    ST('total', turnDmg, nRaw);
     if (turnDmg > 0 && /^(realm|abyss|tower|vault|event)$/.test(B.mode)) S.stats.dpt = S.stats.dpt ? Math.round(S.stats.dpt * 0.9 + turnDmg * 0.1) : Math.round(turnDmg);
     setTimeout(function () { renderPatStrip(true); }, 1600);
     await endOfTurn();
@@ -1066,7 +1129,7 @@
   async function hurtTeam(dmg, e) {
     dmg = Math.round(dmg);
     if (B.dr && B.dr.t > 0) { dmg = Math.round(dmg * (1 - B.dr.pct)); FX.crossShield($('#hpbar'), B.dr.pct > 0.3); }
-    B.hp = Math.max(0, B.hp - dmg); sfx('hurt');
+    B.hp = Math.max(0, B.hp - dmg); sfx('hurt'); ST('hurt', B.hp / B.max);
     var el = enemyEl(e); if (el) { el.classList.remove('lunge'); void el.offsetWidth; el.classList.add('lunge'); }
     FX.shake($('#view-battle'), 7);
     FX.number($('#view-battle'), $('#hpbar'), '-' + fmt(dmg), 'hurt');
@@ -1282,7 +1345,7 @@
     var canNext = mode === 'realm' ? B.floor < MAX_REALM : mode === 'abyss';
     var vaultLeft = mode === 'vault' ? 3 - S.vault.runs : 1;
     showModal('<div class="result win"><div class="rbanner">VICTORY</div><h2>' + title + ' ♡</h2>' +
-      '<div class="rewards">' + lines.join('') + '<span class="rw xp">+' + fmt(B.xp) + ' XP each</span><span class="rw">Best combo ' + B.best + '</span></div>' + gearHtml +
+      '<div class="rewards">' + lines.join('') + '<span class="rw xp">+' + fmt(B.xp) + ' XP each</span></div>' + gearHtml +
       (ups.length ? '<p class="hint">Level up! ' + ups.join(', ') + '</p>' : '') +
       (bonds.length ? '<p class="bondup">♡ ' + bonds.join('<br>♡ ') + '</p>' : '') +
       '<div id="repeatNote" class="hint"></div>' +
@@ -1376,7 +1439,7 @@
       if (B.pass.cut) bits.push('☠ −' + Math.round(jpCut() * 100) + '%');
       if (bits.length) html += '<span class="skchip pas" title="Always on, from leader skills, awakenings and upgrades: ' + bits.join(', ') + '"><i>∞ ' + bits.slice(0, 3).join(' ') + '</i></span>';
     }
-    bar.innerHTML = html || '<span class="skidle">Skyfall buffs: none</span>';
+    bar.innerHTML = html;
     bar.classList.toggle('on', act.length > 0);
   }
   function shuffled(a) { for (var i = a.length - 1; i > 0; i--) { var j = rnd(i + 1), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
@@ -1429,7 +1492,7 @@
     var h = B.team[i]; if (!h || h.cd > 0) return;
     var d = HERO[h.id], sk = d.skill;
     phase = 'locked';
-    h.cd = sk.cd;
+    h.cd = sk.cd; ST('skill', i);
     track('skill', 1);
     renderTeamRow();
     sfx('cutin');
@@ -1493,9 +1556,15 @@
     $('#souls').textContent = fmt(S.souls);
     $('#soulPill').classList.toggle('hidden', !S.souls && !S.rebirths);
     var ir = idleRate(); $('#rate').textContent = ir < 100 ? ir.toFixed(1) : fmt(ir);
-    var A = AU && AU.opts; if (A) { $('#muteBtn').textContent = A.sfx ? '🔊' : '🔇'; $('#bgmBtn').classList.toggle('off', !A.bgm); }
+    var A = AU && AU.opts; if (A) { $('#muteBtn').classList.toggle('off', !A.sfx); $('#muteBtn').setAttribute('aria-pressed', !!A.sfx); $('#bgmBtn').classList.toggle('off', !A.bgm); $('#bgmBtn').setAttribute('aria-pressed', !!A.bgm); }
   }
-  function enemyArt(e) { return e.art ? '<img src="' + e.art + '" alt="" draggable="false">' : ART.enemy(e); }
+  // v3: regular foes and rival heroines render as transparent cutouts; boss paintings fill the stage behind a soft vignette
+  function enemyArt(e) {
+    if (!e.art) return ART.enemy(e);
+    var m = /assets\/enemies\/([\w-]+)\.jpg/.exec(e.art), hero = /assets\/heroes\//.test(e.art);
+    if (m) return '<img class="cut" src="assets/enemies/cut/' + m[1] + '.webp?v=' + VERSION + '" alt="" draggable="false" onerror="this.onerror=null;this.className=\'scene\';this.src=\'' + e.art + '\'">';
+    return '<img class="' + (hero ? 'cut rival' : 'scene') + '" src="' + (hero ? ART.bust(e.art) : e.art) + '" alt="" draggable="false">';
+  }
   function statusChips(e) {
     var s = '';
     if (e.shieldT > 0) s += '<span class="chip shd">◇ ' + e.shield + '+ combos · ' + e.shieldT + 't</span>';
@@ -1514,7 +1583,7 @@
       box.innerHTML = B.enemies.map(function (e, i) {
         return '<div class="enemy' + (e.boss ? ' boss' : '') + ' enter" data-i="' + i + '" style="--c:' + D.EL[e.el].color + ';animation-delay:' + (i * 0.08) + 's">' +
           '<div class="ecd"></div><div class="eart">' + enemyArt(e) + '</div><div class="estat"></div>' +
-          '<div class="ename"></div><div class="ehp"><div></div></div><div class="eint"></div></div>';
+          '<div class="eplate"><div class="ename"></div><div class="ehp"><s></s><div></div></div><div class="eint"></div></div></div>';
       }).join('');
       box.querySelectorAll('.enemy').forEach(function (n) {
         n.addEventListener('click', function () { if (B) { B.target = +n.dataset.i; sfx('click'); renderEnemies(); } });
@@ -1530,7 +1599,7 @@
       n.classList.toggle('enraged', e.enraged);
       n.querySelector('.ename').innerHTML = elDot(e.el) + e.name;
       var bar = n.querySelector('.ehp div');
-      bar.style.width = (e.hp / e.max * 100) + '%';
+      bar.style.width = (e.hp / e.max * 100) + '%'; n.querySelector('.ehp s').style.width = (e.hp / e.max * 100) + '%';
       var cd = n.querySelector('.ecd'); cd.textContent = e.cd; cd.classList.toggle('soon', e.cd <= 1);
       n.querySelector('.eint').innerHTML = e.hp > 0 ? intentHtml(e) : '';
       n.querySelector('.estat').innerHTML = e.hp > 0 ? statusChips(e) : '';
@@ -1540,13 +1609,14 @@
       bb.classList.remove('hidden');
       var p = boss.hp / boss.max, ph = p > 0.6 ? 1 : p > 0.3 ? 2 : 3;
       bb.innerHTML = '<div class="bb-name"><b>' + boss.name + '</b> <small>' + boss.title + '</small><span class="ph">' + (boss.phaseTxt || ('Phase ' + ph + '/3')) + '</span></div>' +
-        '<div class="bb-bar"><div class="bb-fill" style="width:' + (p * 100) + '%;background:linear-gradient(90deg,' + D.EL[boss.el].color + ',#fff0)"></div>' + (boss.ticks || [30, 60]).map(function (x) { return '<i style="left:' + x + '%"></i>'; }).join('') + '<span>' + fmt(boss.hp) + ' / ' + fmt(boss.max) + '</span></div>';
+        '<div class="bb-bar"><s style="width:' + (boss._ghost == null ? p * 100 : boss._ghost) + '%"></s><div class="bb-fill" style="width:' + (p * 100) + '%;background:' + D.EL[boss.el].color + '"></div>' + (boss.ticks || [30, 60]).map(function (x) { return '<i style="left:' + x + '%"></i>'; }).join('') + '<span>' + fmt(boss.hp) + ' / ' + fmt(boss.max) + '</span></div>';
+      (function (pp) { var g = bb.querySelector('.bb-bar s'); if (g) { void g.offsetWidth; g.style.width = pp + '%'; } boss._ghost = pp; })(p * 100);
     } else bb.classList.add('hidden');
   }
   function renderHp() {
     if (!B) { $('#hpfill').style.width = '100%'; $('#hptext').textContent = ''; var bd0 = $('#drBadge'); if (bd0) { bd0.textContent = ''; bd0.className = ''; } $('#hpbar').classList.remove('dr'); return; }
     var p = B.hp / B.max;
-    $('#hpfill').style.width = (p * 100) + '%';
+    $('#hpfill').style.width = (p * 100) + '%'; if ($('#hpghost')) $('#hpghost').style.width = (p * 100) + '%';
     $('#hpfill').classList.toggle('low', p < 0.3);
     $('#hptext').textContent = fmt(B.hp) + ' / ' + fmt(B.max);
     var bd = $('#drBadge'); if (bd) { bd.textContent = B.dr ? '🛡 ' + Math.round(B.dr.pct * 100) + '% DR' : ''; bd.className = B.dr ? 'on' : ''; }
@@ -1562,7 +1632,8 @@
       var ready = bh && cd === 0 && !B.over;
       return '<div class="tslot' + foil(e.stars) + (ready ? ' ready' : '') + (i === 5 ? ' helper' : '') + '" data-i="' + i + '" style="--c:' + D.EL[d.el].color + '">' +
         ART.portrait(d) + elDot(d.el) + (i === 0 ? '<span class="lead">L</span>' : i === 5 ? '<span class="lead h">H</span>' : '') +
-        '<div class="cd">' + (bh ? (ready ? 'SKILL!' : 'CD ' + cd) : 'Lv' + e.lvl) + '</div></div>';
+        (bh && !ready ? '<i class="cdm" style="--p:' + Math.round(100 * (1 - Math.min(1, cd / Math.max(1, d.skill.cd)))) + '%"></i>' : '') +
+        '<div class="cd">' + (bh ? (ready ? 'SKILL' : cd) : 'Lv' + e.lvl) + '</div></div>';
     }).join('');
     row.querySelectorAll('.tslot[data-i]').forEach(function (n) {
       n.addEventListener('click', function () {
@@ -1593,12 +1664,12 @@
     $('#prevFloor').disabled = !!inB || sel.mode === 'vault' || !!LM || (sel.mode === 'realm' ? S.floor <= 1 : sel.floor <= 1);
     $('#nextFloor').disabled = !!inB || sel.mode === 'vault' || !!LM || (sel.mode === 'realm' ? S.floor >= Math.min(MAX_REALM, S.highest + 1) : sel.floor >= S.abyssBest + 1);
     $('#repeatBtn').classList.toggle('on', !!S.opts.autoRepeat);
-    $('#repeatBtn').textContent = '⟳ Repeat' + (S.opts.autoRepeat ? ' ON' : '');
+    $('#repeatBtn').setAttribute('aria-pressed', !!S.opts.autoRepeat);
     if (!B) {
       $('#boardOverlay').classList.remove('hidden');
-      $('#ovTitle').textContent = L.title + (L.boss ? ' — Boss!' : '');
+      $('#ovTitle').textContent = L.title + (L.boss ? ': Boss' : '');
       var bossName = L.boss ? (sel.mode === 'realm' ? D.BOSSES[L.realm.boss].name + ', ' + D.BOSSES[L.realm.boss].title : 'A random Realm Boss') : '';
-      if (L.desc) $('#ovSub').innerHTML = L.desc + '<br><button class="small ghost" id="ovBack">↩ Back to Realms</button>'; else $('#ovSub').innerHTML = (bossName ? '<b class="bosstag">BOSS</b> ' + bossName + '<br>' : '') + 'Drag orbs to match 3+. Chain combos, ♥ heals, avoid ☠ poison.';
+      if (L.desc) $('#ovSub').innerHTML = L.desc + '<br><button class="small ghost" id="ovBack">↩ Back to Realms</button>'; else $('#ovSub').innerHTML = (bossName ? '<b class="bosstag">BOSS</b> ' + bossName + '<br>' : '') + (bossName ? 'Watch its intent under the health bar.' : S.highest < 3 ? 'Drag one orb through the others to line up 3 or more.' : '');
       var hs = helpers();
       $('#ovHelpers').innerHTML = '<small>Helper</small>' + hs.map(function (h, i) {
         return '<button class="hchip' + (S.helper === i ? ' on' : '') + '" data-h="' + i + '" title="' + leadDesc(h.id, h.e).replace(/"/g, '') + '">' + ART.portrait(HERO[h.id]) + '<span><b>' + HERO[h.id].name + '</b><i>' + HERO[h.id].lead.name + '</i></span></button>';
@@ -1610,12 +1681,12 @@
       $('#ovLead').innerHTML = (team()[0] ? '<b>' + HERO[team()[0]].lead.name + '</b>: ' + leadDesc(team()[0], S.roster[team()[0]]) : 'No leader') + (hl ? '<br><b>' + HERO[hl.id].lead.name + '</b> (helper): ' + leadDesc(hl.id, hl.e) : '');
       $('#enemies').innerHTML = ''; $('#enemies').dataset.wave = '';
     }
-    renderEnemies(); renderHp(); renderTeamRow(); renderSky();
+    renderEnemies(); renderHp(); renderTeamRow(); renderSky(); ST('sync', B, sel, realm, L);
     Core.hooks.forEach(function (fn) { try { fn(B, sel); } catch (e) { console.warn(e); } });
   }
 
   // ================================================================ modal / toast / views
-  function showModal(html, cls) { if (window.OSLive2D) window.OSLive2D.destroyIn($('#modalBody')); $('#modalBody').innerHTML = html; $('#modalBody').className = 'modal-card ' + (cls || ''); $('#modal').classList.remove('hidden'); }
+  function showModal(html, cls) { if (window.OSLive2D) window.OSLive2D.destroyIn($('#modalBody')); $('#modalBody').innerHTML = html; $('#modalBody').className = 'modal-card ' + (cls || ''); $('#modal').classList.remove('hidden'); $('#modalBody').scrollTop = 0; ST('modal', $('#modalBody'), B); }
   function closeModal() { if (window.OSLive2D) window.OSLive2D.destroyIn($('#modalBody')); $('#modal').classList.add('hidden'); }
   var toastT;
   function toast(msg) { var t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show'); }, 2200); }
@@ -1627,6 +1698,7 @@
     if (v === 'battle') resize();
     renderAll();
     window.scrollTo(0, 0);
+    ST('view', v);
   }
   function renderAll() {
     renderTop(); renderBattle(); updateBadges();
@@ -1676,7 +1748,7 @@
   // v2.3.2: mobile browsers can discard the board canvas or stall the draw loop while the page is frozen.
   function kickRender() {
     // Android can drop the pixels of offscreen canvases while the page is frozen; cached orb sprites then draw blank.
-    orbCache = {};
+    orbCache = {}; slotSpr = null; drawnSig = null;
     if (!grid.length || !grid[0] || grid[0].length < COLS) { try { newBoard(); } catch (e) { } }
     try { resize(); } catch (e) { }
     if (Date.now() - lastFrameAt > 1500) { lastFrameAt = Date.now(); requestAnimationFrame(frame); }

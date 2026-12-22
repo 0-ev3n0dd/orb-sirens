@@ -1,10 +1,22 @@
-# Orb Sirens ♡ (v2.0)
+# Orb Sirens ♡ (v3.0.0)
 
 A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It is pure static HTML/CSS/JS with no build step and no installs, so it runs on GitHub Pages in any modern browser, desktop or phone.
 
 **Play:** https://0-ev3n0dd.github.io/orb-sirens/
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
+
+## v3.0.0: Presentation overhaul
+
+- **Heroines on the battlefield:** your whole team stands on the stage using the v2.8 cutouts. They step in to attack, cast and flinch. Regular enemies are now transparent cutouts instead of circular thumbnails, and boss paintings fill the stage.
+- **Readable combat:** one combo counter, rolling damage totals above each heroine, a turn total, delayed "damage taken" on health bars, and callouts that no longer overlap or run off the board. The suggested path clears while matches resolve.
+- **Board feel:** redrawn orbs, sliding swaps, landing squash, match flash, optional vibration. A settled board is no longer repainted.
+- **Desktop layout** (1000px and wider) with a side rail, a wide stage and a large board, plus layouts for small and landscape phones.
+- **Title screen** with preloading (can be skipped in Settings), a five-step first-battle coach for new saves only, and new victory and defeat screens with a clear rank.
+- **Music:** menu, battle and boss scores that switch on the beat, with reverb, ducking and a limiter. Music is on by default for players who never changed audio settings.
+- **New interface styling:** bundled fonts (Anton, DM Sans, both SIL OFL), a drawn icon set, larger text and touch targets, reduced-motion support.
+- **Fixes:** the Skill Cut-In Fast/Off setting was ignored; Astral Valkyrie, Solar Archon and Eclipse Seraph had no art or id, which also made 100% Codex impossible; unowned heroines showed as black boxes in the Codex; selector pills rendered blurry.
+- Game balance, formulas and the save format are unchanged. Old saves load as before.
 
 ## v2.7.0: Full 44/44 Heroine Art Style Overhaul
 

@@ -75,9 +75,9 @@
     ['autoHotkey', 'Hotkey: A = Auto, S = stop Auto-play', 'check']
   ];
   var bar = document.createElement('div'); bar.id = 'patherBar';
-  var html = '<div class="pbtns"><button id="pToggle" class="small">Pather</button><button id="pSolve" class="small blue">Solve</button>' +
-    '<button id="pReplay" class="small alt">▶ Replay</button><button id="pAuto" class="small auto" title="Play the suggested path (hotkey: A)">⚡ Auto</button>' +
-    '<button id="pAutoPlay" class="small ghost" title="Keep solving and playing every turn">Auto-play: OFF</button><button id="pGear" class="small ghost">⚙ Settings</button><button id="pPatterns" class="small ghost" title="Match shapes, their combat effects and Pattern Chains">✦ Patterns</button></div>' +
+  var html = '<div class="pbtns"><button id="pToggle" class="small" title="Show or hide the suggested path" data-ic="path"><span>Path</span></button><button id="pSolve" class="small" title="Find a path now" data-ic="solve"><span>Solve</span></button>' +
+    '<button id="pReplay" class="small" title="Replay the path as an animation" data-ic="repeat"><span>Replay</span></button><button id="pAuto" class="small auto" title="Play the suggested path once (hotkey: A)" data-ic="play"><span>Move</span></button>' +
+    '<button id="pAutoPlay" class="small ghost" title="Keep solving and playing every turn" data-ic="bolt"><span>Auto</span></button><button id="pGear" class="small ghost" title="Path settings" aria-label="Path settings" data-ic="gear"></button><button id="pPatterns" class="small ghost" title="Match pattern guide" aria-label="Match pattern guide" data-ic="pattern"></button></div>' +
     '<div id="pInfo" class="pinfo"></div><div id="pPanel" class="ppanel hidden">';
   SPEC.forEach(function (s) {
     if (s[0] === 'h') { html += '<h4>' + s[1] + '</h4>'; return; }
@@ -92,6 +92,7 @@
   html += '<div class="prow"><button id="pReset" class="small ghost">Reset pather settings</button> <button id="pDebug" class="small ghost">Copy debug info</button></div></div>';
   bar.innerHTML = html;
   wrap.parentNode.insertBefore(bar, wrap.nextSibling);
+  if (window.OSIcons) window.OSIcons.apply(bar);
 
   function syncControls() {
     SPEC.forEach(function (s) {
@@ -100,7 +101,7 @@
       if (s[2] === 'check') el.checked = !!v; else el.value = v;
       var rv = $('#pp_' + s[0] + '_v'); if (rv) rv.textContent = v;
     });
-    $('#pToggle').textContent = 'Pather: ' + (P.enabled ? 'ON' : 'OFF');
+    $('#pToggle span').textContent = 'Path'; $('#pToggle').setAttribute('aria-pressed', !!P.enabled);
     $('#pToggle').classList.toggle('ghost', !P.enabled);
     $('#pPanel').classList.toggle('hidden', !P.open);
     $('#pReplay').disabled = !cur;
@@ -142,7 +143,7 @@
   function getWorker() {
     if (worker || workerBad) return worker;
     try {
-      worker = new Worker('js/pather-worker.js?v=2.3.3');
+      worker = new Worker('js/pather-worker.js?v=3.0.0');
       worker.onmessage = onResult;
       worker.onerror = function (e) { console.warn('pather worker failed, using main thread', e && e.message); workerBad = true; dropWorker(); if (pendingSig) { pendingSig = null; requestSolve(true); } };
     } catch (e) { workerBad = true; worker = null; }
@@ -404,7 +405,7 @@
   // v2.3.4: keep the button label and status line in agreement, and free a battle whose phase got stuck.
   function syncLabels() {
     var btn = $('#pToggle'), want = 'Pather: ' + (P.enabled ? 'ON' : 'OFF');
-    if (btn && btn.textContent !== want) { btn.textContent = want; btn.classList.toggle('ghost', !P.enabled); updateInfo(); }
+    if (btn && btn.classList.contains('ghost') === !!P.enabled) { btn.classList.toggle('ghost', !P.enabled); btn.setAttribute('aria-pressed', !!P.enabled); updateInfo(); }
     var info = $('#pInfo');
     if (info && P.enabled && /^Overlay is off/.test(info.textContent)) updateInfo();
     if (info && !P.enabled && !/^Overlay is off/.test(info.textContent)) updateInfo();
@@ -477,7 +478,7 @@
     if (P[k] === v) return;
     P[k] = v; saveP();
     var rv = $('#pp_' + k + '_v'); if (rv) rv.textContent = v;
-    $('#pToggle').textContent = 'Pather: ' + (P.enabled ? 'ON' : 'OFF'); $('#pToggle').classList.toggle('ghost', !P.enabled);
+    $('#pToggle span').textContent = 'Path'; $('#pToggle').setAttribute('aria-pressed', !!P.enabled); $('#pToggle').classList.toggle('ghost', !P.enabled);
     var style = k === 'color' || k === 'opacity' || k === 'numbers' || k === 'showResult' || k === 'enabled' || k === 'hideWhileDrag' || k === 'traceProgress' || k.indexOf('auto') === 0;
     if (style && cur) { draw(); updateInfo(); }
     else if (!style) { invalidate(); }
@@ -496,7 +497,7 @@
     try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/pather/i.test(k)) ls[k] = localStorage.getItem(k); } } catch (e) { }
     var svg = document.querySelector('#pathSvg');
     return {
-      version: window.OSCore && OSCore.VERSION, label: (document.querySelector('.logo small') || {}).textContent,
+      version: window.OSCore && OSCore.VERSION, label: 'v' + (window.OSCore && OSCore.VERSION),
       ua: navigator.userAgent,
       pather: JSON.parse(JSON.stringify(P)), patherStorage: ls,
       toggle: ($('#pToggle') || {}).textContent, info: ($('#pInfo') || {}).textContent,

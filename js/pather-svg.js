@@ -52,7 +52,7 @@
     var trace = traceInfo(r);
     var rp = (typeof API.replayP === 'number' && G.phase === 'idle') ? API.replayP : null;
     var upto = rp == null ? n : rp * n;
-    var base = P.opacity == null ? 0.85 : P.opacity, lw = Math.max(3, cell * 0.13);
+    var base = P.opacity == null ? 0.85 : P.opacity, lw = Math.max(3, cell * 0.1);
     function col(t, a) { return 'hsla(' + ((hsl[0] + 140 * t) % 360).toFixed(0) + ',' + Math.max(60, hsl[1]).toFixed(0) + '%,' + Math.min(62, Math.max(48, hsl[2])).toFixed(0) + '%,' + a + ')'; }
     var s = '<defs><filter id="psGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="' + (cell * 0.05).toFixed(2) + '"/></filter></defs>';
     s += '<g stroke-linecap="round" stroke-linejoin="round" fill="none">';
@@ -74,7 +74,7 @@
     s += '</g><g stroke="rgba(0,0,0,' + (0.6 * base) + ')" stroke-width="1.2">';
     for (var k = 1; k <= n; k++) {
       var p = pts[k - 1], q = pts[k], ang = Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI;
-      var mx = p.x + (q.x - p.x) * 0.62, my = p.y + (q.y - p.y) * 0.62, sz = cell * 0.13;
+      var mx = p.x + (q.x - p.x) * 0.62, my = p.y + (q.y - p.y) * 0.62, sz = cell * 0.11;
       s += '<path transform="translate(' + mx + ' ' + my + ') rotate(' + ang + ')" d="M' + sz + ' 0 L' + (-sz * 0.8) + ' ' + (-sz * 0.9) + ' L' + (-sz * 0.8) + ' ' + (sz * 0.9) + ' Z" fill="rgba(255,255,255,' + base + ')"/>';
     }
     s += '</g>';
@@ -83,7 +83,7 @@
       s += '<g font-family="sans-serif" font-weight="bold" font-size="' + fs + '" text-anchor="middle" dominant-baseline="central">';
       for (var m = 1; m < n; m++) {
         var c = pts[m];
-        s += '<circle cx="' + c.x + '" cy="' + c.y + '" r="' + (cell * 0.13) + '" fill="rgba(20,10,40,' + (0.85 * base) + ')" stroke="' + col(m / n, base) + '" stroke-width="1.5"/>';
+        s += '<circle cx="' + c.x + '" cy="' + c.y + '" r="' + (cell * 0.125) + '" fill="rgba(20,10,40,' + (0.85 * base) + ')" stroke="' + col(m / n, base) + '" stroke-width="1.5"/>';
         s += '<text x="' + c.x + '" y="' + c.y + '" fill="#fff">' + m + '</text>';
       }
       s += '</g>';
@@ -113,21 +113,21 @@
         s += '<circle cx="' + hx + '" cy="' + hy + '" r="' + (cell * 0.46) + '" fill="none" stroke="rgba(255,255,255,0.95)" stroke-width="' + Math.max(3, cell * 0.08) + '"/>';
       }
     }
-    // result pill
-    if (P.showResult) {
-      var txt = r.combos + ' combo' + (r.combos === 1 ? '' : 's') + (r.chain >= 2 ? '  ·  Chain ×' + r.chain : '') + (r.dmg ? '  ·  ~' + fmt(r.dmg) + ' dmg' : '') + '  ·  ' + r.len + ' moves';
-      if (trace) txt = (trace.dev ? 'Off path · ' : 'Step ' + trace.idx + '/' + n + ' · ') + txt;
-      var tw = txt.length * fs * 0.56 + cell * 0.4, th = cell * 0.36, px = W / 2 - tw / 2, py = H - th - 4;
-      s += '<rect x="' + px + '" y="' + py + '" width="' + tw + '" height="' + th + '" rx="' + (th / 2) + '" fill="rgba(10,0,25,0.8)"/>';
-      s += '<text x="' + (W / 2) + '" y="' + (py + th / 2) + '" font-family="sans-serif" font-weight="bold" font-size="' + fs + '" text-anchor="middle" dominant-baseline="central" fill="#fff">' + esc(txt) + '</text>';
-    }
     return s;
   }
 
+  // v3: the prediction sits above the board instead of covering the bottom row of orbs
+  var pillKey = '';
+  function pill(r) {
+    var el = document.getElementById('pathPill'); if (!el) return;
+    var txt = !r || !P.showResult ? '' : '<b>' + r.combos + '</b> combo' + (r.combos === 1 ? '' : 's') + (r.chain >= 2 ? ' · chain ×' + r.chain : '') + (r.dmg ? ' · ~' + fmt(r.dmg) : '');
+    if (txt !== pillKey) { pillKey = txt; el.innerHTML = txt; el.classList.toggle('on', !!txt); }
+  }
   var lastKey = null;
   function sync() {
     var b = G.battle, r = API.result;
-    var show = !!b && !b.over && !!r && P.enabled;
+    var show = !!b && !b.over && !!r && P.enabled && (G.phase === 'idle' || G.phase === 'dragging'); // v3: clear the board while matches resolve
+    pill(show ? r : null);
     if (show && G.phase === 'dragging' && P.hideWhileDrag) show = false;
     if (!show) {
       if (lastKey !== 'hidden') { svg.innerHTML = ''; lastKey = 'hidden'; }

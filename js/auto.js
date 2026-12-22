@@ -95,7 +95,7 @@
     var b = $('#pAuto');
     b.disabled = !canStart();
     var ap = $('#pAutoPlay');
-    ap.textContent = P.autoPlay ? '■ Stop Auto-play' : 'Auto-play: OFF';
+    var apS = ap.querySelector('span'), apT = P.autoPlay ? 'Stop' : 'Auto'; if (apS.textContent !== apT) { apS.textContent = apT; ap.setAttribute('aria-pressed', !!P.autoPlay); }
     ap.classList.toggle('on', !!P.autoPlay);
   }
 

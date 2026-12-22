@@ -389,7 +389,7 @@ window.OSFX = (function () {
     vb.classList.toggle('fx-c4', lv >= 1); vb.classList.toggle('fx-fever', lv >= 2); document.documentElement.classList.toggle('fx-c4', lv >= 1); document.documentElement.classList.toggle('fx-fever', lv >= 2);
     if (lv === 2 && feverLv < 2) {
       var a = document.getElementById('arena');
-      if (a) banner(a, '<b>FEVER!!</b><small>OVERDRIVE</small>', 'fever', 1300);
+      try { if (window.OSStage) window.OSStage.fever(true); } catch (e) { }
       var b = document.getElementById('boardWrap'); if (b) { var p = el2pt(b); flash(p.x, p.y, '#ffd54a', p.w, 0.5); }
     }
     feverLv = lv;
@@ -546,10 +546,11 @@ window.OSFX = (function () {
     var a = document.getElementById('arena'); if (a) a.classList.add('fx-freeze');
     return new Promise(function (r) { setTimeout(function () { if (a) a.classList.remove('fx-freeze'); r(); }, ms || 60); });
   }
+  var numI = 0, NUMPOS = [[0, 0], [-24, 20], [24, 14], [-10, -22], [18, -12]]; // v3: spread stacked hits instead of printing them on top of each other
   function number(container, el, text, kind, color) {
     container = container || document.body;
     var cb = container.getBoundingClientRect(), x = cb.width / 2, y = cb.height / 2;
-    if (el) { var b = el.getBoundingClientRect(); x = b.left - cb.left + b.width / 2 + (R() * 30 - 15); y = b.top - cb.top + b.height * 0.35 + (R() * 14 - 7); }
+    if (el) { var b = el.getBoundingClientRect(); var sl = NUMPOS[numI++ % NUMPOS.length]; x = b.left - cb.left + b.width / 2 + sl[0] * Math.min(1.6, Math.max(1, b.width / 110)); y = b.top - cb.top + b.height * 0.35 + sl[1]; x = Math.max(34, Math.min(cb.width - 34, x)); y = Math.max(34, y); }
     var d = document.createElement('div');
     d.className = 'dmgnum ' + (kind || '');
     var tag = kind === 'crit' ? 'CRITICAL!' : kind === 'weak' ? 'WEAK!' : kind === 'resist' ? 'RESIST' : kind === 'shield' ? 'SHIELDED' : kind === 'heal' ? 'HEAL' : kind === 'poison' ? 'POISON' : kind === 'void' ? 'VOID PIERCE!' : kind === 'pierce' ? 'PIERCE!' : '';
@@ -568,7 +569,7 @@ window.OSFX = (function () {
   function getCutinMode() {
     var v = 'full';
     try {
-      if (window.OSCore && window.OSCore.S && window.OSCore.S.opts && window.OrbSirens.S.opts.cutin) v = window.OrbSirens.S.opts.cutin;
+      if (window.OSCore && window.OSCore.S && window.OSCore.S.opts && window.OSCore.S.opts.cutin) v = window.OSCore.S.opts.cutin;
       else v = localStorage.getItem(CUTIN_KEY) || 'full';
     } catch (e) { }
     return (v === 'fast' || v === 'off') ? v : 'full';
@@ -773,7 +774,8 @@ window.OSFX = (function () {
   function callout(x, y, id, el, extra) {
     var host = document.getElementById('patLayer'); if (!host) return null;
     var hb = host.getBoundingClientRect(), d = document.createElement('div');
-    d.className = 'patcall p-' + id; d.style.left = (x - hb.left) + 'px'; d.style.top = (y - hb.top) + 'px';
+    Array.prototype.forEach.call(host.querySelectorAll('.patcall'), function (o) { o.remove(); }); // v3: one callout at a time, kept inside the board
+    d.className = 'patcall p-' + id; d.style.left = Math.max(78, Math.min(hb.width - 78, x - hb.left)) + 'px'; d.style.top = Math.max(30, Math.min(hb.height - 24, y - hb.top)) + 'px';
     d.style.setProperty('--c', pal(el)[0]); d.style.setProperty('--c2', pal(el)[1]);
     d.innerHTML = '<b>' + (PLABEL[id] || id) + '</b>' + (extra ? '<i>' + extra + '</i>' : '');
     host.appendChild(d); setTimeout(function () { d.remove(); }, 1500);
