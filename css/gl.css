@@ -1,0 +1,40 @@
+/* Orb Sirens v3.1 - rules that apply only while the WebGL stage / board are running (html.gl-on, html.glb-on) */
+#glStage{position:absolute;inset:0;width:100%;height:100%;z-index:0;display:none;border-radius:inherit}
+.gl-on #glStage{display:block}
+.gl-on #stageBg,.gl-on #stageFloor,.gl-on #party,.gl-on #arena::after,.gl-on #arena .fx-arena{display:none!important}
+.gl-on #enemies .eart img,.gl-on #enemies .eart svg{visibility:hidden}
+.gl-on #enemies .eart::after,.gl-on #enemies .eart::before{display:none!important}
+.gl-on #arena.hasboss #enemies{z-index:4}
+.gl-on #arena.danger::before{opacity:.5}
+.gl-on .enemy.dead{transform:none;filter:none;transition:opacity .7s .1s}
+.gl-on #arena.fx-chroma #enemies{animation:none}
+.gl-on #comboHud{left:3%;top:auto;bottom:4%;transform:translateY(8px) scale(.94);transform-origin:0 100%;justify-content:flex-start;padding:5px 40px 7px 12px;background:linear-gradient(90deg,rgba(11,6,20,.84) 55%,transparent)}.gl-on #comboHud.on{transform:none}.gl-on #comboHud small{text-align:left}
+.gl-on #comboHud.hot{background:linear-gradient(90deg,rgba(190,42,16,.92) 40%,rgba(226,96,18,.7) 70%,transparent)}
+.gl-on #enemies{left:46%}.gl-on #arena.hasboss #enemies{left:33%}
+@media(min-width:1000px){.gl-on #enemies{left:48%}}
+#glBoard{position:absolute;inset:0;width:100%;height:100%;display:none}.glb-on #glBoard{display:block}.glb-on #board{position:relative;z-index:1}
+.scene-cv{position:absolute!important;inset:0;width:100%!important;height:100%!important;display:block}
+.sr-gl,.ci-gl,.vn-gl,#ttGl{position:absolute;inset:0;overflow:hidden}
+/* ultimate: the whole screen is the cut-in */
+.cutin2.gl .ci-dim,.cutin2.gl .ci-rays,.cutin2.gl .ci-lines,.cutin2.gl .ci-band,.cutin2.gl .ci-streaks,.cutin2.gl .ci-wrap{display:none!important}
+.cutin2.gl .ci-gl{animation:ciGl .16s ease-out both}@keyframes ciGl{from{opacity:0}}.cutin2.gl .ci-slash-top{height:9vh}.cutin2.gl .ci-slash-bot{height:9vh}
+/* summon: full-screen scene, no framed card */
+.sr-overlay.gl .sr-bg,.sr-overlay.gl .sr-pillars,.sr-overlay.gl .sr-circle,.sr-overlay.gl .sr-aura,.sr-overlay.gl .sr-flash{display:none!important}
+.sr-overlay.gl .sr-stage-wrap,.sr-overlay.gl .sr-stage-wrap.l2d-fullbody{width:min(94vw,620px);height:min(62vh,700px);aspect-ratio:auto;margin:0 0 6px}.sr-overlay.gl .sr-stage{border:0!important;box-shadow:none!important;background:none!important;overflow:visible}
+.sr-overlay.gl .sr-center{position:relative;z-index:3}.sr-overlay.gl .sr-info{text-shadow:0 2px 12px #000}.sr-overlay.gl .sr-skip{z-index:5}
+.sr-overlay.gl::after{content:"";position:absolute;left:0;right:0;bottom:0;height:46%;background:linear-gradient(180deg,transparent,rgba(11,6,20,.88) 70%);z-index:2;pointer-events:none}
+.sr-overlay.gl.phase-tease .sr-info,.sr-overlay.gl.phase-tease .sr-badge,.sr-overlay.gl.phase-tease .sr-actions{opacity:0}
+.sr-name{font:400 44px/1 var(--disp)!important;text-transform:uppercase}
+.vn.gl .vn-pic{display:none}.vn.gl>*:not(.vn-gl){position:relative;z-index:2}.vn.gl .vn-title{position:absolute}.vn-gl{border-radius:inherit}
+.res-art.gl>img,.res-art.gl>i{display:none}.res-art.gl q{z-index:2}
+#title.gl .tt-bg,#title.gl #ttCast{display:none}#title.gl .tt-shade{z-index:1}
+.hero-stage-canvas,.insp-stage,.bl-stage{position:relative}
+.cutin2.gl.rigged .ci-text{background:none;padding:0;left:auto;right:5%;width:min(90vw,560px);bottom:12.5vh}.cutin2.gl.rigged .ci-quote{margin-left:auto}
+.cutin2.gl .ci-text small,.cutin2.gl .ci-quote{text-shadow:0 2px 0 rgba(0,0,0,.7),0 0 14px rgba(0,0,0,.9)}.cutin2.gl .ci-text b{text-shadow:0 4px 0 rgba(0,0,0,.65),0 0 34px rgba(8,3,18,.85)!important}
+.cutin2.gl::after{content:"";position:absolute;inset:auto 0 0 0;height:46%;background:linear-gradient(0deg,rgba(8,3,18,.78),transparent);z-index:1}
+@media(min-width:1000px){.cutin2.gl.rigged .ci-text{right:6%;bottom:20vh}.cutin2.gl::after{height:100%;background:linear-gradient(285deg,rgba(8,3,18,.72),transparent 46%)}}
+/* phone raids: one compact header line and a shorter cast bar give the stage its height back */
+@media(max-width:620px){.gl-on #arena.hasboss #bossBar{top:6px}.gl-on #arena.hasboss .bb-name small{display:none}.gl-on #arena.hasboss #waveLabel{top:7px;left:50%;transform:translateX(-50%);background:none;font-size:11px;padding:2px 0;text-shadow:0 1px 4px #000,0 0 2px #000}
+.gl-on #castBar{display:flex;flex-wrap:wrap;padding-top:5px;padding-bottom:5px;column-gap:8px}.gl-on #castBar .cb-row{width:100%}.gl-on #castBar .cb-bar{width:100%;height:4px}.gl-on #castBar .cb-row.sub{width:auto;flex:1 1 auto}.gl-on #castBar .cb-row.meta{width:auto;flex:0 0 auto}.gl-on #castBar .cb-row.meta>span:first-child{display:none}}
+@media(max-width:380px){.gl-on #arena.hasboss #waveLabel{display:none}}
+@media(max-width:380px){.gl-on #castBar .cb-kind{letter-spacing:0;font-size:9px}.gl-on #castBar .cb-t{font-size:10px}}

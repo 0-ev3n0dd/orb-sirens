@@ -137,6 +137,20 @@ Presentation only. Damage formulas, economy and the save format are untouched (o
 - **Music:** `OSAudio.scene('menu' | 'battle' | 'boss')`. Scores are data in `SCORES` in `js/audio.js`.
 - **Placeholder note:** `astral_valkyrie`, `solar_archon` and `eclipse_seraph` are recolors of existing creatures and are worth replacing with bespoke art.
 
+### Era 9: GPU Graphics Overhaul (`v3.1.0`, Dec 22, 2026)
+Rendering only. Damage, economy and saves are untouched. Still no build step and no dependencies.
+- **`js/rig.js` (`OSRig`)**: skeletal rig for all 44 heroines. The painting is the texture; nothing is redrawn. `DATA[id]` holds `j` (12 joints as x,y pairs in 560x840 art space: head, neck, waist, hip, L shoulder/elbow/hand, R shoulder/elbow/hand, L foot, R foot), `p` (weapons and props bound to a hand or body), `b` (blink cell), `e` (eye boxes) and `l` (safe arm angles).
+- **`js/vfx.js` (`OSVfx`)**: 28 procedural effects in one instanced shader, element palettes (`PAL`), particle `System`, and `Post` (HDR scene, bloom, shockwaves, grading).
+- **`js/gl-stage.js` (`OSGL`)**: battle stage. `OSStage` and `OSFX` route to it while `html.gl-on` is set. Party positions are in `SPOT`, per-realm looks in `C`.
+- **`js/gl-board.js` (`OSBoardGL`)**: orbs, held-orb light and blasts. The 2D canvas above it only draws badges and blind clouds.
+- **`js/gl-scene.js` (`OSScene`)**: every showcase scene. `OSLive2D.mount()` calls it first and returns the same instance API as before. At most 3 pooled contexts, reused rather than recreated.
+- **`css/gl.css`**: loaded last; rules apply only under `gl-on`, `glb-on` or a `.gl` scene.
+- **`assets/heroes/blink.webp`**: 8x6 atlas of closed-eye cells (112x64), heroines in sorted id order.
+- **Fallback chain:** `?gl=0` or `localStorage['orbSirens.gl']='0'` forces the v3.0 renderer, `'1'` or `?gl=1` forces the GPU one. Otherwise software renderers are detected at start, a lost context falls back and recovers, and a device still under about 18 fps at half resolution is switched for the session.
+- **Automated tests** on a machine without a GPU must use `?gl=1`, or they only exercise the fallback.
+- **Art cleanup:** 16 heroine cutouts had leftover black background patches removed (halos, bows, gaps in hair). All 25 enemy cutouts were re-matted. No character was repainted.
+- **Adding a heroine:** add her painting and background, then a `DATA` entry with joints and arm limits. Without an entry she still appears in showcase scenes through the older mesh deformer. Add a blink cell to the atlas for eyelids.
+
 ---
 
 ## 4. Technical Notes for Future Development (Animations & Releases)

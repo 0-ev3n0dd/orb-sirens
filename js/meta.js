@@ -771,6 +771,7 @@
       '<label class="set"><span>Auto-repeat cleared floors</span><input type="checkbox" id="setRepeat"' + (s.opts.autoRepeat ? ' checked' : '') + '></label>' +
       '<label class="set"><span>Auto-fire skills during Auto-play</span><input type="checkbox" id="setAutoSk"' + (s.opts.autoSkills ? ' checked' : '') + '></label>' +
       '<label class="set"><span>VFX Quality <small class="hint">(Ultra = maximum cinematic flash)</small></span>' + FX.selectHtml('setVfx') + '</label>' +
+      '<label class="set"><span>GPU graphics <small class="hint">(turn off if battles stutter; reloads the game)</small></span><input type="checkbox" id="setGl"' + (window.OSGL && window.OSGL.on ? ' checked' : '') + '></label>' +
       '<label class="set"><span>Skill Cut-Ins <small class="hint">(Full uses Fast during Auto-play)</small></span><select id="setCutin"><option value="full"' + ((s.opts.cutin || 'full') === 'full' ? ' selected' : '') + '>Full</option><option value="fast"' + (s.opts.cutin === 'fast' ? ' selected' : '') + '>Fast</option><option value="off"' + (s.opts.cutin === 'off' ? ' selected' : '') + '>Off</option></select></label>';
     $('#setSfx').onchange = function () { AU.unlock(); AU.set('sfx', this.checked); C.renderTop(); };
     $('#setBgm').onchange = function () { AU.unlock(); AU.set('bgm', this.checked); C.renderTop(); };
@@ -780,6 +781,7 @@
     $('#setTitle').onchange = function () { window.OSTitle.skip = this.checked; };
     $('#setRepeat').onchange = function () { s.opts.autoRepeat = this.checked; C.save(); };
     $('#setAutoSk').onchange = function () { s.opts.autoSkills = this.checked; C.save(); };
+    $('#setGl').onchange = function () { try { localStorage.setItem('orbSirens.gl', this.checked ? '1' : '0'); } catch (e) { } C.save(); location.reload(); };
     $('#setVfx').onchange = function () { FX.setQuality(this.value); C.toast('VFX quality: ' + this.value); };
     $('#setCutin').onchange = function () { s.opts.cutin = this.value; if (FX.setCutinMode) FX.setCutinMode(this.value); C.save(); C.toast('Skill Cut-Ins: ' + this.value); };
     $('#stats').innerHTML = 'Realm floors ' + s.highest + '/' + (C.MAX_REALM || 30) + ' · Abyss best ' + s.abyssBest + ' · Best combo ' + s.stats.maxCombo + ' · Wins ' + s.stats.wins + '/' + s.stats.battles +

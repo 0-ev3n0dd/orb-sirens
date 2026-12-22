@@ -8,6 +8,7 @@ window.OSFX = (function () {
   var KEY = 'orbSirens.vfx.v1', QMAP = { ultra: 1, high: 0.6, reduced: 0.25 };
   var quality = 'ultra';
   try { var qv = localStorage.getItem(KEY); if (QMAP[qv]) quality = qv; } catch (e) { }
+  var calmMQ = null; try { calmMQ = matchMedia('(prefers-reduced-motion: reduce)'); } catch (e) { }
   function Q() { return QMAP[quality]; }
   function N(n) { return Math.max(1, Math.round(n * Q())); }
   var TAU = Math.PI * 2, R = Math.random;
@@ -288,7 +289,7 @@ window.OSFX = (function () {
 
   // ---------------------------------------------------------------- ambient realm life
   var amb = null, ambAcc = 0, enrAcc = 0, enrEls = [], enrScan = 0;
-  function ambientOn() { return !!amb && arenaL && arenaL.host.offsetParent !== null && !document.hidden; }
+  function ambientOn() { return !glOn() && !!amb && arenaL && arenaL.host.offsetParent !== null && !document.hidden; }
   function ambient(id) { if (amb !== id) { amb = id; if (arenaL) arenaL.parts.length = 0; } if (id) kick(); var a = document.getElementById('arena'); if (a) a.dataset.realm = id || ''; }
   function ambientTick(dt) {
     var L = arenaL, w = L.w, h = L.h, rate = { caldera: 26, onsen: 16, shrine: 14, spire: 22, sanctum: 16 }[amb] || 12;
@@ -340,6 +341,7 @@ window.OSFX = (function () {
   }
   function detonate(pts, el, cell) {
     var P = pal(el), cx = 0, cy = 0;
+    if (window.OSBoardGL && window.OSBoardGL.on) { pts.forEach(function (q) { cx += q.x; cy += q.y; }); window.OSBoardGL.burst(pts, el, 0); return { x: cx / pts.length, y: cy / pts.length }; }
     pts.forEach(function (q, i) {
       cx += q.x; cy += q.y;
       flash(q.x, q.y, P[0], cell * 0.9, 0.32, 'board');
@@ -402,6 +404,7 @@ window.OSFX = (function () {
     });
   }
   function nova(x, y, el, size) {
+    if (glOn() && window.OSGL.nova(x, y, el, size)) return;
     var P = pal(el);
     flash(x, y, P[0], size * 1.2, 0.6); flash(x, y, '#ffffff', size * 0.5, 0.3);
     for (var i = 0; i < 3; i++) (function (i) { setTimeout(function () { ring(x, y, P[i % 3], size * 0.1, size * (1 + i * 0.35), 0.7, 6 - i); }, i * 90); })(i);
@@ -409,9 +412,11 @@ window.OSFX = (function () {
   }
 
   // ---------------------------------------------------------------- elemental spells
+  function glOn() { return window.OSGL && window.OSGL.on; }
   function spell(el, fromEl, toEl) {
     return new Promise(function (resolve) {
       var done = false, dur = Q() < 0.5 ? 0.2 : 0.34;
+      if (glOn() && toEl && window.OSGL.foeAt(toEl)) { window.OSGL.spell(el, window.OSStage ? window.OSStage.lastAtk : 0, toEl, dur * 1000); setTimeout(resolve, dur * 1000); return; }
       function fin() { if (done) return; done = true; resolve(); }
       setTimeout(fin, dur * 1000 + 400);
       if (!fromEl || !toEl) { fin(); return; }
@@ -472,6 +477,7 @@ window.OSFX = (function () {
     add(stage, { type: 'slash', x: b.x - dx, y: b.y - dy, x2: b.x + dx, y2: b.y + dy, size: 7, c: hex(P[1]), life: 0.28 });
   }
   function healFx(barEl) {
+    if (glOn()) window.OSGL.heal();
     var b = el2pt(barEl), w = b.w;
     for (var i = 0; i < N(26); i++) {
       var x = b.x + rr(-w / 2, w / 2), heart = i % 3 === 0;
@@ -484,6 +490,7 @@ window.OSFX = (function () {
     flash(b.x, b.y, '#9dff8a', w * 0.4, 0.4);
   }
   function ko(el, color, boss) {
+    if (glOn() && el && window.OSGL.foeAt(el)) { window.OSGL.ko(el, window.OSGL.foeAt(el).el, boss); return; }
     var b = el2pt(el), sz = Math.max(40, b.w * 0.6), P = [hex(color), '#ffffff', '#ffd54a'];
     flash(b.x, b.y, '#ffffff', sz * (boss ? 3 : 1.8), boss ? 0.7 : 0.4); flash(b.x, b.y, P[0], sz * 2.2, 0.6);
     ring(b.x, b.y, P[0], sz * 0.2, sz * (boss ? 3.5 : 2), 0.6, 7); if (boss) ring(b.x, b.y, '#ffd54a', sz * 0.3, sz * 4.5, 0.9, 5);
@@ -499,11 +506,13 @@ window.OSFX = (function () {
     })(i);
   }
   function bossAura(el, color) {
+    if (glOn() && el) { window.OSGL.boss(el); return; }
     var b = el2pt(el), sz = Math.max(60, b.w * 0.7), P = [hex(color), '#ff3b3b', '#ffd54a'];
     for (var i = 0; i < 4; i++) (function (i) { setTimeout(function () { ring(b.x, b.y, P[i % 3], sz * 0.3, sz * 2.6, 0.9, 7); flash(b.x, b.y, P[i % 3], sz * 1.6, 0.6); }, 250 + i * 320); })(i);
     burst(b.x, b.y, P, 60, { speed: 6, star: true, g: 0.01, life: 1 });
   }
   function impactFlash() {
+    if (glOn()) return;
     var a = document.getElementById('arena'); if (!a) return;
     a.classList.remove('fx-flash'); void a.offsetWidth; a.classList.add('fx-flash');
   }
@@ -533,6 +542,8 @@ window.OSFX = (function () {
   function shake(el, power) {
     if (!battleShown() && el && el.closest && el.closest('#view-battle')) return;
     if (!el || Q() < 0.5 && power < 7) return;
+    if (glOn() && el.id === 'arena') { window.OSGL.shake(power); return; }
+    if (glOn() && el.id === 'view-battle') { window.OSGL.shake(power); power *= 0.5; }
     power = (power || 6) * (Q() >= 1 ? 1.25 : 1);
     var t0 = now(), dur = 280 + power * 22;
     (function f(n) {
@@ -543,6 +554,7 @@ window.OSFX = (function () {
     })(t0);
   }
   function hitStop(ms) {
+    if (glOn()) window.OSGL.stop(ms || 60);
     var a = document.getElementById('arena'); if (a) a.classList.add('fx-freeze');
     return new Promise(function (r) { setTimeout(function () { if (a) a.classList.remove('fx-freeze'); r(); }, ms || 60); });
   }
@@ -642,7 +654,8 @@ window.OSFX = (function () {
     var rig = null;
     if (opts.hero && window.OSLive2D) {
       var picHost = d.querySelector('.ci-pic');
-      if (picHost) rig = window.OSLive2D.mount(picHost, opts.hero, { mode: 'ultimate', interactive: false, stars: opts.hero.rarity || 5 });
+      if (window.OSScene && window.OSScene.ok) { d.classList.add('gl'); picHost = document.createElement('div'); picHost.className = 'ci-gl'; d.insertBefore(picHost, d.firstChild); }
+      if (picHost) rig = window.OSLive2D.mount(picHost, opts.hero, { mode: 'ultimate', interactive: false, stars: opts.hero.rarity || 5, full: true, fast: fast });
     }
     var layer = preview ? 'top' : 'btop';
     return new Promise(function (resolve) {
@@ -650,7 +663,7 @@ window.OSFX = (function () {
         if (!d.isConnected) return;
         if (rig) { rig.setGlint(1.0); rig.setFlash(0.32); }
         var pic = d.querySelector('.ci-pic');
-        if (pic) {
+        if (pic && !d.classList.contains('gl')) {
           var p = el2pt(pic, 0.35);
           flash(p.x, p.y, '#ffffff', fast ? 180 : 260, 0.45, layer);
           star(p.x + 50, p.y - 24, '#ffffff', fast ? 110 : 160, 0.65, layer);
@@ -812,6 +825,6 @@ window.OSFX = (function () {
     trail: trail, detonate: detonate, tpa: tpa, rowSweep: rowSweep, wisp: wisp, charge: charge, fever: fever, orbWave: orbWave, nova: nova,
     spell: spell, slash: slash, healFx: healFx, ko: ko, loot: loot, bossAura: bossAura, impactFlash: impactFlash, ambient: ambient,
     summonBloom: summonBloom, stardust: stardust, eggCrack: eggCrack, setQuality: setQuality, selectHtml: selectHtml, injectPanel: injectPanel, getCutinMode: getCutinMode, setCutinMode: setCutinMode,
-    get quality() { return quality; }, get q() { return Q(); }, battleShown: battleShown, get stats() { var o = {}; for (var k in layers) o[k] = layers[k].parts.length; o.running = running; o.ambient = amb; return o; }
+    get quality() { return quality; }, get q() { return calmMQ && calmMQ.matches ? 0.25 : Q(); }, get calm() { return !!(calmMQ && calmMQ.matches); }, battleShown: battleShown, get stats() { var o = {}; for (var k in layers) o[k] = layers[k].parts.length; o.running = running; o.ambient = amb; return o; }
   };
 })();

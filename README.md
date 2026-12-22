@@ -1,10 +1,22 @@
-# Orb Sirens ♡ (v3.0.0)
+# Orb Sirens ♡ (v3.1.0)
 
 A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It is pure static HTML/CSS/JS with no build step and no installs, so it runs on GitHub Pages in any modern browser, desktop or phone.
 
 **Play:** https://0-ev3n0dd.github.io/orb-sirens/
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
+
+## v3.1.0: Graphics overhaul
+The heroines' paintings and style are unchanged. Everything that moves, lights and explodes around them is new, and runs on the GPU.
+- **Jointed heroines:** all 44 now have a skeleton (head, arms, legs, waist) plus hair and cloth that lag and settle. They breathe, blink, look toward the pointer, wind up, strike, cast, flinch, tire at low HP, cheer and collapse.
+- **Battle stage:** living realm backdrops, light that spills from spells onto the party and enemies, motion trails, element-specific impacts for all five elements, dissolving defeats, camera punch and shockwaves.
+- **Puzzle board:** each orb holds its element (fire churns, water sloshes, void swirls), lights the glass around it, and blasts shove its neighbours. Light orbs are gold, so they no longer read as fire.
+- **Showcase scenes:** full-screen skill cinematics, silhouette-to-colour summon reveals, and animated heroines on the title, hero view, banner, story and result screens.
+- **Phone raids:** the boss header and cast bar are more compact, so the party is no longer hidden behind the boss HP bar.
+- **Input:** fast drags no longer skip cells on slow frames.
+- **Settings:** Quests > Settings > *GPU graphics* turns all of this off. Browsers without a real GPU, and devices that stay too slow, switch to the v3.0 renderer by themselves. Reduced-motion preferences remove shake, flashes and distortion.
+
+Balance, economy and saves are unchanged.
 
 ## v3.0.0: Presentation overhaul
 

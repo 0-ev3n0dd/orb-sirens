@@ -9,7 +9,7 @@
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
   function offCap() { return (12 + (S.upg.offcap || 0)) * 3600; }
-  var VERSION = '3.0.0';
+  var VERSION = '3.1.0';
   function ST(fn) { var o = window.OSStage; if (o && o[fn]) { try { return o[fn].apply(o, Array.prototype.slice.call(arguments, 1)); } catch (e) { console.warn('stage', fn, e); } } }
   var MAX_REALM = (D.REALMS && D.REALMS.length ? D.REALMS.length * 5 : 30);
   var MODES = {};
@@ -699,12 +699,21 @@
     if (currentView === 'battle') drawBoard(now, dt);
     boardTimers(now);
   }
+  // v3.1: GL board. The 2D canvas above it only carries effect-orb badges, Prism facets and blind clouds.
+  var BG = null, ctxDirty = true, idleSkip = 0;
+  function glBoard() {
+    if (BG === null) { if (!window.OSBoardGL) return false; BG = window.OSBoardGL; if (BG.setAtlas) { var a = document.createElement('canvas'), save = ctx, x = a.getContext('2d'); a.width = a.height = 768; x.fillStyle = '#000'; x.fillRect(0, 0, 768, 768); ctx = x;
+      for (var i = 0; i < 9; i++) { x.save(); x.translate((i % 3 + 0.5) * 256, (Math.floor(i / 3) + 0.5) * 256); x.scale(208, 208); x.fillStyle = x.strokeStyle = '#fff'; x.lineJoin = x.lineCap = 'round'; x.beginPath(); if (i === JAM) { x.lineWidth = 0.17; x.moveTo(-0.3, -0.3); x.lineTo(0.3, 0.3); x.moveTo(0.3, -0.3); x.lineTo(-0.3, 0.3); x.stroke(); } else { orbPath(i); x.fill(); if (i === 2) { x.strokeStyle = '#000'; x.lineWidth = 0.045; x.beginPath(); x.moveTo(0.26, -0.26); x.lineTo(-0.27, 0.27); x.stroke(); } if (i === POI) { x.fillStyle = '#000'; x.beginPath(); x.arc(-0.13, -0.06, 0.09, 0, 7); x.arc(0.13, -0.06, 0.09, 0, 7); x.fill(); } } x.restore(); }
+      ctx = save; BG.setAtlas(a); BG.onlost = function () { drawnSig = null; wasBusy = true; }; } }
+    return BG.on;
+  }
   function drawBoard(now, dt) {
+    var gl = glBoard();
     // v3: a settled board is not repainted, which keeps phones cool between moves
     var busy = boardBusy(now), sig = busy ? null : grid.join('|');
-    if (!busy && !wasBusy && sig === drawnSig) return;
+    if (gl) { if (!busy && !BG.busy()) { if (++idleSkip % 2) return; } } else if (!busy && !wasBusy && sig === drawnSig) return;
     wasBusy = busy; drawnSig = sig;
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(slotSprite(), 0, 0, canvas.width, canvas.height);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); if (!gl) ctx.drawImage(slotSprite(), 0, 0, canvas.width, canvas.height); else { if (ctxDirty) ctx.clearRect(0, 0, canvas.width, canvas.height); ctxDirty = false; BG.begin(cell, now); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     var R = cell * 0.43, acc = cell * 0.00011;
     for (var r2 = 0; r2 < ROWS; r2++) for (var c2 = 0; c2 < COLS; c2++) {
@@ -726,13 +735,14 @@
       if (y > -cell) {
         var tk = bt[r2][c2];
         if (tk && (fall[r2][c2] > 0 || now - tk < 1600)) { OB.drawTint(ctx, x, y, rr, D.EL[E[t]].color, fall[r2][c2] > 0 ? 1 : clamp(1 - (now - tk) / 1600, 0.2, 1), now, fall[r2][c2] > 0); }
-        drawOrb(x, y, rr, t, a, sx, sy);
-        if (t === WILD) { ctx.globalAlpha = a; OB.drawWild(ctx, x, y, rr, now); ctx.globalAlpha = 1; }
+        if (gl) { BG.orb(x, y, rr, t, a, sx, sy, wh, r2 * 7 + c2 * 3 + t, 0); if (t === WILD || fxg[r2][c2] || tk) ctxDirty = true; } else drawOrb(x, y, rr, t, a, sx, sy);
+        if (t === WILD && !gl) { ctx.globalAlpha = a; OB.drawWild(ctx, x, y, rr, now); ctx.globalAlpha = 1; }
         if (fxg[r2][c2]) { ctx.globalAlpha = a; OB.drawFx(ctx, x, y, rr, fxg[r2][c2], now, E[t]); ctx.globalAlpha = 1; }
-        if (wh > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = wh * 0.75; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fill(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+        if (wh > 0.02 && !gl) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = wh * 0.75; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fill(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
       }
     }
     for (var ck in clouds) {
+      ctxDirty = true;
       var cp = ck.split(','), cx = (+cp[1] + 0.5) * cell, cy = (+cp[0] + 0.5) * cell;
       var cg = ctx.createRadialGradient(cx, cy, cell * 0.1, cx, cy, cell * 0.62);
       cg.addColorStop(0, 'rgba(70,60,95,.97)'); cg.addColorStop(1, 'rgba(30,22,48,.93)');
@@ -742,12 +752,13 @@
     }
     if (held && dragging && grid[held.r]) {
       var cb = canvas.getBoundingClientRect(), ht = grid[held.r][held.c];
-      FX.trail(cb.left + pointer.x * cb.width / (cell * COLS), cb.top + pointer.y * cb.height / (cell * ROWS), D.EL[E[ht]].color);
-      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 14 * dpr; ctx.shadowOffsetY = 7 * dpr;
-      drawOrb(pointer.x, pointer.y - cell * 0.06, R * 1.2, ht, 1); ctx.restore();
-      if (ht === WILD) OB.drawWild(ctx, pointer.x, pointer.y - cell * 0.06, R * 1.2, now);
+      if (gl) BG.trail(cb.left + pointer.x * cb.width / (cell * COLS), cb.top + pointer.y * cb.height / (cell * ROWS), ht); else FX.trail(cb.left + pointer.x * cb.width / (cell * COLS), cb.top + pointer.y * cb.height / (cell * ROWS), D.EL[E[ht]].color);
+      if (gl) { BG.orb(pointer.x, pointer.y - cell * 0.06, R * 1.22, ht, 1, 1, 1, 0, held.r * 7 + held.c * 3 + ht, 1); ctxDirty = true; } else { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 14 * dpr; ctx.shadowOffsetY = 7 * dpr;
+      drawOrb(pointer.x, pointer.y - cell * 0.06, R * 1.2, ht, 1); ctx.restore(); }
+      if (ht === WILD && !gl) OB.drawWild(ctx, pointer.x, pointer.y - cell * 0.06, R * 1.2, now);
       if (fxg[held.r][held.c]) OB.drawFx(ctx, pointer.x, pointer.y - cell * 0.06, R * 1.2, fxg[held.r][held.c], now, E[ht]);
     }
+    if (gl) BG.end(0);
   }
   function boardTimers(now) {
     if (phase === 'idle' || phase === 'dragging') FX.fever(0);
@@ -785,6 +796,11 @@
   function onMove(e) {
     if (!dragging || autoDrag) return;
     e.preventDefault();
+    // browsers merge fast moves into one event per frame; replay every sample so a slow frame never skips a cell
+    var all = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
+    if (all && all.length > 1) all.forEach(moveTo); else moveTo(e);
+  }
+  function moveTo(e) {
     var p = evPos(e);
     pointer = { x: clamp(p.x, 0, cell * COLS), y: clamp(p.y, 0, cell * ROWS) };
     var c = clamp(Math.floor(pointer.x / cell), 0, COLS - 1), r = clamp(Math.floor(pointer.y / cell), 0, ROWS - 1);
@@ -972,6 +988,7 @@
       FX.shake($('#arena'), 9);
     }
   }
+  var hitEl = null;
   async function hitEnemy(e, dmg, color, kind, ms) {
     dmg = Math.max(0, Math.round(dmg));
     if (e.hp <= 0) return;
@@ -980,6 +997,7 @@
     if (e.hpFloor && e.hp < e.hpFloor) e.hp = e.hpFloor;
     var el = enemyEl(e);
     if (el) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
+    ST('hit', B.enemies.indexOf(e), kind, dmg / e.max, hitEl);
     FX.number($('#arena'), el, fmt(dmg), kind, color);
     if (dmg > 0) {
       var big = kind === 'crit' || dmg > e.max * 0.35;
@@ -1088,7 +1106,7 @@
         if (pierce && kind !== 'shield' && kind !== 'crit') kind = kind === 'void' ? 'void' : 'pierce';
         LT.hits.push({ hero: h.id, el: h.el, target: tt.name, dmg: Math.round(dmg), kind: kind, mass: !!mass, two: !!two, vdp: vdp, pierce: pierce, crossN: crossN, targets: targets.length });
         if (dmg > 0) { sfx('hit', h.el); if (crit) sfx('crit'); }
-        await hitEnemy(tt, dmg, D.EL[h.el].color, kind);
+        hitEl = h.el; await hitEnemy(tt, dmg, D.EL[h.el].color, kind);
       }
       await sleep(70);
     }
@@ -1129,7 +1147,7 @@
   async function hurtTeam(dmg, e) {
     dmg = Math.round(dmg);
     if (B.dr && B.dr.t > 0) { dmg = Math.round(dmg * (1 - B.dr.pct)); FX.crossShield($('#hpbar'), B.dr.pct > 0.3); }
-    B.hp = Math.max(0, B.hp - dmg); sfx('hurt'); ST('hurt', B.hp / B.max);
+    B.hp = Math.max(0, B.hp - dmg); sfx('hurt'); if (e) ST('foeAct', B.enemies.indexOf(e)); ST('hurt', B.hp / B.max, dmg / B.max, e && e.el);
     var el = enemyEl(e); if (el) { el.classList.remove('lunge'); void el.offsetWidth; el.classList.add('lunge'); }
     FX.shake($('#view-battle'), 7);
     FX.number($('#view-battle'), $('#hpbar'), '-' + fmt(dmg), 'hurt');
@@ -1522,7 +1540,7 @@
     } else if (sk.type === 'nuke' || sk.type === 'break') {
       if (sk.type === 'break') B.enemies.forEach(function (e) { e.shield = 0; e.shieldT = 0; e.barrier = 0; e.barrierT = 0; });
       var t = currentTarget();
-      if (t) { await FX.spell(h.el, slotEl, enemyEl(t)); var tb = enemyEl(t).getBoundingClientRect(); FX.nova(tb.left + tb.width / 2, tb.top + tb.height / 2, h.el, tb.width); sfx('hit', h.el); await hitEnemy(t, h.atk * sk.mult * skillPowMult() * elemMult(h.el, t.el), D.EL[h.el].color, elemMult(h.el, t.el) > 1 ? 'weak' : 'crit', 120); }
+      if (t) { hitEl = h.el; ST('attack', i, enemyEl(t)); await FX.spell(h.el, slotEl, enemyEl(t)); var tb = enemyEl(t).getBoundingClientRect(); FX.nova(tb.left + tb.width / 2, tb.top + tb.height / 2, h.el, tb.width); sfx('hit', h.el); await hitEnemy(t, h.atk * sk.mult * skillPowMult() * elemMult(h.el, t.el), D.EL[h.el].color, elemMult(h.el, t.el) > 1 ? 'weak' : 'crit', 120); }
       if (!aliveEnemies().length) { await sleep(450); await nextWave(); }
     }
     if (B && !B.over) await applySkillFx(sk, h);

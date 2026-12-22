@@ -26,7 +26,7 @@ window.OSLive2D = (function () {
     if (hero && hero.art) {
       var src = hero.art;
       if (window.OS_ART && window.OS_ART.bust) return window.OS_ART.bust(src);
-      if (!/^(data:|blob:)/.test(src) && !/[?&]v=/.test(src)) src += (src.indexOf('?') >= 0 ? '&' : '?') + 'v=' + ((window.OSCore && window.OSCore.VERSION) || '3.0.0');
+      if (!/^(data:|blob:)/.test(src) && !/[?&]v=/.test(src)) src += (src.indexOf('?') >= 0 ? '&' : '?') + 'v=' + ((window.OSCore && window.OSCore.VERSION) || '3.1.0');
       return src;
     }
     if (window.OS_ART && hero) {
@@ -40,7 +40,7 @@ window.OSLive2D = (function () {
   function heroBgSrc(hero) {
     if (!hero || !hero.art || !hero.id) return '';
     if (window.OS_ART && window.OS_ART.heroBgSrc) return window.OS_ART.heroBgSrc(hero);
-    return 'assets/hero-bg/' + hero.id + '.jpg?v=' + ((window.OSCore && window.OSCore.VERSION) || '3.0.0');
+    return 'assets/hero-bg/' + hero.id + '.jpg?v=' + ((window.OSCore && window.OSCore.VERSION) || '3.1.0');
   }
 
   function loadImage(src) {
@@ -283,6 +283,13 @@ window.OSLive2D = (function () {
     opts = opts || {};
     if (!container || !hero) {
       return { destroy: function () {}, triggerTap: function () {}, setMode: function () {}, setReveal: function () {}, setFlash: function () {}, setGlint: function () {}, backend: 'none' };
+    }
+    // v3.1: jointed scene renderer; the sheet-deformer below remains as the fallback for browsers without WebGL2
+    if (window.OSScene && window.OSScene.ok && window.OSRig.DATA[hero.id]) {
+      try {
+        container.innerHTML = ''; container.classList.add('l2d-layered', 'l2d-fullbody'); if (container.parentElement && container.parentElement.classList.contains('sr-stage-wrap')) container.parentElement.classList.add('l2d-fullbody');
+        return window.OSScene.mount(opts.box || container, { figs: [{ hero: hero }], mode: opts.mode === 'ultimate' ? 'ultimate' : opts.mode === 'summon' ? 'summon' : 'idle', reveal: opts.reveal, stars: opts.stars, interactive: opts.interactive, frame: opts.frame, full: opts.full, fast: opts.fast });
+      } catch (e) { console.warn('scene fallback', e); container.innerHTML = ''; }
     }
     enforceGlBudget();
 
@@ -653,6 +660,7 @@ window.OSLive2D = (function () {
 
   function destroyIn(el) {
     if (!el) return;
+    if (window.OSScene) window.OSScene.destroyIn(el);
     instances.slice().forEach(function (inst) {
       if (el === inst.container || (el.contains && el.contains(inst.container))) inst.destroy();
     });
@@ -718,7 +726,9 @@ window.OSLive2D = (function () {
     document.body.appendChild(ov);
 
     var stageEl = ov.querySelector('.sr-stage');
-    var rig = mount(stageEl, hero, { mode: 'summon', reveal: 0, stars: rarity, interactive: true });
+    var full = !!(window.OSScene && window.OSScene.ok), glBox = null;
+    if (full) { ov.classList.add('gl'); glBox = document.createElement('div'); glBox.className = 'sr-gl'; ov.insertBefore(glBox, ov.firstChild); }
+    var rig = mount(stageEl, hero, { mode: 'summon', reveal: 0, stars: rarity, interactive: true, box: glBox, frame: full ? function (W, H) { var r = stageEl.getBoundingClientRect(), k = r.height * 1.02 / 790; return { x: r.left + r.width / 2, y: r.bottom - 4, k: k }; } : null });
     var lineIdx = 0;
     var bubbleTimer = null;
     stageEl.addEventListener('click', function () {
@@ -763,7 +773,7 @@ window.OSLive2D = (function () {
       }, 320));
     }
 
-    timers.push(setTimeout(doReveal, 780));
+    timers.push(setTimeout(doReveal, full ? 1150 : 780));
 
     return new Promise(function (resolve) {
       function close(result) {

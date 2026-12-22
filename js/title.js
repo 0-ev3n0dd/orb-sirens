@@ -28,7 +28,9 @@
     if (!fresh) { var own = Object.keys(S.roster).sort(function (a, b) { return C.power(b) - C.power(a); }), t = C.team().filter(Boolean); cast = t.concat(own.filter(function (x) { return t.indexOf(x) < 0; })).slice(0, 3); cast = [cast[1], cast[0], cast[2]].filter(Boolean); }
     $('#ttCast').className = 'n' + cast.length;
     $('#ttCast').innerHTML = cast.map(function (id) { return '<img src="' + ART.heroImgSrc(C.HERO[id]) + '" alt="' + C.HERO[id].name + '">'; }).join('');
+    if (window.OSScene && window.OSScene.ok) { try { var box = document.createElement('div'); box.id = 'ttGl'; el.insertBefore(box, el.firstChild); scn = window.OSScene.mount(box, { figs: cast.map(function (id, i) { return { hero: id, i: i, z: i === (cast.length > 1 ? 1 : 0) ? 2 : 1, dim: i === (cast.length > 1 ? 1 : 0) ? 0 : 0.28 }; }), bg: 'assets/bg/onsen.jpg', el: 'heal', dim: 1, vig: 0.5, rays: 0.8, frame: function (W, H, g) { var c = g.f.z === 2, k = Math.min(H * (c ? 0.90 : 0.78), W * (c ? 1.62 : 1.38)) / 790, sp = Math.min(W * 0.30, H * 0.27); return { x: W / 2 + (c ? 0 : (g.f.i === 0 ? -1 : 1) * sp), y: H * (c ? 1.05 : 1.0), k: k }; } }); el.classList.add('gl'); } catch (e) { scn = null; } }
     $('#ttVer').textContent = 'v' + C.VERSION;
+    var scn = scn || null;
     preload(function () {
       if (!el.isConnected) return;
       el.classList.add('ready');
@@ -39,7 +41,7 @@
     function go() {
       if ($('#ttGo').disabled || el.classList.contains('out')) return;
       AU.unlock(); C.sfx('reveal', 4); C.renderTop();
-      el.classList.add('out'); setTimeout(function () { el.remove(); coach(); }, 620);
+      el.classList.add('out'); if (scn) scn.play('cheer'); setTimeout(function () { if (scn) scn.destroy(); el.remove(); coach(); }, 620);
     }
     el.addEventListener('click', function (e) { if (e.target.closest('#ttMusic')) return; go(); });
     window.addEventListener('keydown', function k(e) { if (!el.isConnected) { window.removeEventListener('keydown', k, true); return; } if (e.key === 'Tab') return; e.stopPropagation(); if (e.key === 'Enter' || e.key === ' ') { if (e.target.id === 'ttMusic') return; e.preventDefault(); go(); } }, true);
@@ -87,4 +89,5 @@
     (function hf() { if (!box.isConnected) return; if (on >= 0) moveHand(STEPS[on]); requestAnimationFrame(hf); })();
   }
   boot();
+  setTimeout(function () { if (window.OSScene) window.OSScene.warm(); }, 2500); // compile the showcase shaders while nothing is happening
 })();

@@ -30,14 +30,18 @@ window.OSStage = (function () {
   }
   function pulse(n, cls, ms) { if (!n) return; n.classList.remove(cls); void n.offsetWidth; n.classList.add(cls); clearTimeout(n['_' + cls]); n['_' + cls] = setTimeout(function () { n.classList.remove(cls); }, ms); }
 
+  var GL = window.OSGL || { on: false }, lastAtk = 0;
   function attack(i, target) {
+    lastAtk = i; if (GL.on) { hud.classList.add('sum'); hud.classList.remove('hot'); GL.attack(i, target); return actors[i] || null; }
     var a = actors[i]; if (!a) return null;
     hud.classList.add('sum'); hud.classList.remove('hot'); // clear centre stage for the hits
     pulse(a, 'strike', 460); pulse(arena, 'punch', 320);
     return a.querySelector('img');
   }
-  function skill(i) { pulse(actors[i], 'cast', 1500); }
-  function hurt(p) { actors.forEach(function (a) { if (a) pulse(a, 'hurt', 380); }); arena.classList.toggle('danger', p < 0.3); pulse($('#hpbar'), 'jolt', 360); }
+  function skill(i) { lastAtk = i; if (GL.on) GL.skill(i); else pulse(actors[i], 'cast', 1500); }
+  function hit(i, kind, frac, el) { if (GL.on) GL.hit(i, kind, frac, el); }
+  function foeAct(i) { if (GL.on) GL.foeAct(i); }
+  function hurt(p, frac, el) { if (GL.on) GL.hurt(frac || 0.05, el); else actors.forEach(function (a) { if (a) pulse(a, 'hurt', 380); }); arena.classList.toggle('danger', p < 0.3); pulse($('#hpbar'), 'jolt', 360); }
 
   // ------------------------------------------------------------ combo HUD
   function showHud() { hud.classList.add('on'); clearTimeout(hudT); hudT = setTimeout(function () { hud.classList.remove('on', 'hot', 'sum'); }, 2600); }
@@ -49,7 +53,7 @@ window.OSStage = (function () {
     pulse($('#chN'), 'tick', 240); showHud();
   }
   function chain(n, m) { if (n < 2) return; $('#chChain').textContent = 'Pattern chain ×' + n + '  +' + Math.round((m - 1) * 100) + '%'; showHud(); }
-  function fever(on) { hud.classList.toggle('hot', !!on); }
+  function fever(on) { hud.classList.toggle('hot', !!on); if (GL.on) GL.fever(on); }
   function total(dmg, n) {
     clearTally(700);
     if (!dmg) return;
@@ -73,18 +77,20 @@ window.OSStage = (function () {
   function tally(arr) {
     clearTimeout(tT); var B = C.B; if (!B) return;
     arr.forEach(function (v, i) { if (v > goal[i]) pulse(tallyRow.children[i], 'tick', 200); goal[i] = v || 0; if (B.team[i]) tallyRow.children[i].style.setProperty('--c', D.EL[B.team[i].el].color); });
-    tallyRow.className = 'on'; kick();
+    tallyRow.className = 'on'; kick(); if (GL.on) GL.charge(arr);
   }
   function tallyOne(i, v) { goal[i] = v; kick(); pulse(tallyRow.children[i], 'boom', 420); }
-  function clearTally(ms) { clearTimeout(tT); tT = setTimeout(function () { tallyRow.className = ''; setTimeout(function () { if (!tallyRow.className) { shown = [0, 0, 0, 0, 0, 0]; goal = [0, 0, 0, 0, 0, 0]; kick(); } }, 260); }, ms || 0); }
+  function clearTally(ms) { clearTimeout(tT); tT = setTimeout(function () { tallyRow.className = ''; if (GL.on) GL.discharge(); setTimeout(function () { if (!tallyRow.className) { shown = [0, 0, 0, 0, 0, 0]; goal = [0, 0, 0, 0, 0, 0]; kick(); } }, 260); }, ms || 0); }
 
   // ------------------------------------------------------------ per-render sync
+  var lastSync = null; GL.resync = function () { if (lastSync) sync(C.B, lastSync[1], lastSync[2], lastSync[3]); };
   function sync(B, sel, realm, label) {
     var live = !!(B && !B.over), root = document.documentElement;
     root.classList.toggle('in-battle', live);
     if (!B) { arena.classList.remove('danger'); clearTally(0); hud.classList.remove('on', 'hot', 'sum'); } else if (B.max) arena.classList.toggle('danger', live && B.hp / B.max < 0.3);
     if (realm && realm.bg !== bgKey) { bgKey = realm.bg; bg.style.backgroundImage = 'url("' + new URL(realm.bg, location.href).href + '")'; }
     renderParty(B);
+    lastSync = [B, sel, realm, label]; if (GL.on) GL.sync(B, heroIds(B), realm && realm.bg);
     party.classList.toggle('waiting', !B);
     var boss = live && B.enemies.some(function (e) { return e.boss && e.hp > 0; });
     if (AU.scene) AU.scene(boss ? 'boss' : live ? 'battle' : 'menu');
@@ -116,7 +122,14 @@ window.OSStage = (function () {
     var to = +m[2], dec = (m[2].split('.')[1] || '').length, t0 = performance.now() + 260, txt = n.textContent;
     (function f(now) { if (!n.isConnected) return; var p = Math.max(0, Math.min(1, (now - t0) / 650)); if (p >= 1) { n.textContent = txt; return; } n.textContent = m[1] + (to * (1 - Math.pow(1 - p, 3))).toFixed(dec) + m[3] + m[4]; requestAnimationFrame(f); })(performance.now());
   }
+  var vnLast = '';
+  function scene(box, o) { try { return window.OSScene && window.OSScene.ok ? window.OSScene.mount(box, o) : null; } catch (e) { return null; } }
   function modal(card, B) {
+    var vn = card.querySelector('.vn'), vp = vn && vn.querySelector('.vn-pic img.h-fg'), vm = vp && /heroes\/([\w-]+)\./.exec(vp.getAttribute('src'));
+    if (vm && window.OSScene && window.OSScene.ok) {
+      var vb = document.createElement('div'); vb.className = 'vn-gl'; vn.insertBefore(vb, vn.firstChild); var bgm = /url\(["']?([^"')]+)/.exec(vn.style.getPropertyValue('--bg')), vs = scene(vb, { figs: [{ hero: vm[1], h: 0.98, foot: 1.13 }], bg: bgm && bgm[1], mode: 'talk', el: C.HERO[vm[1]].el, dim: 0.9, enter: vnLast === vm[1] ? 0 : 1, interactive: true });
+      if (vs) { vn.classList.add('gl'); if (vnLast === vm[1]) vs.play('tap'); } vnLast = vm[1];
+    } else if (!vn) vnLast = '';
     var win = card.querySelector('.result.win'), lose = card.querySelector('.result.lose');
     document.getElementById('modal').classList.toggle('is-result', !!(win || lose));
     if (!win && !lose) return;
@@ -127,6 +140,7 @@ window.OSStage = (function () {
       var h = C.HERO[id], a = document.createElement('div'); a.className = 'res-art'; a.style.setProperty('--c', D.EL[h.el].color);
       a.innerHTML = '<i style="background-image:url(\'' + ART.heroBgSrc(h) + '\')"></i><img src="' + ART.heroImgSrc(h) + '" alt="' + h.name + '">' + (win && h.lines ? '<q>' + h.lines[0].replace(/</g, '&lt;') + '</q>' : '');
       card.insertBefore(a, card.firstChild);
+      var rs = scene(a, { figs: [{ hero: h, h: innerWidth > 620 ? 1.16 : 1.9, foot: innerWidth > 620 ? 1.22 : 1.95 }], mode: 'result', stars: h.rarity, dim: win ? 1 : 0.4, interactive: true }); if (rs) { a.classList.add('gl'); if (win) setTimeout(function () { rs.play('cheer'); }, 260); else rs.figs[0].A.ko = 0.8; }
     }
     if (win && B && B.waves && B.max) {
       var st = document.createElement('div'); st.className = 'res-stats';
@@ -138,6 +152,6 @@ window.OSStage = (function () {
   function view(v) { document.documentElement.dataset.view = v; if (v !== 'battle' && AU.scene) AU.scene(C.B && !C.B.over ? 'battle' : 'menu'); }
   document.documentElement.dataset.view = 'battle';
 
-  return { attack: attack, skill: skill, hurt: hurt, combo: combo, chain: chain, fever: fever, total: total, tally: tally, tallyOne: tallyOne, sync: sync, modal: modal, view: view, rank: rank, get actors() { return actors; } };
+  return { get lastAtk() { return lastAtk; }, hit: hit, foeAct: foeAct, attack: attack, skill: skill, hurt: hurt, combo: combo, chain: chain, fever: fever, total: total, tally: tally, tallyOne: tallyOne, sync: sync, modal: modal, view: view, rank: rank, get actors() { return actors; } };
 })();
 OSCore.renderBattle();
