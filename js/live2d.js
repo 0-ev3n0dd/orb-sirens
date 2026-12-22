@@ -26,7 +26,7 @@ window.OSLive2D = (function () {
     if (hero && hero.art) {
       var src = hero.art;
       if (window.OS_ART && window.OS_ART.bust) return window.OS_ART.bust(src);
-      if (!/^(data:|blob:)/.test(src) && !/[?&]v=/.test(src)) src += (src.indexOf('?') >= 0 ? '&' : '?') + 'v=' + ((window.OSCore && window.OSCore.VERSION) || '3.1.0');
+      if (!/^(data:|blob:)/.test(src) && !/[?&]v=/.test(src)) src += (src.indexOf('?') >= 0 ? '&' : '?') + 'v=' + ((window.OSCore && window.OSCore.VERSION) || '3.1.1');
       return src;
     }
     if (window.OS_ART && hero) {
@@ -40,7 +40,7 @@ window.OSLive2D = (function () {
   function heroBgSrc(hero) {
     if (!hero || !hero.art || !hero.id) return '';
     if (window.OS_ART && window.OS_ART.heroBgSrc) return window.OS_ART.heroBgSrc(hero);
-    return 'assets/hero-bg/' + hero.id + '.jpg?v=' + ((window.OSCore && window.OSCore.VERSION) || '3.1.0');
+    return 'assets/hero-bg/' + hero.id + '.jpg?v=' + ((window.OSCore && window.OSCore.VERSION) || '3.1.1');
   }
 
   function loadImage(src) {
@@ -49,10 +49,10 @@ window.OSLive2D = (function () {
       var c = imgCache[src];
       if (c && c.complete && c.naturalWidth > 0) { resolve(c); return; }
       var img = new Image();
-      img.crossOrigin = 'anonymous';
+      if (location.protocol !== 'file:') img.crossOrigin = 'anonymous'; // a folder has no CORS: asking for it fails the load
       img.onload = function () { imgCache[src] = img; resolve(img); };
       img.onerror = function () { reject(new Error('Image load failed: ' + src)); };
-      img.src = src;
+      if (window.OSLocal && window.OSLocal.pack) window.OSLocal.resolve(src, function (u) { img.src = u || src; }); else img.src = src;
     });
   }
 
@@ -340,7 +340,7 @@ window.OSLive2D = (function () {
 
     // Try WebGL first
     try {
-      gl = cv.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false }) ||
+      gl = window.OSLocal && window.OSLocal.blocked ? null : cv.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false }) ||
            cv.getContext('experimental-webgl', { alpha: true, antialias: true, premultipliedAlpha: true });
       if (gl) {
         var vs = compileShader(gl, gl.VERTEX_SHADER, VS_SRC);

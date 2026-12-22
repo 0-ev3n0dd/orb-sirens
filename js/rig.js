@@ -168,10 +168,13 @@ window.OSRig = (function () {
   function texture(gl, src, o) {
     o = o || {}; var t = gl.createTexture(); t.ready = false; t.w = t.h = 1; gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
     var im = new Image(); im.decoding = 'async'; im.onload = function () {
-      if (gl.isContextLost() || t.dead) return; gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !!o.pre); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      if (gl.isContextLost() || t.dead) return; gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !!o.pre); try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); } catch (e) { bad(); return; } gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(function (w) { gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); });
       t.w = im.naturalWidth; t.h = im.naturalHeight; t.ready = true; if (o.done) o.done(t);
-    }; im.onerror = function () { t.failed = true; }; im.src = src; return t;
+    }; im.onerror = function () { t.failed = true; };
+    // the browser refused the picture: tell the stage, so the game never sits on an empty scene
+    function bad() { t.failed = true; if (window.OSGL && window.OSGL.refuse) window.OSGL.refuse(); }
+    if (window.OSLocal) window.OSLocal.resolve(src, function (u) { if (u) im.src = u; else bad(); }); else im.src = src; return t;
   }
   // tiling noise: r = soft fbm, g = finer fbm, b = cellular, a = white
   var noiseData = null;
@@ -240,7 +243,7 @@ window.OSRig = (function () {
   // one renderer per GL context
   function Renderer(gl) {
     var pr = compile(gl, VS, FS), U = uniforms(gl, pr, UN), uj = gl.getUniformLocation(pr, 'uJ'), ue = gl.getUniformLocation(pr, 'uEye'), ib = gl.createBuffer(), cache = {}, nz = noise(gl), me = this;
-    var blinkT = texture(gl, 'assets/heroes/blink.webp?v=3.1.0');
+    var blinkT = texture(gl, 'assets/heroes/blink.webp?v=3.1.1');
     me.noise = nz;
     me.model = function (id, src) {
       if (cache[id]) return cache[id];

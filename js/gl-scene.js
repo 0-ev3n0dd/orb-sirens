@@ -82,6 +82,7 @@ window.OSScene = (function () {
   };
   api.live = live;
   api.destroyIn = function (el) { if (el) live.slice().forEach(function (i) { if (el === i.container || el.contains(i.container)) i.destroy(); }); };
+  api.giveUp = function () { api.ok = false; live.slice().forEach(function (i) { var n = i.container; i.destroy(); while (n && n !== document.body) { n.classList.remove('gl'); n = n.parentElement; } }); };
   api.warm = function () { if (api.ok && !pool.length) try { pool.push(new Ctx()); } catch (e) { api.ok = false; } };
   Object.defineProperty(api, 'stats', { get: function () { return { live: live.length, pool: pool.length }; } });
   try { var off = /[?&]gl=0/.test(location.search); try { off = off || localStorage.getItem('orbSirens.gl') === '0'; } catch (e) { } api.ok = !off && !!(RG && VX && window.OSGL && window.OSGL.on); } catch (e) { }

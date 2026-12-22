@@ -148,6 +148,7 @@ Rendering only. Damage, economy and saves are untouched. Still no build step and
 - **`assets/heroes/blink.webp`**: 8x6 atlas of closed-eye cells (112x64), heroines in sorted id order.
 - **Fallback chain:** `?gl=0` or `localStorage['orbSirens.gl']='0'` forces the v3.0 renderer, `'1'` or `?gl=1` forces the GPU one. Otherwise software renderers are detected at start, a lost context falls back and recovers, and a device still under about 18 fps at half resolution is switched for the session.
 - **Automated tests** on a machine without a GPU must use `?gl=1`, or they only exercise the fallback.
+- **Folder play (`v3.1.1`, `js/local.js`):** browsers do not let WebGL read `file://` images, so the zip carries the art again as scripts in `assets/local/` (git-ignored, never requested online). Build a zip by exporting the repo, running `node tools/make-local.js <folder>` on that copy, then zipping it. Without the pack, or if any picture is refused, `OSGL.refuse()` drops to the v3.0 renderer. Always test a release both over http and by opening `index.html` from disk.
 - **Art cleanup:** 16 heroine cutouts had leftover black background patches removed (halos, bows, gaps in hair). All 25 enemy cutouts were re-matted. No character was repainted.
 - **Adding a heroine:** add her painting and background, then a `DATA` entry with joints and arm limits. Without an entry she still appears in showcase scenes through the older mesh deformer. Add a blink cell to the atlas for eyelids.
 

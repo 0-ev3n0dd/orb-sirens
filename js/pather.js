@@ -143,7 +143,7 @@
   function getWorker() {
     if (worker || workerBad) return worker;
     try {
-      worker = new Worker('js/pather-worker.js?v=3.1.0');
+      worker = new Worker('js/pather-worker.js?v=3.1.1');
       worker.onmessage = onResult;
       worker.onerror = function (e) { console.warn('pather worker failed, using main thread', e && e.message); workerBad = true; dropWorker(); if (pendingSig) { pendingSig = null; requestSolve(true); } };
     } catch (e) { workerBad = true; worker = null; }

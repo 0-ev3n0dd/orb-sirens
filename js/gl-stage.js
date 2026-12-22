@@ -71,7 +71,7 @@ window.OSGL = (function () {
 
   // ---------------------------------------------------------------- setup
   function init() {
-    if (!RG || !VX || !arena) throw new Error('modules');
+    if (!RG || !VX || !arena) throw new Error('modules'); if (window.OSLocal && window.OSLocal.blocked) throw new Error('opened from a folder without assets/local');
     if (/[?&]gl=0/.test(location.search)) throw new Error('disabled'); try { if (localStorage.getItem('orbSirens.gl') === '0') throw new Error('disabled in settings'); } catch (e) { if (/settings/.test(e.message)) throw e; }
     cv = document.createElement('canvas'); cv.id = 'glStage'; cv.setAttribute('aria-hidden', 'true');
     gl = cv.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance', premultipliedAlpha: true }); if (!gl) throw new Error('no webgl2');
@@ -281,10 +281,11 @@ window.OSGL = (function () {
   }
   // still a slideshow at half resolution: hand the battle to the DOM renderer for this session
   var poor = 0;
-  function surrender() {
-    api.on = false; api.reason = 'too slow'; root.classList.remove('gl-on'); var b = window.OSBoardGL; if (b && b.on) { b.on = false; root.classList.remove('glb-on'); if (b.onlost) b.onlost(); } if (window.OSScene) window.OSScene.ok = false;
-    if (window.OSCore && window.OSCore.toast) window.OSCore.toast('Switched to lighter graphics to keep battles smooth.');
+  function surrender(why) {
+    if (!api.on && api.reason) return; api.on = false; api.reason = why || 'too slow'; root.classList.remove('gl-on'); var b = window.OSBoardGL; if (b && b.on) { b.on = false; root.classList.remove('glb-on'); if (b.onlost) b.onlost(); } if (window.OSScene) window.OSScene.giveUp();
+    if (window.OSCore && window.OSCore.toast) window.OSCore.toast(why ? 'Your browser blocked the new graphics, so the classic look is on.' : 'Switched to lighter graphics to keep battles smooth.');
   }
+  api.refuse = function () { setTimeout(function () { surrender('pictures blocked by the browser'); }, 0); };
   function kick() { if (!raf && api.on) { if (visible()) { last = 0; raf = requestAnimationFrame(loop); } else setTimeout(kick, 250); } }
   api.kick = kick; Object.defineProperty(api, 'info', { get: function () { return { on: api.on, scale: scale, W: W, H: H, parts: sys ? sys.P.length : 0, hdr: post && post.hdr, reason: api.reason }; } });
   api._debug = { step: function (dt, k) { size(); for (var i = 0; i < (k || 1); i++) step(dt); }, render: render, setScale: function (s) { scale = s; api.lock = true; }, get heroes() { return heroes; }, get foes() { return foes; }, cam: cam };

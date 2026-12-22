@@ -1,10 +1,14 @@
-# Orb Sirens ♡ (v3.1.0)
+# Orb Sirens ♡ (v3.1.1)
 
 A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It is pure static HTML/CSS/JS with no build step and no installs, so it runs on GitHub Pages in any modern browser, desktop or phone.
 
 **Play:** https://0-ev3n0dd.github.io/orb-sirens/
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
+
+## v3.1.1: Plays from a folder
+- Fixed heroines, enemies and backgrounds staying black when `index.html` is opened directly from a folder instead of a website. The downloadable zip now carries what it needs for full graphics.
+- If a browser refuses the pictures for any reason, the game switches to the v3.0 look instead of showing an empty scene.
 
 ## v3.1.0: Graphics overhaul
 The heroines' paintings and style are unchanged. Everything that moves, lights and explodes around them is new, and runs on the GPU.
