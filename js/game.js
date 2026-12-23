@@ -9,7 +9,7 @@
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
   function offCap() { return (12 + (S.upg.offcap || 0)) * 3600; }
-  var VERSION = '4.0.0';
+  var VERSION = '4.0.1';
   function ST(fn) { var o = window.OSStage; if (o && o[fn]) { try { return o[fn].apply(o, Array.prototype.slice.call(arguments, 1)); } catch (e) { console.warn('stage', fn, e); } } }
   var MAX_REALM = (D.REALMS && D.REALMS.length ? D.REALMS.length * 5 : 30);
   var MODES = {};

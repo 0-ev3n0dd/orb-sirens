@@ -159,8 +159,13 @@ Rendering only. Damage, economy and saves are untouched. Still no build step and
 - **Hooks:** `Core.trackers` (every quest event), `Core.winHooks` (every win), `Core.onXp`, `MODES[x].onWave(B)` (awaited before each new wave), `MODES[x].entrance` (boss entrance tag), `Core.peak()` (use for unlocks, so Rebirth never re-locks a feature).
 - **Save:** new fields `guild`, `myth`, `para`, `relics`, `stars`, `season`, `gaunt`, and `roster[id].mst`. Older saves gain them through `fixSave`.
 - **Guild simulation:** `tick()` advances members by elapsed time (14 days at most) from `guild.t`. Weekly state resets on `M.wkey()`, daily on `M.dkey()`. Raid tiers (`rMax`) and dungeon depths (`dUnit`) are fixed ladders; Titan and war scale to measured damage (`stats.dpt`).
-- **Mythic art:** `assets/heroes/m_<base>.webp` are recolours of the base painting and share its rig (`DATA['m_x']` in rig.js) with their own blink cells (44-53; the atlas is now 8x8). `assets/hero-bg/m_*.jpg`, `assets/guild/*.jpg`, `bosses/twilia|genesis`, six enemies and eight backgrounds are composites or regrades of existing art. Bespoke paintings can replace any of them at the same path and size.
+- **Mythic art:** `assets/heroes/m_<base>.webp` were recolours of the base painting in v4.0.0 and shared its rig; since v4.0.1 they are new art with their own `MYTHIC_RIG` entries in rig.js and their own blink cells (44-53; the atlas is 8x8). `assets/hero-bg/m_*.jpg`, `assets/guild/*.jpg`, `bosses/twilia|genesis`, six enemies and eight backgrounds are composites or regrades of existing art. Bespoke paintings can replace any of them at the same path and size.
 - **CSS note:** `--a` is a registered angle (animated foil). Element pairs use `--e1` and `--e2`.
+
+### Era 11: New Mythic Heroine Art (`v4.0.1`, Dec 22, 2026)
+- **New Mythic art:** all 10 Mythic dual-element heroines got brand-new ascended 6-7 star art in the approved v2.6.2 style (crisp ink outlines, flat 2-tone cel-shading, bold hourglass proportions), each recognisably her base self with both elements' colours and motifs and a distinct full-body pose. Saved as transparent 560x840 RGBA cutouts in `assets/heroes/m_<base>.webp`.
+- **Backgrounds unchanged:** no file in `assets/hero-bg/` was modified; the Mythic scenes stay exactly as they were in v4.0.0.
+- **Rig and blink update:** before v4.0.1 the Mythics were recolours of their base painting and reused its rig. `js/rig.js` now defines `MYTHIC_RIG` with per-Mythic joints (`j`), blink box (`b`) and eye regions (`e`) fitted to the new art, applied on top of the inherited entry (props `p` and limb limits `l` stay inherited). Blink atlas cells 44-53 of `assets/heroes/blink.webp` were rebuilt by warping each base heroine's painted closed-eyelid patch onto the new Mythic eye positions; cells 0-43 (the 44 base heroines) are byte-identical.
 
 ---
 

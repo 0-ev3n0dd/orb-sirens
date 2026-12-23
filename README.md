@@ -1,10 +1,15 @@
-# Orb Sirens ♡ (v4.0.0)
+# Orb Sirens ♡ (v4.0.1)
 
 A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It is pure static HTML/CSS/JS with no build step and no installs, so it runs on GitHub Pages in any modern browser, desktop or phone.
 
 **Play:** https://0-ev3n0dd.github.io/orb-sirens/
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
+
+## v4.0.1: New Mythic art
+- All 10 Mythic heroines (m_astrea, m_hana, m_kagura, m_morrigan, m_nereia, m_nerissa, m_solaria, m_sylvara, m_vespera, m_yukihime) have brand-new ascended dual-element art in the approved v2.6.2 cartoon-pinup cel style, each with her own dynamic pose and both elements' colours and motifs. They are transparent 560x840 cutouts.
+- Their Mythic backgrounds (`assets/hero-bg/m_*.jpg`) are unchanged.
+- Each Mythic now has its own skeleton, blink box and eye regions in `js/rig.js` (`MYTHIC_RIG`), and blink atlas cells 44-53 in `assets/heroes/blink.webp` were rebuilt for the new faces. The 44 base heroines are untouched.
 
 ## v4.0.0: Guilds and Mythics
 **Mythic heroines.** Ten ascended forms that start at 6★ and reach 7★, each with two elements. A Mythic strikes once per element, and matching both colours in one turn triggers Resonance (×1.4, or ×1.75 at 7★). Call them from the Mythic banner (floor 20) or pick the one you want at the Mythic Altar for 120 shards.

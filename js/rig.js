@@ -63,6 +63,20 @@ window.OSRig = (function () {
   // blink atlas cells: painted heroines in id order, then the Mythic forms, who share their base's skeleton
   Object.keys(DATA).sort().forEach(function (k, i) { DATA[k].cell = i; });
   ['solaria', 'nereia', 'sylvara', 'astrea', 'vespera', 'kagura', 'yukihime', 'nerissa', 'hana', 'morrigan'].forEach(function (k, i) { DATA['m_' + k] = Object.assign({}, DATA[k], { cell: 44 + i }); });
+  // v4.0.1: the Mythic forms have their own new art, so each gets its own skeleton, blink box and eye regions
+  var MYTHIC_RIG = {
+    m_solaria: {"j":[340,136,333,190,326,310,320,395,250,220,272,298,300,326,398,220,432,272,452,218,300,792,468,784],"b":[268,108],"e":[[306,138,11,6],[343,141,10,6]]},
+    m_nereia: {"j":[292,124,290,176,285,300,290,390,228,210,185,245,122,240,350,210,400,295,448,338,292,705,330,792],"b":[226,90],"e":[[264,118,11,7],[300,124,10,6]]},
+    m_sylvara: {"j":[292,140,292,190,290,310,295,395,230,215,185,275,150,255,350,215,385,320,430,385,276,760,322,795],"b":[233,98],"e":[[272,128,10,6],[306,131,10,6]]},
+    m_astrea: {"j":[300,176,305,222,300,330,295,410,242,250,190,270,158,228,360,250,350,320,336,356,274,780,310,800],"b":[235,154],"e":[[273,184,10,6],[310,187,10,6]]},
+    m_vespera: {"j":[298,124,300,180,305,310,300,390,235,215,190,232,140,208,365,220,410,330,440,385,284,770,322,795],"b":[232,93],"e":[[270,122,10,6],[306,126,10,6]]},
+    m_kagura: {"j":[285,172,285,222,290,340,285,420,225,250,160,330,90,376,350,245,385,160,402,78,228,640,300,795],"b":[215,144],"e":[[252,176,10,6],[290,174,10,6]]},
+    m_yukihime: {"j":[285,140,285,190,290,310,290,395,225,220,175,320,108,390,345,215,372,192,330,176,270,760,306,795],"b":[220,108],"e":[[256,136,10,6],[296,142,10,6]]},
+    m_nerissa: {"j":[305,198,305,246,300,360,305,440,240,270,175,320,140,310,370,265,420,230,446,194,200,790,430,785],"b":[239,150],"e":[[278,178,10,6],[313,185,10,6]],"p":[["L",100,150,92,800,40]]},
+    m_hana: {"j":[295,165,295,216,290,340,290,420,230,250,180,280,146,240,360,250,410,270,426,230,280,770,322,795],"b":[233,129],"e":[[270,159,11,7],[309,161,10,6]],"p":[["R",452,128,420,212,24]]},
+    m_morrigan: {"j":[305,172,305,222,300,340,300,420,240,255,180,250,140,234,365,255,370,330,350,360,280,790,326,795],"b":[236,137],"e":[[276,166,10,6],[308,171,10,6]]}
+  };
+  Object.keys(MYTHIC_RIG).forEach(function (k) { Object.assign(DATA[k], MYTHIC_RIG[k]); });
   var DEF = { j: [280, 140, 280, 190, 285, 305, 280, 390, 210, 220, 170, 295, 200, 350, 355, 220, 390, 295, 380, 360, 240, 785, 320, 785], p: [], b: [0, 0], e: [], l: [0.3, 0.3, 0.3, 0.3] };
   // 10 floats per vertex: position | chest, head, loose, legPin | armL, foreL, armR, foreR
   function build(id) {
@@ -246,7 +260,7 @@ window.OSRig = (function () {
   // one renderer per GL context
   function Renderer(gl) {
     var pr = compile(gl, VS, FS), U = uniforms(gl, pr, UN), uj = gl.getUniformLocation(pr, 'uJ'), ue = gl.getUniformLocation(pr, 'uEye'), ib = gl.createBuffer(), cache = {}, nz = noise(gl), me = this;
-    var blinkT = texture(gl, 'assets/heroes/blink.webp?v=4.0.0');
+    var blinkT = texture(gl, 'assets/heroes/blink.webp?v=4.0.1');
     me.noise = nz;
     me.model = function (id, src) {
       if (cache[id]) return cache[id];

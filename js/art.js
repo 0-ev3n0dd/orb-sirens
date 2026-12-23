@@ -34,7 +34,7 @@ window.OS_ART = (function () {
   }
 
   // v2.6.1: cache-bust hero art so refreshed portraits load immediately
-  function artVer() { return (window.OSCore && window.OSCore.VERSION) || '4.0.0'; }
+  function artVer() { return (window.OSCore && window.OSCore.VERSION) || '4.0.1'; }
   function bust(src) {
     if (!src || /^(data:|blob:)/.test(src) || /[?&]v=/.test(src)) return src;
     return src + (src.indexOf('?') >= 0 ? '&' : '?') + 'v=' + artVer();
