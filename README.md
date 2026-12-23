@@ -1,10 +1,21 @@
-# Orb Sirens ♡ (v4.0.1)
+# Orb Sirens ♡ (v4.1.0)
 
 A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It is pure static HTML/CSS/JS with no build step and no installs, so it runs on GitHub Pages in any modern browser, desktop or phone.
 
 **Play:** https://0-ev3n0dd.github.io/orb-sirens/
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
+
+## v4.1.0: Inventory and equipment overhaul
+- **Forge → Inventory / Craft tabs.** The Forge opens on Inventory (it remembers your last tab for the session). The bag holds **250** pieces, up from 80; when it is full, a rarer drop replaces your weakest unlocked spare piece instead of being lost.
+- **Inventory:** filter by slot, rarity (Common to Mythic) and status (Unequipped, Equipped, Locked, Set Gear); sort by Power, Rarity, Temper, Slot or Newest, ascending or descending. Power counts temper, sub-stat and crit. Cards show the tempered main stat, +N, sub-stat, crit, the Set badge, 🔒 and who wears the piece.
+- **Locks and bulk tools:** 🔒 any piece to protect it from every kind of salvage. Select mode lets you tap pieces, then Select All Shown, Clear, Lock/Unlock or Salvage Selected with an exact gold and Essence preview. Bulk Salvage clears unlocked spare Common, ≤ Rare, ≤ Epic or everything after a confirmation with the count and yield.
+- **Auto-salvage drops** (Off / Common / ≤ Rare / ≤ Epic, saved with your game). It never touches Mythic or Set gear, or anything you craft, and reports in one short toast.
+- **Equip from the bag:** pick a heroine (team first) with her current piece and the stat change shown; equipping a piece another heroine wears swaps their pieces cleanly.
+- **Craft:** choose which Essence to spend and craft ×1 or ×5. The last batch is shown below.
+- **Heroine Gear tab:** Auto-Equip Best and Unequip All, active set bonuses (2pc / 3pc), Temper, 🔒, Change and Unequip on each slot, and a slot picker (Available Only or Include Equipped (Swap), sorted by Best Upgrade, Rarity or Temper) that shows the exact ATK / HP / RCV / Crit change of every piece, set bonuses included.
+- **Auto-Equip Team** on the Heroines screen gives all five team heroines the best free gear in team order. It never takes gear from a teammate or a locked piece.
+- **Tempering:** +1, +5 and Max (as far as you can afford, up to +15), each with the exact gold and Stardust cost and a before → after stat preview. Closing it returns you to the Forge or the heroine's Gear tab.
 
 ## v4.0.1: New Mythic art
 - All 10 Mythic heroines (m_astrea, m_hana, m_kagura, m_morrigan, m_nereia, m_nerissa, m_solaria, m_sylvara, m_vespera, m_yukihime) have brand-new ascended dual-element art in the approved v2.6.2 cartoon-pinup cel style, each with her own dynamic pose and both elements' colours and motifs. They are transparent 560x840 cutouts.

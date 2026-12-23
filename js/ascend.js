@@ -97,13 +97,35 @@
 
   // ================================================================ Tempering: +1 to +15 on any gear
   var TMAX = 15;
-  function tCost(g) { var p = g.plus || 0; return { gold: Math.round(1200 * (g.rar + 1) * Math.pow(1.55, p) * Math.pow(1.04, S().highest)), dust: 2 + p * 3 }; }
-  C.temper = function (id) {
-    var g = C.gearById(id); if (!g) return; var c = tCost(g), p = g.plus || 0, s = S(), mx = p >= TMAX;
-    C.showModal('<h2>Temper gear</h2>' + C.gearCard(g) + '<p>' + (mx ? 'This piece is fully tempered.' : 'Next: <b>+' + (p + 1) + '</b>, raising its stats from +' + Math.round(g.main * (1 + 0.08 * p)) + '% to <b>+' + Math.round(g.main * (1 + 0.08 * (p + 1))) + '%</b> ' + g.stat.toUpperCase() + '.') + '</p>' + bar(p / TMAX * 100) +
-      '<p class="hint">Each temper adds 8% of the base stat and never fails. You have ' + fmt(s.gold) + ' gold and ' + fmt(s.stars.dust) + ' Stardust.</p><div class="modal-actions"><button id="tGo" class="big"' + (mx || s.gold < c.gold || s.stars.dust < c.dust ? ' disabled' : '') + '>' + (mx ? '+15 reached' : 'Temper · ' + fmt(c.gold) + ' ● + ' + c.dust + ' Stardust') + '</button><button id="tNo" class="ghost">Close</button></div>');
-    $('#tNo').onclick = C.closeModal;
-    $('#tGo').onclick = function () { var k = tCost(g); if (s.gold < k.gold || s.stars.dust < k.dust || (g.plus || 0) >= TMAX) return; s.gold -= k.gold; s.stars.dust -= k.dust; g.plus = (g.plus || 0) + 1; s.stats.temper = (s.stats.temper || 0) + 1; C.track('temper', 1); done(g.name + ' +' + g.plus, g.plus % 5 === 0 ? 'fanfare' : 'crack'); C.temper(id); };
+  function tCostAt(g, p) { return { gold: Math.round(1200 * (g.rar + 1) * Math.pow(1.55, p) * Math.pow(1.04, S().highest)), dust: 2 + p * 3 }; }
+  function tCost(g) { return tCostAt(g, g.plus || 0); }
+  // v4.1.0: temper several levels at once; plan(n) sums the exact cost of the next n levels, maxPlan() is the most you can afford
+  function tPlan(g, n) { var p = g.plus || 0, k = 0, gold = 0, dust = 0; while (k < n && p + k < TMAX) { var c = tCostAt(g, p + k); gold += c.gold; dust += c.dust; k++; } return { k: k, gold: gold, dust: dust }; }
+  function tMax(g) { var s = S(), p = g.plus || 0, k = 0, gold = 0, dust = 0; while (p + k < TMAX) { var c = tCostAt(g, p + k); if (gold + c.gold > s.gold || dust + c.dust > s.stars.dust) break; gold += c.gold; dust += c.dust; k++; } return { k: k, gold: gold, dust: dust }; }
+  C.temperPlan = tPlan; C.temperMax = tMax;
+  C.temper = function (id, opt) {
+    var g = C.gearById(id); if (!g) return; opt = opt || {};
+    var p = g.plus || 0, s = S(), mx = p >= TMAX, st = g.stat.toUpperCase();
+    function line(to) { var a = 1 + 0.08 * p, b = 1 + 0.08 * to; return '<span>' + st + ' +' + Math.round(g.main * a) + '% → <b>+' + Math.round(g.main * b) + '%</b></span>' + (g.sub ? '<span>' + g.sub.k.toUpperCase() + ' +' + Math.round(g.sub.v * a) + '% → <b>+' + Math.round(g.sub.v * b) + '%</b></span>' : ''); }
+    function opt3(key, label, pl) {
+      var ok = pl.k > 0 && s.gold >= pl.gold && s.stars.dust >= pl.dust;
+      return '<div class="topt3' + (ok ? '' : ' off') + '"><div class="t3h"><b>' + label + '</b><small>' + (pl.k ? '+' + p + ' → +' + (p + pl.k) : '—') + '</small></div>' +
+        (pl.k ? '<div class="t3s">' + line(p + pl.k) + '</div><div class="t3c"><span class="' + (s.gold >= pl.gold ? 'ok' : 'no') + '">' + fmt(pl.gold) + ' ●</span><span class="' + (s.stars.dust >= pl.dust ? 'ok' : 'no') + '">' + fmt(pl.dust) + ' ✧</span></div>' : '<div class="t3s"><span class="hint">Not enough gold or Stardust for +1.</span></div>') +
+        '<button class="small' + (ok ? '' : ' ghost') + '" data-tn="' + key + '"' + (ok ? '' : ' disabled') + '>' + (pl.k ? 'Temper +' + pl.k : 'Temper') + '</button></div>';
+    }
+    var p1 = tPlan(g, 1), p5 = tPlan(g, 5), pm = tMax(g);
+    C.showModal('<h2>Temper gear</h2>' + C.gearCard(g) + bar(p / TMAX * 100) + '<p class="hint tlv">Temper <b>+' + p + '</b> / +' + TMAX + ' · each level adds 8% of the base stats and never fails.</p>' +
+      (mx ? '<p>This piece is fully tempered.</p>' : '<div class="tgrid">' + opt3('1', '+1', p1) + opt3('5', '+5', p5) + opt3('max', 'Max', pm) + '</div>') +
+      '<p class="hint">You have ' + fmt(s.gold) + ' gold and ' + fmt(s.stars.dust) + ' Stardust.</p><div class="modal-actions"><button id="tNo" class="ghost">' + (opt.back ? '← Back' : 'Close') + '</button></div>', 'temper-modal');
+    $('#tNo').onclick = function () { if (opt.back) opt.back(); else { C.closeModal(); C.renderAll(); } };
+    $$('#modalBody [data-tn]').forEach(function (btn) {
+      btn.onclick = function () {
+        var k = btn.dataset.tn, pl = k === 'max' ? tMax(g) : tPlan(g, +k);
+        if (!pl.k || s.gold < pl.gold || s.stars.dust < pl.dust) return;
+        s.gold -= pl.gold; s.stars.dust -= pl.dust; var from = g.plus || 0; g.plus = from + pl.k; s.stats.temper = (s.stats.temper || 0) + pl.k; C.track('temper', pl.k);
+        done(g.name + ' +' + from + ' → +' + g.plus, Math.floor(g.plus / 5) > Math.floor(from / 5) ? 'fanfare' : 'crack'); C.temper(id, opt);
+      };
+    });
   };
 
   // ================================================================ Season: a 28-day, 50-level free track

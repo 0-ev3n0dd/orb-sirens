@@ -2,7 +2,7 @@
 
 > **Live Site:** https://0-ev3n0dd.github.io/orb-sirens/  
 > **Repository:** `0-ev3n0dd/orb-sirens` (`main` branch → GitHub Pages)  
-> **Current Version:** `v3.0.0` (Dec 21, 2026)  
+> **Current Version:** `v4.1.0` (Dec 23, 2026)  
 > **Total Commits (through v2.8.0):** 38 commits over 13 days (Dec 9 – Dec 21, 2026)
 
 ---
@@ -166,6 +166,14 @@ Rendering only. Damage, economy and saves are untouched. Still no build step and
 - **New Mythic art:** all 10 Mythic dual-element heroines got brand-new ascended 6-7 star art in the approved v2.6.2 style (crisp ink outlines, flat 2-tone cel-shading, bold hourglass proportions), each recognisably her base self with both elements' colours and motifs and a distinct full-body pose. Saved as transparent 560x840 RGBA cutouts in `assets/heroes/m_<base>.webp`.
 - **Backgrounds unchanged:** no file in `assets/hero-bg/` was modified; the Mythic scenes stay exactly as they were in v4.0.0.
 - **Rig and blink update:** before v4.0.1 the Mythics were recolours of their base painting and reused its rig. `js/rig.js` now defines `MYTHIC_RIG` with per-Mythic joints (`j`), blink box (`b`) and eye regions (`e`) fitted to the new art, applied on top of the inherited entry (props `p` and limb limits `l` stay inherited). Blink atlas cells 44-53 of `assets/heroes/blink.webp` were rebuilt by warping each base heroine's painted closed-eyelid patch onto the new Mythic eye positions; cells 0-43 (the 44 base heroines) are byte-identical.
+
+### Era 12: Inventory and Equipment Overhaul (`v4.1.0`, Dec 23, 2026)
+- **`js/gear.js`** (new, loads after ascend.js) owns the Forge view (`Inventory` / `Craft` sub-tabs, session-remembered in `sessionStorage['orbSirens.forgeUI']`), the heroine Gear tab (`Core.mountGearTab`, called by `heroModal(id, 'gear')` in meta.js), the heroine picker for equipping from the bag, and `Core.autoEquipTeam` (button on the Heroines screen). meta.js keeps `gearCard` (now with effective stats, Set badge, 🔒 and owner chip) but no longer holds Forge code.
+- **Save (still `orbSirens.save.v2`):** optional `gear[i].locked` and `gearAutoSalvage` (-1 off, 0 Common, 1 ≤ Rare, 2 ≤ Epic; validated in `fixSave`). Nothing else changed shape.
+- **`addGear(g, {manual})` in game.js:** the cap is `GEAR_CAP = 250`. Drops at or below the auto-salvage tier are salvaged for gold + Essence unless Mythic or Set gear (`manual` crafts skip this). A full bag replaces the weakest unlocked, unequipped piece if the drop is rarer, else salvages the drop. Auto events are batched into one toast; `Core.autoSalvaged` holds the session tally. New helpers: `gearEff`, `gearPower` (tempered main + 0.6 × sub + 2 × crit + 10 for set gear), `equippedMap`, `salvageEss`.
+- **Stat deltas and auto-equip** use `gearBonus()` on a trial `eq`, so set bonuses are exact. The auto-equip score is ATK + 0.8 HP + 0.6 RCV + 2 Crit. Its pool is unequipped pieces plus unlocked pieces worn by heroines outside the active team, never teammates' gear.
+- **Tempering (ascend.js):** `Core.temperPlan(g, n)` and `Core.temperMax(g)` sum exact per-level costs. `Core.temper(id, {back})` reopens the caller (heroine Gear tab) on close, otherwise closes and refreshes the Forge.
+- **Tests:** `/workspace/orb-sirens-test/v410-test.js <url> <shot-prefix>` seeds a save and exercises every interaction at 412×915 plus a 1280×800 layout pass.
 
 ---
 

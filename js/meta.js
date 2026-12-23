@@ -1,4 +1,4 @@
-/* Orb Sirens v1.2 - meta screens: realms, heroines, summon, forge, quests/settings. */
+/* Orb Sirens v1.2 - meta screens: realms, heroines, summon, quests/settings (the Forge moved to gear.js in v4.1.0). */
 (function () {
   'use strict';
   var C = window.OSCore, D = C.D, HERO = C.HERO, ART = window.OS_ART, AU = window.OSAudio, FX = window.OSFX;
@@ -53,7 +53,8 @@
   C.card = card;
   function renderHeroines() {
     var s = S(), t = C.team();
-    $('#presetTabs').innerHTML = [0, 1, 2].map(function (i) { return '<button class="pchip' + (s.pi === i ? ' on' : '') + '" data-p="' + i + '">Team ' + (i + 1) + '</button>'; }).join('');
+    $('#presetTabs').innerHTML = [0, 1, 2].map(function (i) { return '<button class="pchip' + (s.pi === i ? ' on' : '') + '" data-p="' + i + '">Team ' + (i + 1) + '</button>'; }).join('') + '<button class="small alt" id="autoEqTeam" type="button" title="Give the 5 team heroines the best free gear">⚡ Auto-Equip Team</button>';
+    if ($('#autoEqTeam')) $('#autoEqTeam').onclick = function () { C.sfx('click'); if (C.autoEquipTeam) C.autoEquipTeam(); };
     on('#presetTabs [data-p]', function (b) { if (busy()) return C.toast('Team changes are locked during a battle.'); s.pi = +b.dataset.p; C.save(); C.renderAll(); });
     var lead = t[0];
     $('#leaderHint').innerHTML = lead ? '<b>Leader · ' + HERO[lead].lead.name + '</b>: ' + C.leadDesc(lead, s.roster[lead]) : 'Pick a leader (slot 1).';
@@ -147,10 +148,7 @@
           '<div class="modal-actions"><button id="hEvo" class="big"' + (canEvo ? '' : ' disabled') + '>Evolve ✧</button></div>' : '<p>She has reached the peak: <b class="asc">' + (d.mythic ? '7★ Transcendent' : '6★ Ascended') + '</b>.</p>') +
         '<p class="hint">Essence drops from realm floors of her element and the Daily Vault.</p></div>';
     } else if (tab === 'gear') {
-      body = '<div class="eqslots">' + Object.keys(D.GEAR.slots).map(function (slot) {
-        var g = C.gearById(o.eq[slot]), sd = D.GEAR.slots[slot];
-        return '<div class="eqslot" data-slot="' + slot + '">' + (g ? gearCard(g) : '<div class="gear empty"><span class="gico">' + sd.icon + '</span><div><b>' + sd.name + '</b><small>Empty, tap to equip</small></div></div>') + '</div>';
-      }).join('') + '</div><div id="eqPick"></div>';
+      body = '<div id="gearTab"></div>';
     } else if (tab === 'bond') {
       body = '<div class="bond"><div class="bond-title">' + D.BOND_TITLES[o.bond - 1] + ' <small>Rank ' + o.bond + '/10 · +' + ((o.bond - 1) * 2) + '% stats</small></div>' +
         '<div class="bondbar"><div style="width:' + bondP + '%"></div></div>' +
@@ -239,26 +237,16 @@
       var bx = document.querySelector('.hero-detail .portrait'); if (bx) FX.burstAt(bx, ['#ff8ac4', '#ffffff'], 24, { speed: 3, g: -0.06 });
     };
     if ($('#hTalk')) $('#hTalk').onclick = function () { var p = $('.bondline'); if (p) { p.classList.remove('pop'); void p.offsetWidth; p.classList.add('pop'); } };
-    if (tab === 'gear') on('.eqslot', function (n) {
-      if (b) return C.toast('Gear is locked during a battle.');
-      var slot = n.dataset.slot, list = s.gear.filter(function (g) { return g.slot === slot; }).sort(function (a, c) { return c.rar - a.rar || c.main - a.main; });
-      var cur = o.eq[slot];
-      $('#eqPick').innerHTML = '<h4>Choose ' + D.GEAR.slots[slot].name + '</h4>' + (cur ? '<button class="ghost small" id="unEq">Unequip</button>' : '') +
-        '<div class="gearlist">' + (list.map(function (g) { return '<div class="gpick" data-g="' + g.id + '">' + gearCard(g) + '</div>'; }).join('') || '<p class="hint">No ' + D.GEAR.slots[slot].name.toLowerCase() + ' yet. Win battles or craft in the Forge.</p>') + '</div>';
-      if ($('#unEq')) $('#unEq').onclick = function () { delete o.eq[slot]; C.save(); heroModal(id, 'gear'); };
-      on('#eqPick .gpick', function (gp) {
-        var gid = +gp.dataset.g;
-        Object.keys(s.roster).forEach(function (oid) { var e2 = s.roster[oid]; if (e2.eq[slot] === gid) delete e2.eq[slot]; });
-        o.eq[slot] = gid; C.save(); C.renderAll(); heroModal(id, 'gear');
-      });
-    });
+    if (tab === 'gear' && C.mountGearTab) C.mountGearTab(id, $('#gearTab'), b);
   }
   C.heroModal = heroModal;
   function gearOwner(g) { var s = S(); for (var id in s.roster) { var eq = s.roster[id].eq; for (var k in eq) if (eq[k] === g.id) return id; } return null; }
-  function gearCard(g) {
-    var R = D.GEAR.rar[g.rar], who = gearOwner(g);
-    return '<div class="gear r' + g.rar + '" style="--c:' + R.color + '"><span class="gico">' + D.GEAR.slots[g.slot].icon + '</span><div><b>' + g.name + (g.plus ? ' <em class="plus">+' + g.plus + '</em>' : '') + '</b><small>' + R.name + ' · +' + Math.round(g.main * (1 + 0.08 * (g.plus || 0))) + '% ' + g.stat.toUpperCase() +
-      (g.sub ? ' · +' + g.sub.v + '% ' + g.sub.k.toUpperCase() : '') + (g.crit ? ' · +' + g.crit + '% Crit' : '') + '</small>' + (who ? '<em>on ' + HERO[who].name + '</em>' : '') + '</div></div>';
+  // v4.1.0: effective (tempered) stats, set badge, lock badge and owner chip
+  function gearCard(g, opt) {
+    var R = D.GEAR.rar[g.rar], who = gearOwner(g), sd = g.set && D.SETS && D.SETS[g.set], m = 1 + 0.08 * (g.plus || 0);
+    return '<div class="gear r' + g.rar + (g.locked ? ' locked' : '') + '" style="--c:' + R.color + '"><span class="gico">' + D.GEAR.slots[g.slot].icon + '</span><div class="gbody"><b>' + g.name + (g.plus ? ' <em class="plus">+' + g.plus + '</em>' : '') + (g.locked ? ' <i class="glock" title="Locked">🔒</i>' : '') + '</b>' +
+      '<small><span class="grn">' + R.name + '</span> · <span class="gmain">+' + Math.round(g.main * m) + '% ' + g.stat.toUpperCase() + '</span>' + (g.sub ? ' · +' + Math.round(g.sub.v * m) + '% ' + g.sub.k.toUpperCase() : '') + (g.crit ? ' · +' + g.crit + '% Crit' : '') + '</small>' +
+      ((sd || (who && !(opt && opt.noOwner))) ? '<span class="gtags">' + (sd ? '<span class="gset" title="' + sd.desc + '">✦ ' + sd.name + '</span>' : '') + (who && !(opt && opt.noOwner) ? '<span class="gown">on ' + HERO[who].name + '</span>' : '') + '</span>' : '') + '</div></div>';
   }
   C.gearCard = gearCard; C.gearOwner = gearOwner;
 
@@ -597,65 +585,7 @@
   C.pull = pull; C.setBanner = function (b) { banner = b; bannerFocusIdx = 0; };
   C.openSparkModal = openSparkModal;
 
-  // ================================================================ forge
-  var forgeFilter = 'all';
-  function craftCost() { var s = S(); return { gold: Math.round(1500 * Math.pow(1.1, s.highest + s.abyssBest * 0.5)), mats: 12 }; }
-  function bestMat() { var s = S(), b = 'fire'; D.ATTR.forEach(function (e) { if (s.mats[e] > s.mats[b]) b = e; }); return b; }
-  function renderForge() {
-    var s = S(), cc = craftCost(), bm = bestMat();
-    $('#matRow').innerHTML = D.ATTR.map(function (e) { return '<span class="mat" style="--c:' + D.EL[e].color + '">' + elDot(e) + D.EL[e].name + ' <b>' + fmt(s.mats[e]) + '</b></span>'; }).join('');
-    $('#craftRow').innerHTML = Object.keys(D.GEAR.slots).map(function (k) {
-      var sd = D.GEAR.slots[k], ok = s.gold >= cc.gold && s.mats[bm] >= cc.mats;
-      return '<button class="craft" data-k="' + k + '"' + (ok ? '' : ' disabled') + '><span class="gico">' + sd.icon + '</span><b>Craft ' + sd.name + '</b><small>' + fmt(cc.gold) + ' ● + ' + cc.mats + ' ' + D.EL[bm].name + '</small></button>';
-    }).join('');
-    $('#craftOdds').innerHTML = 'Crafting odds favour rarer gear: Common 23% · Rare 35% · Epic 26% · Legendary 13% · Mythic 3%. Uses your most plentiful Essence.' +
-      '<div class="mythic-sets">' +
-      ['seraphic', 'astral'].map(function (sk) {
-        var sd = D.SETS && D.SETS[sk]; if (!sd) return '';
-        var elReq = sk === 'seraphic' ? 'light' : 'dark';
-        var gCost = Math.round(cc.gold * 6), mCost = 40, unlocked = s.highest >= 25;
-        var canM = unlocked && s.gold >= gCost && s.mats[elReq] >= mCost;
-        return '<div class="ms-card"><div><b>✦ ' + sd.name + ' (Mythic Set)</b><small>' + sd.desc + '</small></div>' +
-          '<button class="small' + (canM ? '' : ' ghost') + '" data-mset="' + sk + '"' + (canM ? '' : ' disabled') + '>' +
-          (unlocked ? ('Forge · ' + fmt(gCost) + '● + ' + mCost + ' ' + D.EL[elReq].name) : '🔒 Clear Floor 25') + '</button></div>';
-      }).join('') + '</div>';
-    on('#craftOdds [data-mset]', function (btn) {
-      var sk = btn.dataset.mset, elReq = sk === 'seraphic' ? 'light' : 'dark';
-      var c2 = craftCost(), gCost = Math.round(c2.gold * 6), mCost = 40;
-      if (s.highest < 25 || s.gold < gCost || s.mats[elReq] < mCost) return;
-      s.gold -= gCost; s.mats[elReq] -= mCost;
-      var g = C.makeSanctumGear(sk), r = C.addGear(g);
-      C.sfx('fanfare', 5); C.save(); C.renderAll();
-      FX.burstAt(btn, ['#ff4d8d', '#ffd54a', '#ffffff'], 45, { star: true, speed: 5 });
-      C.toast(r.salvaged ? 'Inventory full: salvaged for ' + fmt(r.salvaged) + ' ●' : 'Forged Mythic ' + g.name + '!');
-    });
-    on('#craftRow .craft', function (n) {
-      var c2 = craftCost(), m = bestMat();
-      if (s.gold < c2.gold || s.mats[m] < c2.mats) return;
-      s.gold -= c2.gold; s.mats[m] -= c2.mats;
-      var g = C.makeGear(n.dataset.k, C.rollRarity(1.5)), r = C.addGear(g);
-      C.sfx(g.rar >= 3 ? 'fanfare' : 'crack', g.rar + 2); C.save(); C.renderAll();
-      FX.burstAt(n, [D.GEAR.rar[g.rar].color, '#fff'], 14 + g.rar * 10, { star: g.rar >= 3, speed: 4 });
-      C.toast(r.salvaged ? 'Inventory full: salvaged for ' + fmt(r.salvaged) + ' ●' : 'Crafted ' + D.GEAR.rar[g.rar].name + ' ' + g.name + '!');
-    });
-    $('#gearFilter').innerHTML = ['all', 'weapon', 'armor', 'charm'].map(function (k) { return '<button class="pchip' + (forgeFilter === k ? ' on' : '') + '" data-k="' + k + '">' + (k === 'all' ? 'All' : D.GEAR.slots[k].name) + '</button>'; }).join('') +
-      '<button class="ghost small" id="salvageCommons">Salvage unequipped Common/Rare</button>';
-    on('#gearFilter [data-k]', function (n) { forgeFilter = n.dataset.k; renderForge(); });
-    var list = s.gear.filter(function (g) { return forgeFilter === 'all' || g.slot === forgeFilter; }).sort(function (a, b) { return b.rar - a.rar || b.main - a.main; });
-    $('#gearCount').textContent = '(' + s.gear.length + '/80)';
-    $('#gearInv').innerHTML = list.map(function (g) { return '<div class="ginv">' + gearCard(g) + '<button class="small" data-tmp="' + g.id + '">Temper</button>' + (C.gearOwner(g) ? '' : '<button class="ghost small" data-sv="' + g.id + '">Salvage ' + fmt(C.salvageValue(g)) + '●</button>') + '</div>'; }).join('') || '<p class="hint">No gear yet. Gear drops from battles (bosses always drop) or craft it above.</p>';
-    on('#gearInv [data-tmp]', function (n) { if (C.temper) C.temper(+n.dataset.tmp); });
-    on('#gearInv [data-sv]', function (n) { salvage([+n.dataset.sv]); });
-    $('#salvageCommons').onclick = function () { salvage(s.gear.filter(function (g) { return g.rar <= 1 && !C.gearOwner(g); }).map(function (g) { return g.id; })); };
-  }
-  function salvage(ids) {
-    var s = S(), gold = 0, mats = 0;
-    s.gear = s.gear.filter(function (g) { if (ids.indexOf(g.id) >= 0 && !C.gearOwner(g)) { gold += C.salvageValue(g); mats += 2 * (g.rar + 1); return false; } return true; });
-    if (!gold) return C.toast('Nothing to salvage.');
-    var el = D.ATTR[C.rnd(5)]; s.gold += gold; s.mats[el] += mats; C.sfx('coin'); C.save(); C.renderAll();
-    C.toast('Salvaged: +' + fmt(gold) + ' ● +' + mats + ' ' + D.EL[el].name + ' Essence');
-  }
-  C.view('forge', renderForge);
+  // v4.1.0: the Forge (Inventory / Craft) lives in js/gear.js
 
   // ================================================================ quests / upgrades / rebirth / settings
 

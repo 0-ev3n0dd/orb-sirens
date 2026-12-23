@@ -9,7 +9,7 @@
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
   function offCap() { return (12 + (S.upg.offcap || 0)) * 3600; }
-  var VERSION = '4.0.1';
+  var VERSION = '4.1.0';
   function ST(fn) { var o = window.OSStage; if (o && o[fn]) { try { return o[fn].apply(o, Array.prototype.slice.call(arguments, 1)); } catch (e) { console.warn('stage', fn, e); } } }
   var MAX_REALM = (D.REALMS && D.REALMS.length ? D.REALMS.length * 5 : 30);
   var MODES = {};
@@ -46,7 +46,7 @@
       v: 2, gold: 0, gems: 300, souls: 0, totalSouls: 0, sup: {}, rebirths: 0, highest: 0, floor: 1, abyssBest: 0, abyssSel: 1,
       mats: { fire: 0, water: 0, wood: 0, light: 0, dark: 0 },
       roster: { akane: newEntry('akane'), shizuku: newEntry('shizuku'), midori: newEntry('midori') },
-      gear: [], gearSeq: 1,
+      gear: [], gearSeq: 1, gearAutoSalvage: -1,
       presets: [['akane', 'shizuku', 'midori', null, null], [null, null, null, null, null], [null, null, null, null, null]], pi: 0,
       helper: 0, upg: { time: 0, gold: 0, idle: 0, hp: 0, atk: 0, rcv: 0, crit: 0, combo: 0, chain: 0, skill: 0, xp: 0, offcap: 0, offrate: 0, evcur: 0, raidsig: 0, wbmed: 0, towerrw: 0, expspeed: 0, expslot: 0, gem: 0, skyamp: 0, enhpow: 0, fxrate: 0, offdrill: 0 }, pup: { forge: 0, hearth: 0, chrono: 0, archive: 0, dilate: 0, fxplus: 0 },
       pity: { gala: 0, featured: 0, element: 0, standard: 0 }, sparks: 0, pulls: 0,
@@ -95,6 +95,8 @@
     if (!o.pity || typeof o.pity !== 'object') o.pity = { gala: 0, featured: 0, element: 0, standard: 0 };
     ['gala', 'featured', 'element', 'standard'].forEach(function (bk) { if (typeof o.pity[bk] !== 'number') o.pity[bk] = 0; });
     o.sparks = Math.max(0, o.sparks | 0);
+    // v4.1.0: gear auto-salvage tier (-1 off, 0 Common, 1 <= Rare, 2 <= Epic); g.locked is optional per piece
+    o.gearAutoSalvage = [-1, 0, 1, 2].indexOf(o.gearAutoSalvage) >= 0 ? o.gearAutoSalvage : -1;
     return o;
   }
   function migrateV1(o) {
@@ -1287,8 +1289,33 @@
       name: G.prefix[rar] + ' ' + pick(G.names[slot]) };
     return g;
   }
-  function addGear(g) {
-    if (S.gear.length >= 80) { var gold = salvageValue(g); S.gold += gold; return { salvaged: gold }; }
+  // v4.1.0: 250-piece bag, optional auto-salvage of low drops, and a full bag trades its weakest spare piece for a rarer drop
+  var GEAR_CAP = 250, autoLog = { n: 0, gold: 0, ess: 0, rep: 0 }, autoSess = { n: 0, gold: 0, ess: 0 }, autoT = null;
+  function gearEff(g) { var m = 1 + 0.08 * (g.plus || 0); return { main: g.main * m, sub: g.sub ? g.sub.v * m : 0, crit: g.crit || 0 }; }
+  function gearPower(g) { var e = gearEff(g); return e.main + 0.6 * e.sub + 2 * e.crit + (g.set ? 10 : 0); }
+  function equippedMap() { var m = {}; for (var id in S.roster) { var eq = S.roster[id].eq; for (var k in eq) m[eq[k]] = id; } return m; }
+  function salvageEss(g) { return 2 * (g.rar + 1); }
+  function creditSalvage(g) { var y = { gold: salvageValue(g), ess: salvageEss(g) }; S.gold += y.gold; S.mats[ATTR[rnd(5)]] += y.ess; return y; }
+  function noteAuto(y, replaced) {
+    autoLog.gold += y.gold; autoLog.ess += y.ess; if (replaced) autoLog.rep++; else { autoLog.n++; autoSess.n++; autoSess.gold += y.gold; autoSess.ess += y.ess; }
+    clearTimeout(autoT);
+    autoT = setTimeout(function () {
+      var p = [];
+      if (autoLog.n) p.push('Auto-salvaged ' + autoLog.n + ' drop' + (autoLog.n > 1 ? 's' : ''));
+      if (autoLog.rep) p.push('bag full: swapped out ' + autoLog.rep + ' weaker piece' + (autoLog.rep > 1 ? 's' : ''));
+      if (p.length) toast(p.join(' · ') + ' · +' + fmt(autoLog.gold) + ' ● +' + autoLog.ess + ' Ess');
+      autoLog = { n: 0, gold: 0, ess: 0, rep: 0 };
+    }, 1400);
+  }
+  function addGear(g, opt) {
+    var lv = S.gearAutoSalvage;
+    if (!(opt && opt.manual) && typeof lv === 'number' && lv >= 0 && g.rar <= lv && g.rar < 4 && !g.set) { var ya = creditSalvage(g); noteAuto(ya); return { salvaged: ya.gold, ess: ya.ess, auto: true }; }
+    if (S.gear.length >= GEAR_CAP) {
+      var eqm = equippedMap(), weak = null;
+      S.gear.forEach(function (x) { if (x.locked || eqm[x.id]) return; if (!weak || x.rar < weak.rar || (x.rar === weak.rar && gearPower(x) < gearPower(weak))) weak = x; });
+      if (weak && g.rar > weak.rar) { var yr = creditSalvage(weak); S.gear.splice(S.gear.indexOf(weak), 1); S.gear.push(g); noteAuto(yr, true); return { added: true, replaced: weak, replacedGold: yr.gold }; }
+      var yf = creditSalvage(g); return { salvaged: yf.gold, ess: yf.ess };
+    }
     S.gear.push(g); return { added: true };
   }
   function salvageValue(g) { return Math.round(150 * Math.pow(g.rar + 1, 2) * (1 + S.highest * 0.1)); }
@@ -1385,7 +1412,7 @@
       var sanctumDrop = ((mode === 'realm' && B.floor >= 26) || (mode === 'abyss' && B.floor >= 30)) && (B.bossKills ? Math.random() < 0.7 : Math.random() < 0.22);
       var g = sanctumDrop ? makeSanctumGear() : makeGear(pick(['weapon', 'armor', 'charm']), rollRarity(B.bossKills ? 1.2 : 0.2 + Math.min(1, f / 40)));
       var res = addGear(g), R = D.GEAR.rar[g.rar];
-      gearHtml = '<div class="loot" style="--c:' + R.color + '"><span class="gico">' + D.GEAR.slots[g.slot].icon + '</span><div><b>' + g.name + '</b><small>' + R.name + ' ' + D.GEAR.slots[g.slot].name + ' · +' + g.main + '% ' + g.stat.toUpperCase() + (res.salvaged ? ' · inventory full, salvaged +' + fmt(res.salvaged) + '●' : '') + '</small></div></div>';
+      gearHtml = '<div class="loot" style="--c:' + R.color + '"><span class="gico">' + D.GEAR.slots[g.slot].icon + '</span><div><b>' + g.name + '</b><small>' + R.name + ' ' + D.GEAR.slots[g.slot].name + ' · +' + g.main + '% ' + g.stat.toUpperCase() + (res.auto ? ' · auto-salvaged +' + fmt(res.salvaged) + '●' : res.salvaged ? ' · inventory full, salvaged +' + fmt(res.salvaged) + '●' : '') + '</small></div></div>';
     }
     var ups = grantXp(B.xp), bonds = [];
     team().forEach(function (id) { if (id) gainBond(id, 1 + B.bossKills * 2, bonds); });
@@ -1880,7 +1907,7 @@
     save: save, toast: toast, showModal: showModal, closeModal: closeModal, renderAll: renderAll, renderTop: renderTop, switchView: switchView,
     view: function (name, fn, tick) { VIEWS[name] = fn; if (tick) fn.tick = tick; }, get currentView() { return currentView; },
     team: team, heroStats: heroStats, statsFor: statsFor, power: power, capOf: capOf, xpNeed: xpNeed, trainCost: trainCost, leadOf: leadOf, leadDesc: leadDesc, awList: awList,
-    bondNeed: bondNeed, bondLine: bondLine, gainBond: gainBond, gearById: gearById, makeGear: makeGear, makeSanctumGear: makeSanctumGear, MAX_REALM: MAX_REALM, rollRarity: rollRarity, addGear: addGear, salvageValue: salvageValue,
+    bondNeed: bondNeed, bondLine: bondLine, gainBond: gainBond, gearById: gearById, makeGear: makeGear, makeSanctumGear: makeSanctumGear, MAX_REALM: MAX_REALM, rollRarity: rollRarity, addGear: addGear, salvageValue: salvageValue, salvageEss: salvageEss, gearEff: gearEff, gearPower: gearPower, equippedMap: equippedMap, GEAR_CAP: GEAR_CAP, get autoSalvaged() { return autoSess; },
     goldMult: goldMult, idleRate: idleRate, SU: SU, SUP_MAX: SUP_MAX, soulsGainFor: soulsGainFor, soulMult: soulMult, soulGoldMult: soulGoldMult, soulGainMult: soulGainMult, lifeSouls: lifeSouls, essMult: essMult, xpGainMult: xpGainMult, chronMult: chronMult, upgCapMult: upgCapMult, capBonus: capBonus, offlineAscMult: offlineAscMult, newEntry: newEntry, track: track, claimable: claimable, achValue: achValue, ensureQuests: ensureQuests, updateBadges: updateBadges, checkAch: checkAch,
     startBattle: startBattle, endBattleUI: endBattleUI, helpers: helpers, defaultSave: defaultSave, fixSave: fixSave, migrateV1: migrateV1, SAVE_KEY: SAVE_KEY, OLD_KEY: OLD_KEY, VERSION: VERSION,
     heroModal: null, hooks: [], viewHooks: [], U: U, PU: PU, gemMult: gemMult, modeMult: modeMult, offCap: offCap, helperNow: function () { return curHelper(); }, MODES: MODES,
