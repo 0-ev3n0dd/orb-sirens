@@ -177,12 +177,13 @@
 
   // ================================================================ Forge: Inventory
   var RAR_OPTS = [[-1, 'All Rarities']].concat(D.GEAR.rar.map(function (r, i) { return [i, r.name]; }));
-  var STATUS_OPTS = [['all', 'All Status'], ['free', 'Unequipped'], ['eq', 'Equipped'], ['lock', 'Locked'], ['set', 'Set Gear']];
+  var STATUS_OPTS = [['all', 'All in Bag'], ['lock', 'Locked'], ['set', 'Set Gear'], ['eq', 'Equipped (on heroines)']];
   var SORT_OPTS = [['power', 'Power'], ['rarity', 'Rarity'], ['plus', 'Temper (+Lv)'], ['slot', 'Slot'], ['newest', 'Newest']];
   var BULK_OPTS = [[0, 'Common'], [1, '≤ Rare'], [2, '≤ Epic'], [9, 'All unlocked spare']];
   var AUTO_OPTS = [[-1, 'Off'], [0, 'Common'], [1, '≤ Rare'], [2, '≤ Epic']];
   function opts(list, v) { return list.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(v) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join(''); }
-  function statusOk(g, eqm) { var st = UI.status; return st === 'all' || (st === 'free' && !eqm[g.id]) || (st === 'eq' && !!eqm[g.id]) || (st === 'lock' && !!g.locked) || (st === 'set' && !!g.set); }
+  // v4.1.1: worn gear is not in the bag; only the 'Equipped (on heroines)' view shows it
+  function statusOk(g, eqm) { var st = UI.status, worn = !!eqm[g.id]; if (st === 'eq') return worn; if (worn) return false; return st === 'lock' ? !!g.locked : st === 'set' ? !!g.set : true; }
   function shown(eqm) {
     var key = { power: power, rarity: function (g) { return g.rar; }, plus: function (g) { return g.plus || 0; }, slot: function (g) { return SLOTS.indexOf(g.slot); }, newest: function (g) { return g.id; } }[UI.sort] || power;
     return S().gear.filter(function (g) { return (UI.slot === 'all' || g.slot === UI.slot) && (UI.rar < 0 || g.rar === UI.rar) && statusOk(g, eqm); })
@@ -190,7 +191,9 @@
   }
   function bulkList(tier, eqm) { return S().gear.filter(function (g) { return salvageable(g, eqm) && (tier >= 9 || g.rar <= tier); }); }
   function renderInv(host) {
-    var s = S(), eqm = C.equippedMap(), list = shown(eqm), cap = C.GEAR_CAP;
+    if (['all', 'lock', 'set', 'eq'].indexOf(UI.status) < 0) UI.status = 'all';
+    var worn = UI.status === 'eq'; if (worn) { UI.sel = false; UI.picked = {}; }
+    var s = S(), eqm = C.equippedMap(), list = shown(eqm), cap = C.GEAR_CAP, bag = C.bagCount();
     var selIds = Object.keys(UI.picked).map(Number).filter(function (i) { return C.gearById(i); });
     UI.picked = {}; selIds.forEach(function (i) { UI.picked[i] = 1; });
     var selList = selIds.map(C.gearById), selSv = tally(selList.filter(function (g) { return salvageable(g, eqm); })), anyUnl = selList.some(function (g) { return !g.locked; });
@@ -200,13 +203,13 @@
       return '<div class="ginv2' + (picked ? ' picked' : '') + '" data-g="' + g.id + '">' + (UI.sel ? '<span class="gcheck">' + (picked ? '✓' : '') + '</span>' : '') + C.gearCard(g) +
         (UI.sel ? '' : '<div class="gacts"><button class="small" data-a="eq">Equip</button><button class="small ghost" data-a="tmp">Temper</button>' +
           '<button class="small ghost lockb' + (g.locked ? ' on' : '') + '" data-a="lock" title="' + (g.locked ? 'Unlock' : 'Lock') + '">' + (g.locked ? '🔒' : '🔓') + '</button>' +
-          (salvageable(g, eqm) ? '<button class="small ghost" data-a="sv">Salvage ' + fmt(C.salvageValue(g)) + '●</button>' : '') + '</div>') + '</div>';
+          (eqm[g.id] ? '<button class="small ghost" data-a="un">Unequip</button>' : salvageable(g, eqm) ? '<button class="small ghost" data-a="sv">Salvage ' + fmt(C.salvageValue(g)) + '●</button>' : '') + '</div>') + '</div>';
     }).join('');
     host.innerHTML = '<div class="inv-tools">' +
       '<div class="chiprow inv-slots">' + ['all'].concat(SLOTS).map(function (k) { return '<button class="pchip' + (UI.slot === k ? ' on' : '') + '" data-fs="' + k + '">' + (k === 'all' ? 'All' : D.GEAR.slots[k].icon + ' ' + D.GEAR.slots[k].name) + '</button>'; }).join('') + '</div>' +
       '<div class="inv-filters"><select id="invRar" aria-label="Rarity">' + opts(RAR_OPTS, UI.rar) + '</select><select id="invStatus" aria-label="Status">' + opts(STATUS_OPTS, UI.status) + '</select>' +
         '<span class="inv-sort"><select id="invSort" aria-label="Sort">' + opts(SORT_OPTS.map(function (o) { return [o[0], 'Sort: ' + o[1]]; }), UI.sort) + '</select><button class="small ghost" id="invDir" title="Sort direction">' + (UI.dir < 0 ? '↓ Desc' : '↑ Asc') + '</button></span></div>' +
-      '<div class="inv-row"><button class="small' + (UI.sel ? '' : ' ghost') + '" id="invSelMode">' + (UI.sel ? '✓ Selecting' : '☐ Select') + '</button>' +
+      '<div class="inv-row">' + (worn ? '' : '<button class="small' + (UI.sel ? '' : ' ghost') + '" id="invSelMode">' + (UI.sel ? '✓ Selecting' : '☐ Select') + '</button>') +
         '<span class="inv-bulk"><select id="bulkTier" aria-label="Bulk salvage tier">' + opts(BULK_OPTS, UI.bulk) + '</select><button class="small alt" id="bulkGo">Bulk Salvage</button></span></div>' +
       '<div class="inv-auto"><small>Auto-salvage drops</small><span class="seg">' + AUTO_OPTS.map(function (o) { return '<button class="' + (auto === o[0] ? 'on' : '') + '" data-as="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</span>' +
         '<span class="hint">' + (sess.n ? 'This session: ' + sess.n + ' auto-salvaged · +' + fmt(sess.gold) + ' ● +' + sess.ess + ' Ess. ' : '') + 'Never Mythic or Set gear; locked pieces are always safe.</span></div>' +
@@ -214,8 +217,8 @@
       (UI.sel ? '<div class="bulkbar"><b>' + selIds.length + ' selected</b><button class="small ghost" data-bk="all">Select All Shown</button><button class="small ghost" data-bk="clear"' + (selIds.length ? '' : ' disabled') + '>Clear</button>' +
         '<button class="small ghost" data-bk="lock"' + (selIds.length ? '' : ' disabled') + '>' + (anyUnl || !selIds.length ? '🔒 Lock' : '🔓 Unlock') + '</button>' +
         '<button class="small" data-bk="sv"' + (selSv.n ? '' : ' disabled') + '>Salvage Selected (' + selSv.n + ' · +' + fmt(selSv.gold) + '● +' + selSv.ess + ' Ess)</button></div>' : '') +
-      '<p class="hint inv-count">Showing ' + list.length + ' of ' + s.gear.length + ' · bag ' + s.gear.length + '/' + cap + (s.gear.length >= cap ? ' · <b class="no">Full: rarer drops replace your weakest spare piece</b>' : '') + '</p>' +
-      '<div id="gearInv" class="invgrid' + (UI.sel ? ' selecting' : '') + '">' + (items || '<p class="hint">' + (s.gear.length ? 'No gear matches these filters.' : 'No gear yet. Gear drops from battles (bosses always drop) or craft it in the Craft tab.') + '</p>') + '</div>';
+      '<p class="hint inv-count">' + (worn ? 'Worn by heroines: ' + list.length + ' (not in the bag)' : 'Showing ' + list.length + ' of ' + bag) + ' · bag ' + bag + '/' + cap + (bag >= cap ? ' · <b class="no">Full: rarer drops replace your weakest spare piece</b>' : '') + '</p>' +
+      '<div id="gearInv" class="invgrid' + (UI.sel ? ' selecting' : '') + '">' + (items || '<p class="hint">' + (worn ? 'No heroine is wearing gear yet.' : bag ? 'No gear matches these filters.' : 'No gear yet. Gear drops from battles (bosses always drop) or craft it in the Craft tab.') + '</p>') + '</div>';
 
     function rr() { var y = window.scrollY; renderForge(); window.scrollTo(0, y); }
     on(host, '[data-fs]', function (n) { UI.slot = n.dataset.fs; rr(); });
@@ -223,7 +226,7 @@
     $('#invStatus').onchange = function () { UI.status = this.value; rr(); };
     $('#invSort').onchange = function () { UI.sort = this.value; rr(); };
     $('#invDir').onclick = function () { C.sfx('click'); UI.dir = -UI.dir; rr(); };
-    $('#invSelMode').onclick = function () { C.sfx('click'); UI.sel = !UI.sel; if (!UI.sel) UI.picked = {}; rr(); };
+    if ($('#invSelMode')) $('#invSelMode').onclick = function () { C.sfx('click'); UI.sel = !UI.sel; if (!UI.sel) UI.picked = {}; rr(); };
     $('#bulkTier').onchange = function () { UI.bulk = +this.value; remember(); };
     $('#bulkGo').onclick = function () { C.sfx('click'); bulkConfirm(UI.bulk); };
     on(host, '[data-as]', function (n) {
@@ -248,6 +251,7 @@
       else if (a === 'tmp') { if (C.temper) C.temper(gid); }
       else if (a === 'lock') { if (g.locked) delete g.locked; else g.locked = true; C.save(); rr(); C.toast((g.locked ? '🔒 Locked ' : '🔓 Unlocked ') + g.name); }
       else if (a === 'sv') salvage([gid]);
+      else if (a === 'un') { var who = C.equippedMap()[gid]; if (busy()) return C.toast('Gear is locked during a battle.'); if (who) { delete S().roster[who].eq[g.slot]; C.save(); rr(); C.toast(g.name + ' unequipped from ' + HERO[who].name + ' (back in the bag)'); } }
     });
   }
   function bulkConfirm(tier) {
@@ -329,7 +333,7 @@
   function renderForge() {
     var s = S(), host = $('#forgeBody'); if (!host) return;
     if (UI.sub !== 'craft') UI.sub = 'inv';
-    $('#forgeTabs').innerHTML = [['inv', '🎒 Inventory <small>' + s.gear.length + '/' + C.GEAR_CAP + '</small>'], ['craft', '⚒ Craft']].map(function (t) { return '<button class="pchip' + (UI.sub === t[0] ? ' on' : '') + '" data-sub="' + t[0] + '">' + t[1] + '</button>'; }).join('');
+    $('#forgeTabs').innerHTML = [['inv', '🎒 Inventory <small>' + C.bagCount() + '/' + C.GEAR_CAP + '</small>'], ['craft', '⚒ Craft']].map(function (t) { return '<button class="pchip' + (UI.sub === t[0] ? ' on' : '') + '" data-sub="' + t[0] + '">' + t[1] + '</button>'; }).join('');
     on($('#forgeTabs'), '[data-sub]', function (b) { UI.sub = b.dataset.sub; renderForge(); window.scrollTo(0, 0); });
     if (UI.sub === 'craft') renderCraft(host); else renderInv(host);
     remember();

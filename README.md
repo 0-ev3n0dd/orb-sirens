@@ -1,10 +1,14 @@
-# Orb Sirens ♡ (v4.1.0)
+# Orb Sirens ♡ (v4.1.1)
 
 A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It is pure static HTML/CSS/JS with no build step and no installs, so it runs on GitHub Pages in any modern browser, desktop or phone.
 
 **Play:** https://0-ev3n0dd.github.io/orb-sirens/
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
+
+## v4.1.1: Worn gear leaves the bag
+- Gear a heroine is wearing no longer shows in the Inventory and no longer counts toward the 250-piece bag. Equipping frees a bag slot; unequipping puts the piece back (always allowed, even with a full bag).
+- The Status filter is now All in Bag, Locked, Set Gear, or Equipped (on heroines). That last view lists worn gear with Temper, Lock and Unequip; select mode and salvage only ever touch bag items.
 
 ## v4.1.0: Inventory and equipment overhaul
 - **Forge → Inventory / Craft tabs.** The Forge opens on Inventory (it remembers your last tab for the session). The bag holds **250** pieces, up from 80; when it is full, a rarer drop replaces your weakest unlocked spare piece instead of being lost.

@@ -9,7 +9,7 @@
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
   function offCap() { return (12 + (S.upg.offcap || 0)) * 3600; }
-  var VERSION = '4.1.0';
+  var VERSION = '4.1.1';
   function ST(fn) { var o = window.OSStage; if (o && o[fn]) { try { return o[fn].apply(o, Array.prototype.slice.call(arguments, 1)); } catch (e) { console.warn('stage', fn, e); } } }
   var MAX_REALM = (D.REALMS && D.REALMS.length ? D.REALMS.length * 5 : 30);
   var MODES = {};
@@ -1294,6 +1294,8 @@
   function gearEff(g) { var m = 1 + 0.08 * (g.plus || 0); return { main: g.main * m, sub: g.sub ? g.sub.v * m : 0, crit: g.crit || 0 }; }
   function gearPower(g) { var e = gearEff(g); return e.main + 0.6 * e.sub + 2 * e.crit + (g.set ? 10 : 0); }
   function equippedMap() { var m = {}; for (var id in S.roster) { var eq = S.roster[id].eq; for (var k in eq) m[eq[k]] = id; } return m; }
+  // v4.1.1: only pieces in the bag (not worn by a heroine) count toward the cap
+  function bagCount() { var m = equippedMap(), n = 0; S.gear.forEach(function (g) { if (!m[g.id]) n++; }); return n; }
   function salvageEss(g) { return 2 * (g.rar + 1); }
   function creditSalvage(g) { var y = { gold: salvageValue(g), ess: salvageEss(g) }; S.gold += y.gold; S.mats[ATTR[rnd(5)]] += y.ess; return y; }
   function noteAuto(y, replaced) {
@@ -1310,7 +1312,7 @@
   function addGear(g, opt) {
     var lv = S.gearAutoSalvage;
     if (!(opt && opt.manual) && typeof lv === 'number' && lv >= 0 && g.rar <= lv && g.rar < 4 && !g.set) { var ya = creditSalvage(g); noteAuto(ya); return { salvaged: ya.gold, ess: ya.ess, auto: true }; }
-    if (S.gear.length >= GEAR_CAP) {
+    if (bagCount() >= GEAR_CAP) {
       var eqm = equippedMap(), weak = null;
       S.gear.forEach(function (x) { if (x.locked || eqm[x.id]) return; if (!weak || x.rar < weak.rar || (x.rar === weak.rar && gearPower(x) < gearPower(weak))) weak = x; });
       if (weak && g.rar > weak.rar) { var yr = creditSalvage(weak); S.gear.splice(S.gear.indexOf(weak), 1); S.gear.push(g); noteAuto(yr, true); return { added: true, replaced: weak, replacedGold: yr.gold }; }
@@ -1907,7 +1909,7 @@
     save: save, toast: toast, showModal: showModal, closeModal: closeModal, renderAll: renderAll, renderTop: renderTop, switchView: switchView,
     view: function (name, fn, tick) { VIEWS[name] = fn; if (tick) fn.tick = tick; }, get currentView() { return currentView; },
     team: team, heroStats: heroStats, statsFor: statsFor, power: power, capOf: capOf, xpNeed: xpNeed, trainCost: trainCost, leadOf: leadOf, leadDesc: leadDesc, awList: awList,
-    bondNeed: bondNeed, bondLine: bondLine, gainBond: gainBond, gearById: gearById, makeGear: makeGear, makeSanctumGear: makeSanctumGear, MAX_REALM: MAX_REALM, rollRarity: rollRarity, addGear: addGear, salvageValue: salvageValue, salvageEss: salvageEss, gearEff: gearEff, gearPower: gearPower, equippedMap: equippedMap, GEAR_CAP: GEAR_CAP, get autoSalvaged() { return autoSess; },
+    bondNeed: bondNeed, bondLine: bondLine, gainBond: gainBond, gearById: gearById, makeGear: makeGear, makeSanctumGear: makeSanctumGear, MAX_REALM: MAX_REALM, rollRarity: rollRarity, addGear: addGear, salvageValue: salvageValue, salvageEss: salvageEss, gearEff: gearEff, gearPower: gearPower, equippedMap: equippedMap, bagCount: bagCount, GEAR_CAP: GEAR_CAP, get autoSalvaged() { return autoSess; },
     goldMult: goldMult, idleRate: idleRate, SU: SU, SUP_MAX: SUP_MAX, soulsGainFor: soulsGainFor, soulMult: soulMult, soulGoldMult: soulGoldMult, soulGainMult: soulGainMult, lifeSouls: lifeSouls, essMult: essMult, xpGainMult: xpGainMult, chronMult: chronMult, upgCapMult: upgCapMult, capBonus: capBonus, offlineAscMult: offlineAscMult, newEntry: newEntry, track: track, claimable: claimable, achValue: achValue, ensureQuests: ensureQuests, updateBadges: updateBadges, checkAch: checkAch,
     startBattle: startBattle, endBattleUI: endBattleUI, helpers: helpers, defaultSave: defaultSave, fixSave: fixSave, migrateV1: migrateV1, SAVE_KEY: SAVE_KEY, OLD_KEY: OLD_KEY, VERSION: VERSION,
     heroModal: null, hooks: [], viewHooks: [], U: U, PU: PU, gemMult: gemMult, modeMult: modeMult, offCap: offCap, helperNow: function () { return curHelper(); }, MODES: MODES,

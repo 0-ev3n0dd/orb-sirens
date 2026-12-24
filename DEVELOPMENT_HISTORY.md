@@ -2,7 +2,7 @@
 
 > **Live Site:** https://0-ev3n0dd.github.io/orb-sirens/  
 > **Repository:** `0-ev3n0dd/orb-sirens` (`main` branch → GitHub Pages)  
-> **Current Version:** `v4.1.0` (Dec 23, 2026)  
+> **Current Version:** `v4.1.1` (Dec 23, 2026)  
 > **Total Commits (through v2.8.0):** 38 commits over 13 days (Dec 9 – Dec 21, 2026)
 
 ---
@@ -174,6 +174,10 @@ Rendering only. Damage, economy and saves are untouched. Still no build step and
 - **Stat deltas and auto-equip** use `gearBonus()` on a trial `eq`, so set bonuses are exact. The auto-equip score is ATK + 0.8 HP + 0.6 RCV + 2 Crit. Its pool is unequipped pieces plus unlocked pieces worn by heroines outside the active team, never teammates' gear.
 - **Tempering (ascend.js):** `Core.temperPlan(g, n)` and `Core.temperMax(g)` sum exact per-level costs. `Core.temper(id, {back})` reopens the caller (heroine Gear tab) on close, otherwise closes and refreshes the Forge.
 - **Tests:** `/workspace/orb-sirens-test/v410-test.js <url> <shot-prefix>` seeds a save and exercises every interaction at 412×915 plus a 1280×800 layout pass.
+
+### `v4.1.1` (Dec 23, 2026): worn gear leaves the bag
+- `Core.bagCount()` (game.js) counts pieces not in `equippedMap()`; `addGear` checks it against `GEAR_CAP`, and the Forge tab badge and bag counter use it. Gear stays in `S.gear` (save shape unchanged); "in the bag" just means not worn.
+- Inventory status filter: `all` / `lock` / `set` show only unworn pieces; `eq` (Equipped (on heroines)) shows only worn ones, with Unequip in place of Salvage and select mode hidden.
 
 ---
 
