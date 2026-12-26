@@ -1,10 +1,20 @@
-# Orb Sirens ♡ (v4.2.1)
+# Orb Sirens ♡ (v4.3.0)
 
 A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It is pure static HTML/CSS/JS with no build step and no installs, so it runs on GitHub Pages in any modern browser, desktop or phone.
 
 **Play:** https://0-ev3n0dd.github.io/orb-sirens/
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
+
+## v4.3.0: The absurd endgame expansion
+- **120 upgrades in 6 tabs** (⚔ Battle 29, 💰 Economy 27, 🎮 Modes 18, ✨ Prestige 16, 💎 Ascension 20, ∞ Infinite 10). New effects include Super Crits, Executioner, Opening Strike, Lifesteal, Second Wind, Overflow Fury, Skill Echo, Combo Floor, Charge Surge, damage reduction, Bounty and Combo gold, Momentum, Double Essence, craft/salvage/set-drop bonuses, Gauntlet, Arena and Guild Dungeon boosts, and ∞ upgrades with no level cap.
+- **Upgrades toolbar:** ×1 / ×10 / ×100 / Max, **Buy All** (cheapest first, spread across every upgrade), **Hide Maxed**, an **All / Affordable** filter, and **Auto-Buy Gold** (unlocks at Rebirth 3 or floor 25, optionally including ∞ gold upgrades).
+- **45 Rebirth milestones** up to **R5000** (21 new from R600 to R5000), with Super Crit damage among the new rewards. Exponents are capped so very high Rebirths never overflow.
+- **Ascension options** (unlock at R5): **Fast Rebirth** (skips the confirm window) and **Auto-Rebirth** after a battle once a goal is met (floor, Abyss depth or Souls). It never interrupts a battle in progress or an open window.
+- **Soul Shop: 57 permanent upgrades** in 6 tabs, including ∞ Infinite. Old caps are raised (Limit Break / Soul Harvest / Gear Ascension 50 and more), and there are 29 new upgrades such as **Temper Cap Breaker** (+15 → +30) and **Bag Vault Expansion** (250 → 750 pieces). It has ×1 / ×10 / ×100 / Max, Buy All and Hide Maxed.
+- **Soul Exchange: 18 items** (new: Seraphic and Eclipse chests, Raid Sigils, Medals, a 4-hour Time Warp, a Feast and more), bought ×1 / ×5 / ×10 / Max, with the Soul Broker discount.
+- **Paragon: 14 stats** (new: Boss damage, Super Crit damage, Stardust, Relic Cores, Souls, Skill power), spent +1 / +10 / +100 / Max, plus **Auto-Spend** and a free **Respec**.
+- Old saves load unchanged (`orbSirens.save.v2`).
 
 ## v4.2.1: Bulk-buy upgrades
 - The Upgrades panel has a **×1 / ×10 / ×100 / Max** selector (remembered for the session) on every tab, for gold and gem upgrades. ×10 and ×100 buy exactly that many levels (or the levels left before the cap) when you can afford them all; Max buys every level you can afford. The button shows `+n · total cost` and the row previews the result.

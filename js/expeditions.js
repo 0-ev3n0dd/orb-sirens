@@ -58,6 +58,7 @@
   function claim(i) {
     var s = S(), x = s.exp.slots[i]; if (!x || M.now() < x.end) return null;
     var m = mById(x.id), r = rewardsFor(m, x.team, x.bonus), out = [];
+    if (Math.random() < (C.expDoubleChance ? C.expDoubleChance() : 0)) { r.gold *= 2; r.mats *= 2; r.gems *= 2; r.bond *= 2; out.push('Double Haul ×2!'); } // v4.3.0
     s.gold += r.gold; out.push('+' + fmt(r.gold) + ' ●');
     var mats = C.essMult ? Math.round(r.mats * C.essMult()) : r.mats;
     var el = HERO[x.team[0]] ? HERO[x.team[0]].el : 'fire'; s.mats[el] += mats; out.push('+' + mats + ' ' + D.EL[el].name);

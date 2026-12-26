@@ -50,6 +50,6 @@ window.OSIcons = (function () {
     bossdmg: 'sword', critdmg: 'summon', skillpow: 'bolt', goldx: 'coin', soulgold: 'soul', dustgold: 'prism', essgold: 'gem', paragold: 'up', loot: 'exp', soulPrism: 'soul', dustPrism: 'prism', coreSmith: 'gem', paraTome: 'story', temperArt: 'sword', shardLure: 'summon', capAsc: 'up', bossBane: 'raid' };
   function svg(k, cls) { return '<svg class="ic ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (P[k] || P.summon) + '</svg>'; }
   function apply(root) { Array.prototype.forEach.call((root || document).querySelectorAll('[data-ic]'), function (n) { if (n.dataset.icDone) return; n.dataset.icDone = 1; n.insertAdjacentHTML('afterbegin', svg(n.dataset.ic)); }); }
-  return { svg: svg, apply: apply, upg: function (k) { return svg(UPG[k] || 'summon'); }, has: function (k) { return !!P[k]; } };
+  return { svg: svg, apply: apply, upg: function (k) { return svg(UPG[k] || 'summon'); }, hasUpg: function (k) { return !!UPG[k]; }, has: function (k) { return !!P[k]; } };
 })();
 OSIcons.apply(document);

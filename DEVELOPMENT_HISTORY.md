@@ -2,7 +2,7 @@
 
 > **Live Site:** https://0-ev3n0dd.github.io/orb-sirens/  
 > **Repository:** `0-ev3n0dd/orb-sirens` (`main` branch → GitHub Pages)  
-> **Current Version:** `v4.2.1` (Dec 26, 2026)  
+> **Current Version:** `v4.3.0` (Dec 26, 2026)  
 > **Total Commits (through v2.8.0):** 38 commits over 13 days (Dec 9 – Dec 21, 2026)
 
 ---
@@ -186,6 +186,14 @@ Rendering only. Damage, economy and saves are untouched. Still no build step and
 - **Soul Shop (meta.js):** `SOUL_SHOP` (22 upgrades, `SUP_MAX` in game.js caps them), `EXCHANGE` (Soul sinks), `Core.renderSoulShop(host)` renders into the Rebirth panel and Hub → Ascension (`✧ Soul Shop` tab in ascend.js). Purchases only lower `S.souls`; `S.totalSouls` is never touched.
 - **New math hooks:** temper per-level bonus `temperPer()` (was a fixed 8%), temper cost discount `temperDisc(kind)` (max 60%), `critFlat()`, `bossMult()` (bosses plus raid/wb/gaunt/graid/titan modes), `elemAmpMult()`, `orbAmpMult()`, `dropMult()`/`lootLuck()`, `gearStatMult()`; offline cap gains +1h per Offline Warp level.
 - **upgrades.js:** new gold keys `bossdmg critdmg skillpow goldx soulgold dustgold essgold paragold loot`, new Prestige `ascension` category (`soulPrism dustPrism coreSmith paraTome temperArt shardLure capAsc bossBane`, stored in `S.pup`, `minRb: 10`). Save key is still `orbSirens.save.v2`.
+
+### `v4.3.0` (Dec 26, 2026): absurd endgame expansion
+- `js/upgrades.js` rewritten: 120 DEFS in 6 tabs (battle/economy/modes/prestige/ascension/infinite; `inf` entries are uncapped and excluded from `upgCapMult`). Toolbar: qty, `OSUpg.buyAll` (cheapest-relative-first), Hide Maxed (`S.opts.upgHideMax`), Affordable (`S.opts.upgAff`), Auto-Buy Gold (`S.autoUpg`, `S.opts.autoUpgInf`; win hook + 3s tick).
+- New `js/soulshop.js` (loaded before meta.js): `SOUL_SHOP` 57 entries / 6 cats incl. ∞, `SOUL_EXCHANGE` 18 items with `exchDisc`; `SUP_MAX` in game.js mirrors the maxima (∞ = 9999). Temper cap via `C.temperCapMax()` (+15 → +30), bag via `C.gearCap()` getter (`GEAR_CAP`, 250 → 750).
+- `game.js`: 21 new milestones R600–R5000 (`scrit` key), exponent caps (`Math.min(r,2500)`), ~30 new effect helpers (superCrit, execMult, openMult, lifestealPct, dmgTakenMult, comboFloor, skillEchoChance, momentumMult, timeWarp, …) wired into combat, victory, drops, crafting, salvage, guild, arena, gauntlet and expeditions. fixSave adds `autoUpg`, `autoRebirth`, `fastRebirth`, `autoRebirthMode`, `autoRebirthVal` and clamps `S.sup` to `SUP_MAX`.
+- `meta.js`: Fast Rebirth / Auto-Rebirth (`performRebirth`, `autoRebirthTick` on 2s + win hook; skips busy battles and open modals), `prestigeStartGold`.
+- `ascend.js`: Paragon 14 stats with +1/+10/+100/Max, Auto-Spend, Respec; star/relic discounts, `constellMult`, `relicResMult`, `seasonXpMult`.
+- Tests: `orb-sirens-test/v430-test.js` (R260 + R1200 saves, phone 412×915 + desktop 1280×800): 208/208 locally.
 
 ### `v4.2.1` (Dec 26, 2026): bulk-buy upgrades
 - `js/upgrades.js`: `plan(u, q)` sums exact per-level costs for `q` = `1` / `10` / `100` / `max` (same rules as the Soul Shop's `shopPlan`: ×N is all-or-nothing up to the cap, Max is every affordable level). `buy(key, q)` returns levels bought; `tick()` refreshes button labels and previews as gold grows. The selection lives in `sessionStorage['orbSirens.upgQty']`.

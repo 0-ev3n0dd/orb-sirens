@@ -161,3 +161,34 @@ button.mat:disabled{opacity:.42}
 .asc-shop{margin-top:4px}
 .seg.v4seg{display:flex;flex-wrap:wrap}.seg.v4seg button{flex:1 1 auto;padding:6px 10px}
 @media(max-width:460px){#top .res{flex-wrap:wrap;min-width:0;flex:1 1 0;gap:4px;row-gap:3px}#top .pill{padding:0 7px 0 4px;height:28px}} /* v4.2.0: deep-endgame numbers wrap instead of pushing the header off-screen */
+/* v4.3.0: Upgrades toolbar (×N, Buy All, Hide Maxed, Affordable, Auto-Buy), Soul Shop toolbar, Paragon spend selector, Ascension options */
+.upg-tools,.ss-tools{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:4px 0 6px;max-width:100%}
+.upg-tools .seg.ss-qty,.ss-tools .seg.ss-qty,.para-bar .seg.ss-qty{margin:0}
+.upg-tools .seg.ss-qty button,.ss-tools .seg.ss-qty button,.para-bar .seg.ss-qty button{padding:5px 12px;min-height:32px}
+.upg-buyall,.ss-buyall{min-height:32px;white-space:nowrap}
+.upg-filters{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.upg-tools .pchip.tog,.ss-tools .pchip.tog{min-height:32px;padding:5px 12px;font-size:12.5px;border:0;white-space:nowrap}
+.upg-tools .pchip.tog.on,.ss-tools .pchip.tog.on{background:var(--pink,#e33d8e);color:#fff}
+.seg.upg-aff{display:inline-flex}.seg.upg-aff button{padding:5px 10px;min-height:32px;font-size:12.5px}
+.upg-auto{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;font-size:13px;flex-basis:100%}
+.upg-auto label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.upg-auto input{width:18px;height:18px;accent-color:#ff5fa2}
+.upg-meta{margin:2px 0 6px;font-size:12px}
+.upg>div{min-width:0}.upg small{overflow-wrap:anywhere}
+.upg button.small{white-space:nowrap;flex:none}
+.upg .uemo{font-size:18px;line-height:1;display:inline-block}
+.upg.inf{border-color:rgba(199,155,255,.5);background:linear-gradient(90deg,rgba(199,155,255,.10),transparent 60%),var(--glass)}
+.upg-empty{padding:10px 2px}
+.upg-tabs,.ss-tabs{max-width:100%}
+.para-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 8px}
+.v4card.pnew{box-shadow:inset 0 0 0 1px rgba(125,255,176,.45)}
+.newtag{font-style:normal;color:#7dffb0;font-weight:800}
+.rb-opts{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--glass)}
+.rb-opts h4{margin:0 0 6px;font-size:15px}
+.rb-opts .set{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0}
+.rb-opts .set span{min-width:0}
+.rb-opts input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:#ff5fa2}
+.rb-autocfg{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:2px 0 4px}
+.rb-autocfg select,.rb-autocfg input{min-height:34px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit;padding:4px 8px;font:inherit;font-size:13px;max-width:100%}
+.rb-autocfg select option{color:#111}
+.rb-autocfg input{width:110px}

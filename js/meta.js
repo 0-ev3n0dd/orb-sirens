@@ -591,58 +591,11 @@
 
   // ================================================================ v2.4.0 Soul Shop + Rebirth Milestones
   // v4.2.0: 22 permanent Soul upgrades in 4 categories + the repeatable Soul Exchange. Effects are applied in game.js (C.SU) so the shop text and the math stay in sync.
-  var SOUL_SHOP = [
-    { key: 'limitBreak', cat: 'caps', icon: '⬆', name: 'Limit Break', max: 30, base: 8, g: 1.32, fx: function (l) { return 'Heroine level cap +' + 10 * l; } },
-    { key: 'upgCap', cat: 'caps', icon: '⚙', name: 'Overclocked Workshop', max: 20, base: 12, g: 1.4, fx: function (l) { return 'Gold upgrade max levels +' + 20 * l + '%'; } },
-    { key: 'gearAscend', cat: 'caps', icon: '💍', name: 'Relic Ascension', max: 30, base: 7, g: 1.32, fx: function (l) { return 'New gear stats +' + 12 * l + '%, better rarity odds'; } },
-    { key: 'paraAmp', cat: 'caps', icon: '◎', name: 'Paragon Ascension', max: 25, base: 10, g: 1.33, fx: function (l) { return 'Paragon XP +' + 15 * l + '%'; } },
-    { key: 'temperDisc', cat: 'caps', icon: '⚒', name: 'Temper Forge', max: 15, base: 12, g: 1.38, fx: function (l) { return 'Temper Gold & Stardust cost -' + 4 * l + '% (max -60% with milestones) · Temper stat bonus +' + 5 * l + '%'; } },
-    { key: 'comboAmp', cat: 'combat', icon: '❖', name: 'Combo Overdrive', max: 30, base: 6, g: 1.32, fx: function (l) { return 'Combo & crit damage ×' + Math.pow(1.10, l).toFixed(2); } },
-    { key: 'skillRes', cat: 'combat', icon: '☆', name: 'Arcane Reservoir', max: 15, base: 9, g: 1.42, fx: function (l) { return 'Skills start +' + l + ' charged, skill damage & heal +' + 15 * l + '%'; } },
-    { key: 'leadAmp', cat: 'combat', icon: '♛', name: 'Sovereign Aura', max: 25, base: 8, g: 1.34, fx: function (l) { return 'Leader skill bonuses +' + 8 * l + '%'; } },
-    { key: 'bossSlay', cat: 'combat', icon: '☠', name: 'Boss Annihilator', max: 25, base: 10, g: 1.33, fx: function (l) { return '+' + 18 * l + '% damage to Bosses, Raids, World Boss & Gauntlet'; } },
-    { key: 'elemAmp', cat: 'combat', icon: '☯', name: 'Elemental Convergence', max: 25, base: 10, g: 1.33, fx: function (l) { return '+' + 12 * l + '% elemental advantage & dual-element Mythic damage'; } },
-    { key: 'critSoul', cat: 'combat', icon: '✷', name: 'Critical Surge', max: 20, base: 12, g: 1.36, fx: function (l) { return '+' + 2 * l + '% Crit chance · +' + 15 * l + '% Crit damage'; } },
-    { key: 'orbAmp', cat: 'combat', icon: '◉', name: 'Orb Cascade', max: 20, base: 10, g: 1.36, fx: function (l) { return '+' + 10 * l + '% orb match damage & heal'; } },
-    { key: 'dustAmp', cat: 'endgame', icon: '✦', name: 'Stardust Harvester', max: 30, base: 8, g: 1.3, fx: function (l) { return '+' + 20 * l + '% Stardust from all sources'; } },
-    { key: 'coreAmp', cat: 'endgame', icon: '◈', name: 'Relic Core Magnet', max: 25, base: 9, g: 1.32, fx: function (l) { return '+' + 15 * l + '% Relic Core gain'; } },
-    { key: 'shardAmp', cat: 'endgame', icon: '❂', name: 'Mythic Shard Conduit', max: 20, base: 12, g: 1.36, fx: function (l) { return '+' + 12 * l + '% Mythic Shards (summons, Altar dupes, Season, bosses, Gauntlet, guild)'; } },
-    { key: 'guildAmp', cat: 'endgame', icon: '⚑', name: 'Guild Crest Amplifier', max: 20, base: 10, g: 1.36, fx: function (l) { return '+' + 15 * l + '% Guild Marks & Guild XP'; } },
-    { key: 'soulHarv', cat: 'econ', icon: '✧', name: 'Soul Harvest', max: 30, base: 10, g: 1.38, fx: function (l) { return 'Soul gain ×' + Math.pow(1.18, l).toFixed(2); } },
-    { key: 'astralMint', cat: 'econ', icon: '◆', name: 'Astral Mint', max: 30, base: 6, g: 1.32, fx: function (l) { return 'Gems, Essence, XP & Bond +' + 15 * l + '%'; } },
-    { key: 'chronicle', cat: 'econ', icon: '📜', name: 'Chronicle Mastery', max: 30, base: 7, g: 1.32, fx: function (l) { return 'Event, Raid, World Boss, Tower & Expedition rewards +' + 20 * l + '%'; } },
-    { key: 'offAmp', cat: 'econ', icon: '🌙', name: 'Offline Warp', max: 20, base: 9, g: 1.36, fx: function (l) { return '+' + 25 * l + '% Offline earnings · +' + l + 'h offline cap'; } },
-    { key: 'lootAmp', cat: 'econ', icon: '🍀', name: 'Loot Luck', max: 20, base: 10, g: 1.36, fx: function (l) { return '+' + 15 * l + '% gear drop rate & better rarity luck'; } },
-    { key: 'inherit', cat: 'econ', icon: '🏦', name: 'Inheritance Vault', max: 10, base: 10, g: 1.5, fx: function (l) { return 'Keep ' + Math.round(inheritKeep(l) * 100) + '% of gold upgrade levels on Rebirth' + (l ? ', start with ' + fmt(inheritGold(l, Math.max(1, S().rebirths))) + ' ●' : ', plus starting gold'); } }
-  ];
-  var SHOP_CATS = [['caps', '⬆ Cap Breaks'], ['combat', '⚔ Combat'], ['endgame', '✦ v4 Endgame'], ['econ', '◆ Economy & Modes'], ['exchange', '✧ Soul Exchange']];
-  // repeatable Soul sinks: spend unspent Souls, never touch Lifetime Souls. Rewards are exact (no multipliers).
-  var EXCHANGE = [
-    { id: 'shard15', icon: '❂', name: 'Mythic Shards Pack', cost: 40, give: function (s) { s.myth.shards += 15; return '+15 Mythic Shards'; }, txt: function () { return '+15 Mythic Shards'; } },
-    { id: 'shard60', icon: '❂', name: 'Mythic Shards Hoard', cost: 140, give: function (s) { s.myth.shards += 60; return '+60 Mythic Shards'; }, txt: function () { return '+60 Mythic Shards'; } },
-    { id: 'dust250', icon: '✦', name: 'Stardust Cache', cost: 25, give: function (s) { s.stars.dust += 250; return '+250 Stardust'; }, txt: function () { return '+250 Stardust'; } },
-    { id: 'dust1200', icon: '✦', name: 'Stardust Vault', cost: 100, give: function (s) { s.stars.dust += 1200; return '+1,200 Stardust'; }, txt: function () { return '+1,200 Stardust'; } },
-    { id: 'core12', icon: '◈', name: 'Relic Core Crate', cost: 35, give: function (s) { s.relics.cores += 12; return '+12 Relic Cores'; }, txt: function () { return '+12 Relic Cores'; } },
-    { id: 'core50', icon: '◈', name: 'Relic Core Vault', cost: 125, give: function (s) { s.relics.cores += 50; return '+50 Relic Cores'; }, txt: function () { return '+50 Relic Cores'; } },
-    { id: 'gem500', icon: '◆', name: 'Gem Trove', cost: 30, give: function (s) { s.gems += 500; return '+500 ◆'; }, txt: function () { return '+500 ◆ Gems'; } },
-    { id: 'gem2500', icon: '◆', name: 'Grand Gem Trove', cost: 130, give: function (s) { s.gems += 2500; return '+2,500 ◆'; }, txt: function () { return '+2,500 ◆ Gems'; } },
-    { id: 'ess150', icon: '❀', name: 'Prismatic Essence Pack', cost: 20, give: function (s) { C.ATTR.forEach(function (k) { s.mats[k] = (s.mats[k] || 0) + 150; }); return '+150 of all 5 Essences'; }, txt: function () { return '+150 of all 5 Essences'; } },
-    { id: 'setchest', icon: '🎁', name: 'Mythic Set Gear Chest', cost: 80, check: function () { return C.bagCount() >= C.GEAR_CAP ? 'Your bag is full (' + C.GEAR_CAP + '). Salvage something first.' : null; },
-      give: function () { var g = C.makeSanctumGear(Math.random() < 0.5 ? 'seraphic' : 'astral'); C.addGear(g, { manual: true }); return g.name + ' (' + D.SETS[g.set].name + ')'; }, txt: function () { return 'Guaranteed Mythic Set piece: Seraphic Aegis or Eclipse Sovereign'; } },
-    { id: 'tome', icon: '📘', name: 'Paragon XP Tome', cost: 30, give: function (s) { var x = tomeXp(s), up = C.paraAdd ? C.paraAdd(x) : 0; return '+' + fmt(x) + ' Paragon XP' + (up ? ' · +' + up + ' level' + (up === 1 ? '' : 's') : ''); }, txt: function (s) { return '+' + fmt(tomeXp(s)) + ' Paragon XP (1.5× your current level, scales with Paragon)'; } }
-  ];
-  function tomeXp(s) { return C.paraNeed ? Math.round(1.5 * C.paraNeed(s.para.lvl || 0)) : 600; }
-  var shopCat = 'caps', shopQty = '1', msOpen = false, msFilter = 'all';
-  function shopLvl(s, k) { var v = s.sup && typeof s.sup === 'object' ? +s.sup[k] : 0; return v > 0 ? Math.floor(v) : 0; }
-  function shopCost(u, l) { return Math.round(u.base * Math.pow(u.g, l)); }
-  // how many levels the chosen quantity buys and their exact total cost
-  function shopPlan(u, l, qty, souls) {
-    var k = 0, cost = 0, want = qty === 'max' ? Infinity : +qty;
-    while (k < want && l + k < u.max) { var c = shopCost(u, l + k); if (qty === 'max' && cost + c > souls) break; cost += c; k++; }
-    return { k: k, cost: cost };
-  }
-  function inheritKeep(l) { return Math.min(1, 0.15 * Math.min(10, l)); }
-  function inheritGold(l, r) { return l > 0 ? Math.round(1500 * l * Math.pow(1.25, Math.max(0, r - 1))) : 0; }
+  // v4.3.0: the Soul Shop + Soul Exchange live in js/soulshop.js (loaded before this file)
+  var msOpen = false, msFilter = 'all';
+  function shopLvl(s, k) { return C.shopLvl(s, k); }
+  function inheritKeep(l) { return C.inheritKeep(l); }
+  function inheritGold(l, r) { return C.inheritGold(l, r); }
   function multStr(v) { return '×' + (v >= 1000 ? fmt(v) : v >= 100 ? v.toFixed(0) : v.toFixed(2)); }
   var MILESTONES = C.MILESTONES; // v4.2.0: defined once in game.js
   function startAfterRebirth(r, s) { return C.startAfterRebirth(r, s); }
@@ -653,7 +606,7 @@
     s.highest = st.highest; s.floor = st.floor; s.abyssBest = 0; s.abyssSel = 1;
     var il = Math.min(10, shopLvl(s, 'inherit')), keep = inheritKeep(il);
     for (var k in s.upg) s.upg[k] = keep > 0 ? Math.floor((s.upg[k] || 0) * keep) : 0;
-    s.gold = inheritGold(il, s.rebirths);
+    s.gold = inheritGold(il, s.rebirths) + (C.prestigeStartGold ? C.prestigeStartGold(s.rebirths) : 0); // v4.3.0 Eternal Inheritance
     if (s.autoRun) s.autoRun = null;
   }
   function milestonesHtml(rb) {
@@ -669,49 +622,6 @@
         return '<div class="ms' + (on ? ' on' : m === next ? ' next' : '') + '"><span class="ms-r">' + (on ? '✓' : 'R' + m.r) + '</span><div><b>R' + m.r + ' · ' + m.name + '</b><small>' + m.desc + '</small></div></div>';
       }).join('') + '</div></details>';
   }
-  // the Soul Shop renders into any host (Quests → Rebirth panel and Hub → Ascension)
-  function renderSoulShop(host, opt) {
-    if (!host) return; var s = S(); if (!s.sup || typeof s.sup !== 'object') s.sup = {};
-    var html = '<div class="rb-shop' + (opt && opt.from === 'ascend' ? ' asc-shop' : '') + '"><h4>✧ Soul Shop <small class="hint">permanent, survives Rebirth</small></h4>' +
-      '<div class="ss-bal"><span>Souls <b>' + fmt(s.souls) + ' ✧</b></span><span>Lifetime <b>' + fmt(C.lifeSouls()) + '</b></span><span>Rebirths <b>' + (s.rebirths | 0) + '</b></span></div>' +
-      '<div class="chiprow ss-tabs">' + SHOP_CATS.map(function (c) {
-        var aff = c[0] === 'exchange' ? EXCHANGE.some(function (x) { return s.souls >= x.cost; }) : SOUL_SHOP.some(function (u) { return u.cat === c[0] && shopLvl(s, u.key) < u.max && s.souls >= shopCost(u, shopLvl(s, u.key)); });
-        return '<button class="pchip' + (shopCat === c[0] ? ' on' : '') + (aff ? ' aff' : '') + '" data-ssc="' + c[0] + '">' + c[1] + '</button>';
-      }).join('') + '</div>';
-    if (shopCat === 'exchange') {
-      html += '<p class="ss-note">✧ Spending Souls never lowers your Lifetime Souls passive multiplier.</p>' + EXCHANGE.map(function (x) {
-        return '<div class="upg ss-item ss-ex"><span class="uico">' + x.icon + '</span><div><b>' + x.name + '</b><br><small>' + x.txt(s) + '</small></div>' +
-          '<button class="small" data-sx="' + x.id + '"' + (s.souls < x.cost ? ' disabled' : '') + '>' + x.cost + ' ✧</button></div>';
-      }).join('');
-    } else {
-      html += '<div class="seg ss-qty">' + [['1', '×1'], ['5', '×5'], ['max', 'Max']].map(function (q) { return '<button data-ssq="' + q[0] + '" class="' + (shopQty === q[0] ? 'on' : '') + '">' + q[1] + '</button>'; }).join('') + '</div>' +
-        SOUL_SHOP.filter(function (u) { return u.cat === shopCat; }).map(function (u) {
-          var l = Math.min(shopLvl(s, u.key), u.max), maxed = l >= u.max, pl = shopPlan(u, l, shopQty, s.souls), one = shopCost(u, l);
-          var ok = !maxed && pl.k > 0 && s.souls >= pl.cost, tgt = pl.k > 0 ? l + pl.k : l + 1;
-          var lab = maxed ? 'MAX' : pl.k > 0 ? (pl.k > 1 || shopQty !== '1' ? '+' + pl.k + ' · ' : '') + fmt(pl.cost) + ' ✧' : fmt(one) + ' ✧';
-          return '<div class="upg ss-item"><span class="uico">' + u.icon + '</span><div><b>' + u.name + '</b> <span class="hint">Lv ' + l + '/' + u.max + '</span><br><small>' + (maxed ? u.fx(l) + ' · MAX' : (l ? u.fx(l) + ' → ' : 'Next: ') + u.fx(Math.min(u.max, tgt))) + '</small></div>' +
-            '<button class="small" data-ss="' + u.key + '"' + (ok ? '' : ' disabled') + '>' + lab + '</button></div>';
-        }).join('');
-    }
-    host.innerHTML = html + '</div>';
-    function wire(sel, fn) { Array.prototype.forEach.call(host.querySelectorAll(sel), function (n) { n.addEventListener('click', function (e) { C.sfx('click'); fn(n, e); }); }); }
-    wire('[data-ssc]', function (n) { shopCat = n.dataset.ssc; C.renderAll(); });
-    wire('[data-ssq]', function (n) { shopQty = n.dataset.ssq; C.renderAll(); });
-    wire('[data-ss]', function (n) {
-      var u = SOUL_SHOP.filter(function (x) { return x.key === n.dataset.ss; })[0]; if (!u) return;
-      var l = Math.min(shopLvl(s, u.key), u.max), pl = shopPlan(u, l, shopQty, s.souls);
-      if (!pl.k || s.souls < pl.cost) return;
-      s.souls -= pl.cost; s.sup[u.key] = l + pl.k; // totalSouls (Lifetime) is never touched
-      C.dirty(); C.sfx('coin'); C.save(); C.renderAll(); C.toast(u.name + ' Lv ' + (l + pl.k) + '! −' + fmt(pl.cost) + ' ✧');
-    });
-    wire('[data-sx]', function (n) {
-      var x = EXCHANGE.filter(function (q) { return q.id === n.dataset.sx; })[0]; if (!x || s.souls < x.cost) return;
-      var bad = x.check && x.check(); if (bad) return C.toast(bad);
-      s.souls -= x.cost; var t = x.give(s); s.stats.soulEx = (s.stats.soulEx || 0) + 1;
-      C.dirty(); C.sfx('coin'); C.save(); C.renderAll(); C.toast(x.name + ': ' + t + ' · −' + x.cost + ' ✧');
-    });
-  }
-  C.renderSoulShop = renderSoulShop; C.SOUL_SHOP = SOUL_SHOP; C.SOUL_EXCHANGE = EXCHANGE;
   function renderRebirth() {
     var s = S(), box = $('#rebirthBox'); if (!box) return;
     if (!s.sup || typeof s.sup !== 'object') s.sup = {};
@@ -729,30 +639,72 @@
         (st.floor > 1 ? ' · restart at Floor ' + st.floor : '') + '</p>'
         : '<p class="rb-next hint">Soul gain grows superlinearly with Abyss depth. Clear all 5 realms to unlock Rebirth.</p>') +
       '<div class="modal-actions"><button id="rebirthBtn" class="big alt"' + (can ? '' : ' disabled') + '>' + (s.highest >= 25 ? 'Ascension Rebirth: +' + fmt(sg) + ' Souls' : 'Clear all 5 realms to unlock') + '</button></div>' +
-      '<p class="hint">Rebirth resets gold, gold upgrades, realm and Abyss progress. You keep heroines, levels, stars, bond, gear, gems, Essence, Prestige, the Soul Shop and milestones.</p>';
+      '<p class="hint">Rebirth resets gold, gold upgrades, realm and Abyss progress. You keep heroines, levels, stars, bond, gear, gems, Essence, Prestige, the Soul Shop and milestones.</p>' + rebirthOptsHtml(s, rb);
     html += milestonesHtml(rb) + '<div id="rbShop"></div>';
     box.innerHTML = html;
     var det = box.querySelector('.rb-ms');
     function msScroll() { var l = box.querySelector('.ms-list'), n = l && l.querySelector('.ms.next'); if (l && n && det.open) l.scrollTop = Math.max(0, n.offsetTop - l.clientHeight * 0.55); } // keep the next milestone in view
     if (det) { det.ontoggle = function () { msOpen = det.open; msScroll(); }; msScroll(); }
     Array.prototype.forEach.call(box.querySelectorAll('[data-msf]'), function (n) { n.onclick = function (e) { e.preventDefault(); msFilter = n.dataset.msf; msOpen = true; C.sfx('click'); renderRebirth(); }; });
-    renderSoulShop($('#rbShop'));
+    C.renderSoulShop($('#rbShop'));
+    wireRebirthOpts(s);
     if (!$('#rebirthBtn').disabled) $('#rebirthBtn').onclick = function () {
+      if (s.fastRebirth) { performRebirth(s, false); return; } // v4.3.0 Fast Rebirth: one tap, no confirm window
       var keep = inheritKeep(Math.min(10, shopLvl(s, 'inherit')));
       C.showModal('<h2>Ascension Rebirth?</h2><p>Gain <b>' + fmt(sg) + ' Soul Shards</b>. Gold, gold upgrades, realm and Abyss progress reset.</p>' +
         '<p class="hint">Passive after: <b>' + multStr(nsm) + ' stats</b> · <b>' + multStr(ngm) + ' gold</b>.' + (st.floor > 1 ? ' You restart at <b>Floor ' + st.floor + '</b>' + (st.highest >= 25 ? ' with the Abyss unlocked' : '') + '.' : '') +
         (keep > 0 ? ' Inheritance Vault keeps <b>' + Math.round(keep * 100) + '%</b> of gold upgrade levels.' : '') + '</p>' +
         '<div class="modal-actions"><button id="rbGo" class="big alt">Ascend ✧</button><button id="rbNo" class="ghost">Cancel</button></div>');
       $('#rbNo').onclick = C.closeModal;
-      $('#rbGo').onclick = function () {
-        if (busy()) C.endBattleUI();
-        doRebirth(s, sg);
-        var newMs = MILESTONES.filter(function (m) { return m.r === s.rebirths; })[0];
-        C.dirty(); C.sfx('fanfare', 5); C.save(); C.closeModal(); C.renderAll(); C.toast('Reborn with ' + fmt(s.souls) + ' Souls ✧' + (newMs ? ' · Milestone: ' + newMs.name + '!' : ''));
-      };
+      $('#rbGo').onclick = function () { performRebirth(s, false); };
     };
   }
   C.renderRebirth = renderRebirth;
+  // ---------------- v4.3.0 Ascension automation: Fast Rebirth + Auto-Rebirth
+  function performRebirth(s, auto) {
+    var sg = soulsGain(); if (s.highest < 25 || sg <= 0) return false;
+    if (busy()) C.endBattleUI();
+    doRebirth(s, sg);
+    var newMs = MILESTONES.filter(function (m) { return m.r === s.rebirths; })[0];
+    s.stats.autoRebirths = (s.stats.autoRebirths || 0) + (auto ? 1 : 0);
+    C.dirty(); if (!auto) C.sfx('fanfare', 5); C.save(); C.closeModal(); C.renderAll();
+    C.toast((auto ? '♻ Auto-Rebirth R' + s.rebirths + ': +' + fmt(sg) + ' Souls' : 'Reborn with ' + fmt(s.souls) + ' Souls ✧') + (newMs ? ' · Milestone: ' + newMs.name + '!' : ''));
+    return true;
+  }
+  function arVal(s) { var v = Math.floor(+s.autoRebirthVal || 0); return v > 0 ? v : (s.autoRebirthMode === 'souls' ? 100 : 50); }
+  function arUnlocked(s) { return (s.rebirths | 0) >= 5; }
+  function arReady(s) {
+    if (!s || !s.autoRebirth || !arUnlocked(s) || s.highest < 25) return false;
+    var sg = soulsGain(); if (sg <= 0) return false;
+    return s.autoRebirthMode === 'souls' ? sg >= arVal(s) : (s.abyssBest | 0) >= arVal(s);
+  }
+  function rebirthOptsHtml(s, rb) {
+    var mode = s.autoRebirthMode === 'souls' ? 'souls' : 'abyss', v = arVal(s), cur = mode === 'souls' ? soulsGain() : (s.abyssBest | 0);
+    return '<div class="rb-opts"><h4>⚙ Ascension Options</h4>' +
+      '<label class="set"><span>⚡ Fast Rebirth <small class="hint">one tap, skips the confirm window</small></span><input type="checkbox" id="rbFast"' + (s.fastRebirth ? ' checked' : '') + '></label>' +
+      (arUnlocked(s) ? '<label class="set"><span>♻ Auto-Rebirth <small class="hint">rebirths for you after a battle once the goal is met</small></span><input type="checkbox" id="rbAuto"' + (s.autoRebirth ? ' checked' : '') + '></label>' +
+        '<div class="rb-autocfg"><select id="rbAutoMode" aria-label="Auto-Rebirth condition"><option value="abyss"' + (mode === 'abyss' ? ' selected' : '') + '>When Abyss depth ≥</option><option value="souls"' + (mode === 'souls' ? ' selected' : '') + '>When Soul gain ≥</option></select>' +
+        '<input type="number" id="rbAutoVal" min="1" step="1" inputmode="numeric" value="' + v + '" aria-label="Auto-Rebirth threshold"><small class="hint" id="rbAutoNow">now ' + fmt(cur) + ' / ' + fmt(v) + (s.autoRebirth ? (arReady(s) ? ' · ready' : ' · waiting') : ' · off') + '</small></div>'
+        : '<p class="hint">🔒 Auto-Rebirth unlocks at Rebirth 5.</p>') + '</div>';
+  }
+  function wireRebirthOpts(s) {
+    if ($('#rbFast')) $('#rbFast').onchange = function () { s.fastRebirth = this.checked; C.save(); C.toast('Fast Rebirth ' + (s.fastRebirth ? 'ON' : 'OFF')); };
+    if ($('#rbAuto')) $('#rbAuto').onchange = function () { s.autoRebirth = this.checked; if (!(+s.autoRebirthVal > 0)) s.autoRebirthVal = arVal(s); C.save(); C.toast('Auto-Rebirth ' + (s.autoRebirth ? 'ON: ' + (s.autoRebirthMode === 'souls' ? 'Soul gain' : 'Abyss depth') + ' ≥ ' + fmt(arVal(s)) : 'OFF')); renderRebirth(); };
+    if ($('#rbAutoMode')) $('#rbAutoMode').onchange = function () { s.autoRebirthMode = this.value === 'souls' ? 'souls' : 'abyss'; s.autoRebirthVal = 0; s.autoRebirthVal = arVal(s); C.save(); renderRebirth(); };
+    if ($('#rbAutoVal')) $('#rbAutoVal').onchange = function () { s.autoRebirthVal = Math.max(1, Math.floor(+this.value || 1)); C.save(); renderRebirth(); };
+  }
+  // never interrupts a live battle or a manual window; a battle result window is fine (it is closed first)
+  function autoRebirthTick() {
+    var s = S(); if (!arReady(s) || busy()) return false;
+    var modal = $('#modal'), open = modal && !modal.classList.contains('hidden');
+    if (open && !document.querySelector('#modalBody .result')) return false;
+    if (open) { if (C.clearRepeat) C.clearRepeat(); C.closeModal(); }
+    if (C.B) C.endBattleUI();
+    return performRebirth(s, true);
+  }
+  setInterval(function () { try { autoRebirthTick(); } catch (e) { console.warn('auto-rebirth', e); } }, 2000);
+  C.winHooks.push(function () { setTimeout(function () { try { autoRebirthTick(); } catch (e) { } }, 1600); });
+  C.autoRebirthTick = autoRebirthTick; C.doRebirth = doRebirth; C.performRebirth = performRebirth;
 
   function soulsGain() { return C.soulsGainFor(S()); } // v2.4.0: superlinear in Abyss depth, × Soul Harvest & milestones
   function renderQuests() {

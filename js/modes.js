@@ -381,9 +381,9 @@
     victory: function (B) {
       var A = S().arena, before = rankOf(A.pts), R = B.rival, gain = R.pts;
       A.pts += gain; A.wins++; A.best = Math.max(A.best, A.pts); C.track('arena', 1);
-      var after = rankOf(A.pts), lines = [rw('gems', '+' + gain + ' Arena pts'), rw('gems', '+' + (10 + Math.round(gain / 2)) + ' ◆')];
-      S().gems += 10 + Math.round(gain / 2);
-      var g = Math.round(C.scaleHp(B.f) * 2 * C.goldMult()); S().gold += g; lines.push(rw('gold', '+' + fmt(g) + ' ●'));
+      var after = rankOf(A.pts), arw = 1 + 0.06 * C.U('arenarw'), agm = Math.round((10 + Math.round(gain / 2)) * arw), lines = [rw('gems', '+' + gain + ' Arena pts'), rw('gems', '+' + agm + ' ◆')];
+      S().gems += agm;
+      var g = Math.round(C.scaleHp(B.f) * 2 * C.goldMult() * arw); S().gold += g; lines.push(rw('gold', '+' + fmt(g) + ' ●'));
       if (after !== before) { var bonus = 100 + RANKS.indexOf(after) * 50; S().gems += bonus; lines.push(rw('gems', 'RANK UP: ' + after.n + ' +' + bonus + ' ◆')); if (after.n === 'Diamond') giveTitle('arena_diamond', 'Diamond Duelist'); if (after.n === 'Siren Queen') giveTitle('arena_queen', 'Queen of the Arena'); }
       rollRivals();
       resultModal({ B: B, win: true, banner: 'VICTORY', title: 'You beat ' + R.name + '!', lines: lines, xp: Math.round(30 * Math.pow(1.14, B.f - 1)), bond: 1,

@@ -269,7 +269,7 @@
   }
 
   // ================================================================ Forge: Craft
-  function craftCost() { var s = S(); return { gold: Math.round(1500 * Math.pow(1.1, s.highest + s.abyssBest * 0.5)), mats: 12 }; }
+  function craftCost() { var s = S(); return { gold: Math.round(1500 * Math.pow(1.1, s.highest + s.abyssBest * 0.5) * (1 - (C.craftDisc ? C.craftDisc() : 0))), mats: 12 }; } // v4.3.0 Smithing Guild Pass
   function bestMat() { var s = S(), b = 'fire'; D.ATTR.forEach(function (e) { if (s.mats[e] > s.mats[b]) b = e; }); return b; }
   function renderCraft(host) {
     var s = S(), cc = craftCost(), n = UI.craftN === 5 ? 5 : 1;
@@ -287,7 +287,7 @@
       '<p class="hint" id="craftOdds">Crafting odds favour rarer gear: Common 23% · Rare 35% · Epic 26% · Legendary 13% · Mythic 3%. Crafted pieces are never auto-salvaged.</p>' +
       '<div class="mythic-sets">' + ['seraphic', 'astral'].map(function (sk) {
         var sd = D.SETS && D.SETS[sk]; if (!sd) return '';
-        var elReq = sk === 'seraphic' ? 'light' : 'dark', gCost = Math.round(cc.gold * 6), mCost = 40, unlocked = s.highest >= 25;
+        var elReq = sk === 'seraphic' ? 'light' : 'dark', gCost = Math.round(cc.gold * 6 * (1 - 0.03 * C.SU('setForge'))), mCost = 40, unlocked = s.highest >= 25;
         var canM = unlocked && s.gold >= gCost && s.mats[elReq] >= mCost;
         return '<div class="ms-card"><div><b>✦ ' + sd.name + ' (Mythic Set)</b><small>' + sd.desc + '</small></div>' +
           '<button class="small' + (canM ? '' : ' ghost') + '" data-mset="' + sk + '"' + (canM ? '' : ' disabled') + '>' + (unlocked ? ('Forge · ' + fmt(gCost) + '● + ' + mCost + ' ' + D.EL[elReq].name) : '🔒 Clear Floor 25') + '</button></div>';
@@ -300,7 +300,7 @@
       for (var i = 0; i < n; i++) {
         if (s.gold < c2.gold || s.mats[m] < c2.mats) break;
         s.gold -= c2.gold; s.mats[m] -= c2.mats; done++;
-        var g = C.makeGear(b.dataset.k, C.rollRarity(1.5)), r = C.addGear(g, { manual: true });
+        var g = C.makeGear(b.dataset.k, C.rollRarity(1.5 + (C.craftLuck ? C.craftLuck() : 0))), r = C.addGear(g, { manual: true });
         if (r.added) made.push(g); else lost += r.salvaged || 0;
         if (r.replaced) rep++;
       }
@@ -317,7 +317,7 @@
       C.toast(msg);
     });
     on(host, '[data-mset]', function (btn) {
-      var sk = btn.dataset.mset, elReq = sk === 'seraphic' ? 'light' : 'dark', c2 = craftCost(), gCost = Math.round(c2.gold * 6), mCost = 40;
+      var sk = btn.dataset.mset, elReq = sk === 'seraphic' ? 'light' : 'dark', c2 = craftCost(), gCost = Math.round(c2.gold * 6 * (1 - 0.03 * C.SU('setForge'))), mCost = 40;
       if (s.highest < 25 || s.gold < gCost || s.mats[elReq] < mCost) return;
       s.gold -= gCost; s.mats[elReq] -= mCost;
       var g = C.makeSanctumGear(sk), r = C.addGear(g, { manual: true });
