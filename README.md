@@ -1,10 +1,13 @@
-# Orb Sirens ♡ (v4.2.0)
+# Orb Sirens ♡ (v4.2.1)
 
 A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It is pure static HTML/CSS/JS with no build step and no installs, so it runs on GitHub Pages in any modern browser, desktop or phone.
 
 **Play:** https://0-ev3n0dd.github.io/orb-sirens/
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
+
+## v4.2.1: Bulk-buy upgrades
+- The Upgrades panel has a **×1 / ×10 / ×100 / Max** selector (remembered for the session) on every tab, for gold and gem upgrades. ×10 and ×100 buy exactly that many levels (or the levels left before the cap) when you can afford them all; Max buys every level you can afford. The button shows `+n · total cost` and the row previews the result.
 
 ## v4.2.0: Ascension milestones, upgrades and Soul Shop expansion
 - **24 Rebirth milestones (R1 → R500).** The original seven are unchanged; 17 new ones (R30 Astral Sovereign … R500 Omega Siren) add stat, gold and Soul multipliers, more level cap, Stardust / Relic Core / Mythic Shard / Paragon XP / Essence / Guild Mark / mode / offline boosts, crit, gear and temper power, cheaper tempering and later restart floors (30 / 35 / 40 once you have reached them). The Milestones panel has All / Unlocked / Upcoming filters and a progress bar to the next one. The Rebirth preview uses the same `C.statMultAt` / `C.goldMultAt` helpers as live stats.

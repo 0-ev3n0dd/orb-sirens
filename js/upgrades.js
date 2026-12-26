@@ -69,11 +69,29 @@
   function maxOf(u) { if (u.pup || !C.upgCapMult) return u.max; return Math.round(u.max * C.upgCapMult()); }
   function curOf(u) { return u.cur === 'gems' ? S().gems : S().gold; }
   function locked(u) { var s = S(); return (u.pup && !(s.rebirths > 0 || s.highest >= 25)) || (u.minRb && (s.rebirths | 0) < u.minRb); }
-  function buy(key) {
-    var u = DEFS.filter(function (x) { return x.key === key; })[0], l = lvl(u), cost = u.cost(l), s = S();
-    if (!u || l >= maxOf(u) || locked(u)) return false;
-    if (u.cur === 'gems') { if (s.gems < cost) return false; s.gems -= cost; } else { if (s.gold < cost) return false; s.gold -= cost; }
-    store(u)[u.key] = l + 1; if (C.dirty) C.dirty(); C.save(); return true;
+  // v4.2.1: buy quantity ×1 / ×10 / ×100 / Max (same convention as the Soul Shop: ×N buys exactly min(N, levels left) or nothing; Max buys every affordable level)
+  var QTY = [['1', '×1'], ['10', '×10'], ['100', '×100'], ['max', 'Max']], qty = '1';
+  try { var q0 = sessionStorage.getItem('orbSirens.upgQty'); if (QTY.some(function (q) { return q[0] === q0; })) qty = q0; } catch (e) { }
+  function plan(u, q) {
+    var l = lvl(u), left = Math.max(0, maxOf(u) - l), have = curOf(u), k = 0, cost = 0;
+    q = q || qty; var want = q === 'max' ? left : Math.min(+q, left);
+    while (k < want) { var c = u.cost(l + k); if (q === 'max' && cost + c > have) break; cost += c; k++; }
+    if (q === 'max' && k === 0 && left > 0) return { k: 0, cost: u.cost(l), ok: false, next: 1 };
+    return { k: k, cost: cost, ok: k > 0 && have >= cost, next: k };
+  }
+  function btnState(u) {
+    var l = lvl(u), maxed = l >= maxOf(u), lk = locked(u), cur = u.cur === 'gems' ? '◆' : '●';
+    if (maxed) return { dis: true, lab: 'MAX', fx: u.fx(l) + ' · MAX' };
+    var pl = plan(u), n = Math.max(1, pl.next);
+    if (lk) return { dis: true, lab: '🔒', fx: u.fx(l) + ' → ' + u.fx(l + 1) };
+    return { dis: !pl.ok, lab: (n > 1 ? '+' + n + ' · ' : '') + fmt(pl.cost) + ' ' + cur, fx: u.fx(l) + ' → ' + u.fx(l + n), pl: pl };
+  }
+  function buy(key, q) {
+    var u = DEFS.filter(function (x) { return x.key === key; })[0], s = S();
+    if (!u || lvl(u) >= maxOf(u) || locked(u)) return 0;
+    var pl = plan(u, q || '1'); if (!pl.ok) return 0;
+    if (u.cur === 'gems') { if (s.gems < pl.cost) return 0; s.gems -= pl.cost; } else { if (s.gold < pl.cost) return 0; s.gold -= pl.cost; }
+    store(u)[u.key] = lvl(u) + pl.k; if (C.dirty) C.dirty(); C.save(); return pl.k;
   }
   function render() {
     var s = S(), box = $('#upgrades'); if (!box) return;
@@ -82,16 +100,18 @@
       return '<button class="pchip' + (cat === c[0] ? ' on' : '') + (aff ? ' aff' : '') + '" data-ut="' + c[0] + '">' + c[1] + ' <small>' + n + '</small></button>';
     }).join('') + '</div>';
     var note = cat === 'ascension' ? '<p class="hint">Ascension Prestige costs ◆ gems, <b>survives Rebirth</b>, and unlocks at Rebirth 10. It boosts Souls, Stardust, Relic Cores, Paragon XP, Tempering, Mythic Shards, the level cap and boss damage.</p>' : cat === 'prestige' ? '<p class="hint">Prestige upgrades cost ◆ gems, <b>survive Ascension Rebirth</b>, and unlock after you clear all 5 realms or rebirth once.</p>' : cat === 'modes' ? '<p class="hint">Gold upgrades that boost rewards from Events, Raids, World Boss, Tower and Expeditions. Event-shop upgrades are in the Event page.</p>' : '';
-    box.innerHTML = tabs + note + DEFS.filter(function (u) { return u.cat === cat; }).map(function (u) {
-      var l = lvl(u), maxed = l >= maxOf(u), cost = u.cost(l), lk = locked(u), cur = u.cur === 'gems' ? '◆' : '●';
-      return '<div class="upg' + (lk ? ' lock' : '') + '"><span class="uico">' + window.OSIcons.upg(u.key) + '</span><div><b>' + u.name + '</b> <span class="hint">Lv ' + l + '/' + maxOf(u) + '</span><br><small>' + (maxed ? u.fx(l) + ' · MAX' : u.fx(l) + ' → ' + u.fx(l + 1)) + '</small></div>' +
-        '<button class="small" data-u="' + u.key + '"' + (maxed || lk || curOf(u) < cost ? ' disabled' : '') + '>' + (maxed ? 'MAX' : lk ? '🔒' : fmt(cost) + ' ' + cur) + '</button></div>';
+    var qbar = '<div class="seg ss-qty upg-qty">' + QTY.map(function (q) { return '<button data-uq="' + q[0] + '" class="' + (qty === q[0] ? 'on' : '') + '">' + q[1] + '</button>'; }).join('') + '</div>';
+    box.innerHTML = tabs + qbar + note + DEFS.filter(function (u) { return u.cat === cat; }).map(function (u) {
+      var l = lvl(u), lk = locked(u), st = btnState(u);
+      return '<div class="upg' + (lk ? ' lock' : '') + '"><span class="uico">' + window.OSIcons.upg(u.key) + '</span><div><b>' + u.name + '</b> <span class="hint">Lv ' + l + '/' + maxOf(u) + '</span><br><small data-ufx="' + u.key + '">' + st.fx + '</small></div>' +
+        '<button class="small" data-u="' + u.key + '"' + (st.dis ? ' disabled' : '') + '>' + st.lab + '</button></div>';
     }).join('');
+    $$('#upgrades [data-uq]').forEach(function (b) { b.onclick = function () { qty = b.dataset.uq; try { sessionStorage.setItem('orbSirens.upgQty', qty); } catch (e) { } C.sfx('click'); render(); }; });
     $$('#upgrades [data-ut]').forEach(function (b) { b.onclick = function () { cat = b.dataset.ut; C.sfx('click'); render(); }; });
-    $$('#upgrades [data-u]').forEach(function (b) { b.onclick = function () { var u = DEFS.filter(function (x) { return x.key === b.dataset.u; })[0]; if (buy(b.dataset.u)) { C.sfx('coin'); C.renderAll(); C.toast(u.name + ' upgraded!'); } }; });
+    $$('#upgrades [data-u]').forEach(function (b) { b.onclick = function () { var u = DEFS.filter(function (x) { return x.key === b.dataset.u; })[0]; var n = buy(b.dataset.u, qty); if (n) { C.sfx('coin'); C.renderAll(); C.toast(u.name + (n > 1 ? ' +' + n + ' levels → Lv ' + lvl(u) : ' upgraded!')); } }; });
   }
   function tick() {
-    $$('#upgrades [data-u]').forEach(function (b) { var u = DEFS.filter(function (x) { return x.key === b.dataset.u; })[0]; b.disabled = lvl(u) >= maxOf(u) || locked(u) || curOf(u) < u.cost(lvl(u)); });
+    $$('#upgrades [data-u]').forEach(function (b) { var u = DEFS.filter(function (x) { return x.key === b.dataset.u; })[0], st = btnState(u); b.disabled = st.dis; if (b.textContent !== st.lab) b.textContent = st.lab; var f = $('#upgrades [data-ufx="' + u.key + '"]'); if (f && f.textContent !== st.fx) f.textContent = st.fx; });
   }
-  window.OSUpg = { DEFS: DEFS, render: render, tick: tick, buy: buy, lvl: lvl, cost: function (k) { var u = DEFS.filter(function (x) { return x.key === k; })[0]; return u.cost(lvl(u)); } };
+  window.OSUpg = { DEFS: DEFS, render: render, tick: tick, buy: buy, lvl: lvl, plan: plan, maxOf: maxOf, get qty() { return qty; }, cost: function (k) { var u = DEFS.filter(function (x) { return x.key === k; })[0]; return u.cost(lvl(u)); } };
 })();
