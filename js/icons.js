@@ -46,7 +46,8 @@ window.OSIcons = (function () {
     prism: '<path d="M12 3l8.500 16h-17z"/><path d="M12 3v16M12 13l8.500 6M12 13l-8.500 6"/>', medal: '<circle cx="12" cy="15" r="5.500"/><path d="M8.500 10.500L5.500 3h4l2.500 5.500L14.500 3h4l-3 7.500"/>'
   };
   var UPG = { time: 'clock', hp: 'heroines', atk: 'sword', rcv: 'plus', crit: 'summon', combo: 'pattern', chain: 'chain', skill: 'bolt', skyamp: 'wb', enhpow: 'summon', fxrate: 'prism', gold: 'coin', idle: 'cup', xp: 'up', gem: 'gem', offcap: 'moon', offrate: 'moon', offdrill: 'moon',
-    evcur: 'event', raidsig: 'raid', wbmed: 'medal', towerrw: 'tower', expspeed: 'hub', expslot: 'exp', forge: 'soul', hearth: 'cup', chrono: 'clock', archive: 'story', fxplus: 'prism', dilate: 'clock' };
+    evcur: 'event', raidsig: 'raid', wbmed: 'medal', towerrw: 'tower', expspeed: 'hub', expslot: 'exp', forge: 'soul', hearth: 'cup', chrono: 'clock', archive: 'story', fxplus: 'prism', dilate: 'clock',
+    bossdmg: 'sword', critdmg: 'summon', skillpow: 'bolt', goldx: 'coin', soulgold: 'soul', dustgold: 'prism', essgold: 'gem', paragold: 'up', loot: 'exp', soulPrism: 'soul', dustPrism: 'prism', coreSmith: 'gem', paraTome: 'story', temperArt: 'sword', shardLure: 'summon', capAsc: 'up', bossBane: 'raid' };
   function svg(k, cls) { return '<svg class="ic ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (P[k] || P.summon) + '</svg>'; }
   function apply(root) { Array.prototype.forEach.call((root || document).querySelectorAll('[data-ic]'), function (n) { if (n.dataset.icDone) return; n.dataset.icDone = 1; n.insertAdjacentHTML('afterbegin', svg(n.dataset.ic)); }); }
   return { svg: svg, apply: apply, upg: function (k) { return svg(UPG[k] || 'summon'); }, has: function (k) { return !!P[k]; } };

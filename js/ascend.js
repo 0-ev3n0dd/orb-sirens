@@ -15,10 +15,16 @@
   function paraNeed(l) { return Math.round(400 * Math.pow(1.105, l)); }
   function paraSpent() { var p = S().para.pts, n = 0; for (var k in p) n += p[k]; return n; }
   C.onXp = function (x) {
-    var p = S().para; if (C.peak() < 10) return; p.xp += Math.round(x); var up = 0, guard = 0;
-    while (p.xp >= paraNeed(p.lvl) && guard++ < 200) { p.xp -= paraNeed(p.lvl); p.lvl++; up++; }
-    if (up) { C.dirty(); setTimeout(function () { C.toast('Paragon level ' + p.lvl + ' · ' + (p.lvl - paraSpent()) + ' point' + (p.lvl - paraSpent() === 1 ? '' : 's') + ' to spend'); }, 1400); }
+    if (C.peak() < 10) return; paraAdd(x * (C.paraMult ? C.paraMult() : 1));
   };
+  // v4.2.0: raw Paragon XP (Soul Exchange tome); returns levels gained
+  function paraAdd(x) {
+    var p = S().para; p.xp += Math.round(x); var up = 0, guard = 0;
+    while (p.xp >= paraNeed(p.lvl) && guard++ < 2000) { p.xp -= paraNeed(p.lvl); p.lvl++; up++; }
+    if (up) { C.dirty(); setTimeout(function () { C.toast('Paragon level ' + p.lvl + ' · ' + (p.lvl - paraSpent()) + ' point' + (p.lvl - paraSpent() === 1 ? '' : 's') + ' to spend'); }, 1400); }
+    return up;
+  }
+  C.paraAdd = paraAdd; C.paraNeed = paraNeed;
   C.bonuses.push(function (s) { var o = {}; PARA.forEach(function (d) { var n = (s.para.pts[d[0]] || 0); o[d[0]] = (d[2] ? Math.min(n, d[2]) : n) * d[1]; }); return o; });
   function paraHtml() {
     var p = S().para, free = p.lvl - paraSpent(), need = paraNeed(p.lvl);
@@ -46,7 +52,7 @@
   function starN(m) { return S().stars.on[m.id] || 0; }
   function starCost(m, n) { return Math.round(12 * Math.pow(1.24, n % 10) * Math.pow(3.6, Math.floor(n / 10))); }
   C.bonuses.push(function (s) { var o = {}; MAPS.forEach(function (m) { var n = s.stars.on[m.id] || 0; for (var i = 0; i < n; i++) { var x = m.n[i % 10]; o[x[0]] = (o[x[0]] || 0) + x[1]; } }); return o; });
-  C.winHooks.push(function (B) { if (C.peak() < 15) return; var d = 1 + Math.floor((B.f || 1) / 12) + (B.bossKills || 0) * 2; S().stars.dust += d; B.dust = d; });
+  C.winHooks.push(function (B) { if (C.peak() < 15) return; var d = C.gainDust(1 + Math.floor((B.f || 1) / 12) + (B.bossKills || 0) * 2); B.dust = d; });
   var mapSel = 0;
   function starHtml() {
     var m = MAPS[mapSel], n = starN(m), loop = Math.floor(n / 10), at = n % 10, full = n >= LOOPS * 10, cost = starCost(m, n), dust = S().stars.dust, nx = m.n[at], shownFull = full;
@@ -89,15 +95,16 @@
     sub: function () { return 'Paragon ' + S().para.lvl + ' · ' + MAPS.reduce(function (a, m) { return a + starN(m); }, 0) + ' stars · ' + RELICS.filter(relLvl).length + '/12 relics'; },
     dot: function () { return S().para.lvl > paraSpent() || MAPS.some(function (m) { return starN(m) < 50 && S().stars.dust >= starCost(m, starN(m)); }) && C.peak() >= 15 || RELICS.some(function (r) { return relLvl(r) < RMAX && S().relics.cores >= relCost(r, relLvl(r)); }); },
     render: function (host) {
-      host.innerHTML = '<div class="seg v4seg">' + [['para', 'Paragon'], ['stars', 'Constellations'], ['relics', 'Relics']].map(function (t) { return '<button data-at="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div><div id="ascBody"></div>';
-      $('#ascBody').innerHTML = tab === 'para' ? paraHtml() : tab === 'stars' ? starHtml() : relHtml(); (tab === 'para' ? paraWire : tab === 'stars' ? starWire : relWire)();
+      host.innerHTML = '<div class="seg v4seg">' + [['para', 'Paragon'], ['stars', 'Constellations'], ['relics', 'Relics'], ['soul', '✧ Soul Shop']].map(function (t) { return '<button data-at="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div><div id="ascBody"></div>';
+      if (tab === 'soul' && C.renderSoulShop) C.renderSoulShop($('#ascBody'), { from: 'ascend' }); // v4.2.0: the Soul Shop is also reachable from Hub → Ascension
+      else { if (tab === 'soul') tab = 'para'; $('#ascBody').innerHTML = tab === 'para' ? paraHtml() : tab === 'stars' ? starHtml() : relHtml(); (tab === 'para' ? paraWire : tab === 'stars' ? starWire : relWire)(); }
       $$('[data-at]').forEach(function (b) { b.onclick = function () { tab = b.dataset.at; C.sfx('click'); C.renderAll(); }; });
     }
   });
 
   // ================================================================ Tempering: +1 to +15 on any gear
   var TMAX = 15;
-  function tCostAt(g, p) { return { gold: Math.round(1200 * (g.rar + 1) * Math.pow(1.55, p) * Math.pow(1.04, S().highest)), dust: 2 + p * 3 }; }
+  function tCostAt(g, p) { var dg = C.temperDisc ? C.temperDisc('gold') : 0, dd = C.temperDisc ? C.temperDisc('dust') : 0; return { gold: Math.round(1200 * (g.rar + 1) * Math.pow(1.55, p) * Math.pow(1.04, S().highest) * (1 - dg)), dust: Math.max(1, Math.round((2 + p * 3) * (1 - dd))) }; } // v4.2.0: Temper Forge + milestones cut costs (max -60%)
   function tCost(g) { return tCostAt(g, g.plus || 0); }
   // v4.1.0: temper several levels at once; plan(n) sums the exact cost of the next n levels, maxPlan() is the most you can afford
   function tPlan(g, n) { var p = g.plus || 0, k = 0, gold = 0, dust = 0; while (k < n && p + k < TMAX) { var c = tCostAt(g, p + k); gold += c.gold; dust += c.dust; k++; } return { k: k, gold: gold, dust: dust }; }
@@ -114,7 +121,7 @@
         '<button class="small' + (ok ? '' : ' ghost') + '" data-tn="' + key + '"' + (ok ? '' : ' disabled') + '>' + (pl.k ? 'Temper +' + pl.k : 'Temper') + '</button></div>';
     }
     var p1 = tPlan(g, 1), p5 = tPlan(g, 5), pm = tMax(g);
-    C.showModal('<h2>Temper gear</h2>' + C.gearCard(g) + bar(p / TMAX * 100) + '<p class="hint tlv">Temper <b>+' + p + '</b> / +' + TMAX + ' · each level adds 8% of the base stats and never fails.</p>' +
+    C.showModal('<h2>Temper gear</h2>' + C.gearCard(g) + bar(p / TMAX * 100) + '<p class="hint tlv">Temper <b>+' + p + '</b> / +' + TMAX + ' · each level adds ' + (C.temperPer ? +(C.temperPer() * 100).toFixed(1) : 8) + '% of the base stats and never fails.</p>' +
       (mx ? '<p>This piece is fully tempered.</p>' : '<div class="tgrid">' + opt3('1', '+1', p1) + opt3('5', '+5', p5) + opt3('max', 'Max', pm) + '</div>') +
       '<p class="hint">You have ' + fmt(s.gold) + ' gold and ' + fmt(s.stars.dust) + ' Stardust.</p><div class="modal-actions"><button id="tNo" class="ghost">' + (opt.back ? '← Back' : 'Close') + '</button></div>', 'temper-modal');
     $('#tNo').onclick = function () { if (opt.back) opt.back(); else { C.closeModal(); C.renderAll(); } };
@@ -143,7 +150,7 @@
   }
   function rwText(r) { var o = []; if (r.shards) o.push(r.shards + ' Mythic Shards'); if (r.gems) o.push(r.gems + ' ◆'); if (r.cores) o.push(r.cores + ' Relic Cores'); if (r.dust) o.push(r.dust + ' Stardust'); if (r.mats) o.push(r.mats + ' each Essence'); if (r.gear) o.push(D.GEAR.rar[r.gear].name + ' gear'); if (r.marks) o.push(r.marks + ' Guild Marks'); if (r.title) o.push('Season title'); return o.join(' + '); }
   function grant(r) {
-    var s = S(); if (r.shards) s.myth.shards += r.shards; if (r.gems) s.gems += r.gems; if (r.cores) s.relics.cores += r.cores; if (r.dust) s.stars.dust += r.dust; if (r.mats) D.ATTR.forEach(function (k) { s.mats[k] += r.mats; }); if (r.gold) s.gold += r.gold; if (r.marks && s.guild) s.guild.marks += r.marks;
+    var s = S(); r = Object.assign({}, r); if (r.shards) r.shards = C.gainShards(r.shards); if (r.gems) s.gems += r.gems; if (r.cores) r.cores = C.gainCores(r.cores); if (r.dust) r.dust = C.gainDust(r.dust); if (r.mats) D.ATTR.forEach(function (k) { s.mats[k] += r.mats; }); if (r.gold) s.gold += r.gold; if (r.marks && s.guild) s.guild.marks += r.marks;
     if (r.gear) C.addGear(C.makeGear(C.pick(['weapon', 'armor', 'charm']), r.gear)); return rwText(r);
   }
   C.v4.grant = grant; C.v4.rwText = rwText;
@@ -203,7 +210,7 @@
   };
   function gEnd(B, n) {
     var g = gx(), s = S(), nb = n > g.best, lines = [M.rw('gems', n + ' boss' + (n === 1 ? '' : 'es') + ' beaten')]; B.over = true; C.phase = 'idle'; if (nb) g.best = n; if (n > (s.stats.gaunt || 0)) s.stats.gaunt = n;
-    var gold = Math.round(70 * n * Math.pow(1.16, gf(n)) * C.goldMult()), dust = n * 4; s.gold += gold; s.stars.dust += dust; lines.push(M.rw('gold', '+' + fmt(gold) + ' ●'), M.rw('', '+' + dust + ' Stardust'));
+    var gold = Math.round(70 * n * Math.pow(1.16, gf(n)) * C.goldMult()), dust = C.gainDust(n * 4); s.gold += gold; lines.push(M.rw('gold', '+' + fmt(gold) + ' ●'), M.rw('', '+' + dust + ' Stardust'));
     GM.forEach(function (m, i) { if (!g.claimed[i] && g.best >= m.n) { g.claimed[i] = 1; lines.push(M.rw('gems', m.n + ' bosses: ' + grant(m.r))); } });
     M.resultModal({ B: B, win: n > 0, banner: nb && n ? 'NEW BEST' : 'RUN OVER', title: 'Boss Gauntlet · ' + n + ' beaten', lines: lines, xp: Math.round(30 * n * Math.pow(1.14, gf(n))), bond: 2, buttons: [{ label: 'Gauntlet ▶', cls: 'big', fn: function () { C.endBattleUI(); M.open('gauntlet'); } }] });
   }
@@ -218,5 +225,5 @@
       $('#gGo').onclick = function () { M.startMode('gaunt', 1); };
     }
   });
-  window.OSAscend = { MAPS: MAPS, RELICS: RELICS, PARA: PARA, paraNeed: paraNeed, starCost: starCost, relCost: relCost, sLvl: sLvl, season: season, grant: grant };
+  window.OSAscend = { setTab: function (t) { tab = t; }, paraAdd: paraAdd, MAPS: MAPS, RELICS: RELICS, PARA: PARA, paraNeed: paraNeed, starCost: starCost, relCost: relCost, sLvl: sLvl, season: season, grant: grant };
 })();

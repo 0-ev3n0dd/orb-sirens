@@ -2,7 +2,7 @@
 
 > **Live Site:** https://0-ev3n0dd.github.io/orb-sirens/  
 > **Repository:** `0-ev3n0dd/orb-sirens` (`main` branch → GitHub Pages)  
-> **Current Version:** `v4.1.1` (Dec 23, 2026)  
+> **Current Version:** `v4.2.0` (Dec 26, 2026)  
 > **Total Commits (through v2.8.0):** 38 commits over 13 days (Dec 9 – Dec 21, 2026)
 
 ---
@@ -178,6 +178,14 @@ Rendering only. Damage, economy and saves are untouched. Still no build step and
 ### `v4.1.1` (Dec 23, 2026): worn gear leaves the bag
 - `Core.bagCount()` (game.js) counts pieces not in `equippedMap()`; `addGear` checks it against `GEAR_CAP`, and the Forge tab badge and bag counter use it. Gear stays in `S.gear` (save shape unchanged); "in the bag" just means not worn.
 - Inventory status filter: `all` / `lock` / `set` show only unworn pieces; `eq` (Equipped (on heroines)) shows only worn ones, with Unequip in place of Salvage and select mode hidden.
+
+### `v4.2.0` (Dec 26, 2026): Ascension milestones, Soul Shop and upgrades expansion
+- **Milestones live in game.js** (`MILESTONES[]` with an `fx` object per milestone, exported as `Core.MILESTONES`). `msAgg(r)` multiplies the multiplier keys (stat gold soul xp ess mode off dust para cores shards guild gear skill tempS) and adds the additive ones (cap sk crit tempG tempD); `MSX(k)` reads it at the current rebirth count. `statMultAt(ts, r)`, `goldMultAt(ts, r)`, `startAfterRebirth(r, s)` and `soulGainMultOf(s)` are shared by live stats and the Rebirth preview in meta.js.
+- **Restart floors** past 25 (R30 → 30, R80 → 35, R200 → 40) need that floor reached once; `S.peakFloor` (new, optional) records the best `highest` ever and is updated on save and Rebirth.
+- **Resource gains** go through `Core.gainDust / gainCores / gainShards / gainMarks` (milestones × Soul Shop × Ascension Prestige × gold upgrades). Soul Exchange rewards are exact and skip the multipliers. Paragon XP from battles is scaled by `Core.paraMult()`; `Core.paraAdd(x)` adds raw XP.
+- **Soul Shop (meta.js):** `SOUL_SHOP` (22 upgrades, `SUP_MAX` in game.js caps them), `EXCHANGE` (Soul sinks), `Core.renderSoulShop(host)` renders into the Rebirth panel and Hub → Ascension (`✧ Soul Shop` tab in ascend.js). Purchases only lower `S.souls`; `S.totalSouls` is never touched.
+- **New math hooks:** temper per-level bonus `temperPer()` (was a fixed 8%), temper cost discount `temperDisc(kind)` (max 60%), `critFlat()`, `bossMult()` (bosses plus raid/wb/gaunt/graid/titan modes), `elemAmpMult()`, `orbAmpMult()`, `dropMult()`/`lootLuck()`, `gearStatMult()`; offline cap gains +1h per Offline Warp level.
+- **upgrades.js:** new gold keys `bossdmg critdmg skillpow goldx soulgold dustgold essgold paragold loot`, new Prestige `ascension` category (`soulPrism dustPrism coreSmith paraTome temperArt shardLure capAsc bossBane`, stored in `S.pup`, `minRb: 10`). Save key is still `orbSirens.save.v2`.
 
 ---
 

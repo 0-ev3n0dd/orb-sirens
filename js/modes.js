@@ -33,7 +33,7 @@
   function giveHero(id) {
     var s = S(); if (!HERO[id]) return '';
     if (!s.roster[id]) { s.roster[id] = C.newEntry(id); var t = C.team(), e = t.indexOf(null); if (e >= 0 && !(C.B && !C.B.over)) t[e] = id; return 'NEW heroine: ' + HERO[id].name + '!'; }
-    if (s.roster[id].aw >= 5 && HERO[id].mythic) { s.myth.shards += 40; return HERO[id].name + ' (max) → +40 Mythic Shards'; }
+    if (s.roster[id].aw >= 5 && HERO[id].mythic) { var msh = C.gainShards(40); return HERO[id].name + ' (max) → +' + msh + ' Mythic Shards'; }
     if (s.roster[id].aw < 5) { s.roster[id].aw++; return HERO[id].name + ' Limit ✦' + s.roster[id].aw; }
     s.gold += 50000; return HERO[id].name + ' (max) → +50k ●';
   }

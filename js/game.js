@@ -8,8 +8,8 @@
   var COLS = 6, ROWS = 5;
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
-  function offCap() { return (12 + (S.upg.offcap || 0)) * 3600; }
-  var VERSION = '4.1.1';
+  function offCap() { return (12 + (S.upg.offcap || 0) + SU('offAmp')) * 3600; }
+  var VERSION = '4.2.0';
   function ST(fn) { var o = window.OSStage; if (o && o[fn]) { try { return o[fn].apply(o, Array.prototype.slice.call(arguments, 1)); } catch (e) { console.warn('stage', fn, e); } } }
   var MAX_REALM = (D.REALMS && D.REALMS.length ? D.REALMS.length * 5 : 30);
   var MODES = {};
@@ -29,8 +29,10 @@
   function fmt(n) {
     n = Math.floor(n);
     if (n < 10000) return String(n);
-    var u = ['K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'], i = -1;
+    var u = ['K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'UDc', 'DDc', 'TDc', 'QaDc', 'QiDc', 'SxDc', 'SpDc', 'OcDc', 'NoDc', 'Vg'], i = -1; // v4.2.0: suffixes up to 1e63, then scientific
+    if (!isFinite(n)) return '∞';
     while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; }
+    if (n >= 1000) return (n * Math.pow(1000, i + 1)).toExponential(2).replace('+', '');
     return n.toFixed(n < 100 ? 1 : 0) + u[i];
   }
   function stars(n) { var s = ''; for (var i = 0; i < n; i++) s += '★'; return s; }
@@ -43,7 +45,7 @@
   function newEntry(id) { return { lvl: 1, xp: 0, aw: 0, stars: HERO[id].rarity, bond: 1, bondXp: 0, mst: 0, eq: {} }; }
   function defaultSave() {
     return {
-      v: 2, gold: 0, gems: 300, souls: 0, totalSouls: 0, sup: {}, rebirths: 0, highest: 0, floor: 1, abyssBest: 0, abyssSel: 1,
+      v: 2, gold: 0, gems: 300, souls: 0, totalSouls: 0, sup: {}, rebirths: 0, peakFloor: 0, highest: 0, floor: 1, abyssBest: 0, abyssSel: 1,
       mats: { fire: 0, water: 0, wood: 0, light: 0, dark: 0 },
       roster: { akane: newEntry('akane'), shizuku: newEntry('shizuku'), midori: newEntry('midori') },
       gear: [], gearSeq: 1, gearAutoSalvage: -1,
@@ -134,7 +136,7 @@
     xbCache = null;
     if (window.__osNoSave) return;
     if (window.OSOffline) { try { OSOffline.snapshot(); } catch (e) { } }
-    S.last = Date.now();
+    S.last = Date.now(); if ((S.highest | 0) > (S.peakFloor | 0)) S.peakFloor = S.highest | 0;
     var j = S.justMigrated; delete S.justMigrated;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { }
     if (j) S.justMigrated = j;
@@ -148,34 +150,108 @@
   function trainCost(l) { return Math.round(25 * Math.pow(1.15, l)); }
   // ================================================================ v2.4.0 Ascension Rebirth overhaul
   // Soul Shop upgrades (S.sup) and Rebirth milestones (S.rebirths). All reads are guarded so a broken save can never stop startup.
-  var SUP_MAX = { limitBreak: 10, upgCap: 5, gearAscend: 10, comboAmp: 10, skillRes: 5, leadAmp: 10, soulHarv: 10, astralMint: 10, chronicle: 10, inherit: 5 };
-  function SU(k) { var v = S && S.sup && typeof S.sup === 'object' ? +S.sup[k] : 0; return v > 0 ? Math.min(Math.floor(v), SUP_MAX[k] || 50) : 0; }
+  // v4.2.0: raised Soul Shop caps, 12 new Soul upgrades and 24 Rebirth milestones (R1-R500). Every milestone effect lives in MILESTONES[].fx and is read through msAgg(r),
+  // so the Rebirth panel preview (meta.js) and live stats use exactly the same math.
+  var SUP_MAX = { limitBreak: 30, upgCap: 20, gearAscend: 30, comboAmp: 30, skillRes: 15, leadAmp: 25, soulHarv: 30, astralMint: 30, chronicle: 30, inherit: 10,
+    paraAmp: 25, temperDisc: 15, bossSlay: 25, elemAmp: 25, critSoul: 20, orbAmp: 20, dustAmp: 30, coreAmp: 25, shardAmp: 20, guildAmp: 20, offAmp: 20, lootAmp: 20 };
+  function supOf(o, k) { var v = o && o.sup && typeof o.sup === 'object' ? +o.sup[k] : 0; return v > 0 ? Math.min(Math.floor(v), SUP_MAX[k] || 50) : 0; }
+  function SU(k) { return supOf(S, k); }
   function RB() { return S ? Math.max(0, S.rebirths | 0) : 0; }
   function lifeSouls() { if (!S) return 0; return Math.max(0, +S.totalSouls || 0, +S.souls || 0); }
-  function msStat() { var r = RB(); return (r >= 1 ? 1.10 : 1) * (r >= 8 ? 1.5 : 1) * (r >= 20 ? 2 : 1); }
-  function msGold() { var r = RB(); return (r >= 2 ? 1.25 : 1) * (r >= 20 ? 2 : 1); }
-  function soulMult() { return (1 + 0.05 * lifeSouls()) * Math.pow(1.12, RB()) * msStat(); }
-  function soulGoldMult() { return (1 + 0.08 * lifeSouls()) * Math.pow(1.20, RB()) * msGold(); }
-  function capBonusOf(o) { var v = o && o.sup && typeof o.sup === 'object' ? +o.sup.limitBreak : 0; v = v > 0 ? Math.min(Math.floor(v), 10) : 0; return 10 * v + ((o && (o.rebirths | 0) >= 20) ? 25 : 0); }
-  function capBonus() { return 10 * SU('limitBreak') + (RB() >= 20 ? 25 : 0); }
+  // fx keys: multipliers (stat gold soul xp ess mode off dust para cores shards guild gear skill tempS) and additive (cap sk crit tempG tempD), floor = restart floor
+  var MILESTONES = [
+    { r: 1, name: 'Awakened', desc: 'Start each Rebirth at Realm Floor 10 · +10% ATK/HP/RCV', fx: { floor: 10, stat: 1.10 } },
+    { r: 2, name: 'Momentum', desc: 'Start each Rebirth at Realm Floor 15 · +25% Gold & XP', fx: { floor: 15, gold: 1.25, xp: 1.25 } },
+    { r: 3, name: 'Abyss Walker', desc: 'Realm Quick-Skip: start at Floor 25 with all 5 Realms cleared & Abyss unlocked', fx: { floor: 25 } },
+    { r: 5, name: 'Sovereign', desc: '+15% Soul gain · +2 starting skill charge · +10% all mode rewards', fx: { soul: 1.15, sk: 2, mode: 1.10 } },
+    { r: 8, name: 'Transcendent', desc: '×1.5 ATK/HP/RCV · +25% Essence & Bond gain', fx: { stat: 1.5, ess: 1.25 } },
+    { r: 12, name: 'Eternal', desc: '×1.5 Soul gain · +50% Offline earnings', fx: { soul: 1.5, off: 1.5 } },
+    { r: 20, name: 'Celestial', desc: '×2 ATK/HP/RCV & Gold · +25 heroine level cap', fx: { stat: 2, gold: 2, cap: 25 } },
+    { r: 30, name: 'Astral Sovereign', desc: 'Start each Rebirth at Floor 30 (once you have reached it) · +30% Stardust & Paragon XP', fx: { floor: 30, dust: 1.3, para: 1.3 } },
+    { r: 40, name: 'Relic Forger', desc: '×2.5 ATK/HP/RCV · +25% Relic Core gain · -10% Temper Stardust cost', fx: { stat: 2.5, cores: 1.25, tempD: 10 } },
+    { r: 50, name: 'Voidbreaker', desc: '×2 Soul gain · +30 heroine level cap · +15% Mythic Shard gain', fx: { soul: 2, cap: 30, shards: 1.15 } },
+    { r: 65, name: 'Starweaver', desc: '×3 Gold · +50% Stardust & Essence · +10% Crit chance', fx: { gold: 3, dust: 1.5, ess: 1.5, crit: 10 } },
+    { r: 80, name: 'Eclipse Warden', desc: 'Start each Rebirth at Floor 35 (once reached) · ×3 ATK/HP/RCV · +25% Guild Marks & Mode rewards', fx: { floor: 35, stat: 3, guild: 1.25, mode: 1.25 } },
+    { r: 100, name: 'Centurion Ascendant', desc: '×2.5 Soul gain · +50 heroine level cap · ×2 Offline earnings · -15% Temper Gold & Stardust cost', fx: { soul: 2.5, cap: 50, off: 2, tempG: 15, tempD: 15 } },
+    { r: 125, name: 'Mythic Resonator', desc: '×4 ATK/HP/RCV · +35% Relic Cores & Mythic Shards · +20% Gear stats', fx: { stat: 4, cores: 1.35, shards: 1.35, gear: 1.2 } },
+    { r: 150, name: 'Chrono Monarch', desc: '×4 Gold · ×2 Paragon XP · +3 starting skill charge · +50% Skill power', fx: { gold: 4, para: 2, sk: 3, skill: 1.5 } },
+    { r: 175, name: 'Abyssal Sovereign', desc: '×5 ATK/HP/RCV · +60 heroine level cap · +100% Stardust gain', fx: { stat: 5, cap: 60, dust: 2 } },
+    { r: 200, name: 'Bicentennial Deity', desc: 'Start each Rebirth at Floor 40 (once reached) · ×3 Soul gain · ×2 all mode rewards · -15% Temper cost', fx: { floor: 40, soul: 3, mode: 2, tempG: 15, tempD: 15 } },
+    { r: 230, name: 'Starlight Paragon', desc: '×6 ATK/HP/RCV & Gold · +50% Mythic Shards & Relic Cores · +75 heroine level cap', fx: { stat: 6, gold: 6, shards: 1.5, cores: 1.5, cap: 75 } },
+    { r: 260, name: 'Astral Overlord', desc: '×3 Soul gain · ×2.5 Paragon XP · +50% Gear & Temper stats · +15% Crit chance', fx: { soul: 3, para: 2.5, gear: 1.5, tempS: 1.5, crit: 15 } },
+    { r: 300, name: 'Grand Architect', desc: '×8 ATK/HP/RCV · +100 heroine level cap · ×3 Stardust & Offline earnings', fx: { stat: 8, cap: 100, dust: 3, off: 3 } },
+    { r: 350, name: 'Eternal Empress', desc: '×4 Soul gain · ×8 Gold · +100% Mythic Shards & Relic Cores', fx: { soul: 4, gold: 8, shards: 2, cores: 2 } },
+    { r: 400, name: 'Cosmic Singularity', desc: '×10 ATK/HP/RCV · +125 heroine level cap · ×3 Paragon XP & Mode rewards', fx: { stat: 10, cap: 125, para: 3, mode: 3 } },
+    { r: 450, name: 'Mythic Transcendence', desc: '×5 Soul gain · ×10 Gold · +100% Gear & Skill power', fx: { soul: 5, gold: 10, gear: 2, skill: 2 } },
+    { r: 500, name: 'Omega Siren', desc: '×15 ATK/HP/RCV & Gold · ×5 Soul gain · +200 heroine level cap · ×4 Stardust, Relic Cores & Paragon XP', fx: { stat: 15, gold: 15, soul: 5, cap: 200, dust: 4, cores: 4, para: 4 } }
+  ];
+  var MS_MUL = ['stat', 'gold', 'soul', 'xp', 'ess', 'mode', 'off', 'dust', 'para', 'cores', 'shards', 'guild', 'gear', 'skill', 'tempS'], MS_ADD = ['cap', 'sk', 'crit', 'tempG', 'tempD'], msCache = {};
+  function msAgg(r) {
+    r = Math.max(0, r | 0); if (msCache[r]) return msCache[r];
+    var o = { floors: [], n: 0 }; MS_MUL.forEach(function (k) { o[k] = 1; }); MS_ADD.forEach(function (k) { o[k] = 0; });
+    MILESTONES.forEach(function (m) { if (r < m.r) return; o.n++; var f = m.fx; MS_MUL.forEach(function (k) { if (f[k]) o[k] *= f[k]; }); MS_ADD.forEach(function (k) { if (f[k]) o[k] += f[k]; }); if (f.floor) o.floors.push(f.floor); });
+    return (msCache[r] = o);
+  }
+  function MSX(k) { return msAgg(RB())[k]; }
+  function peakFloorOf(o) { return o ? Math.max(o.peakFloor | 0, o.highest | 0) : 0; }
+  // where a Rebirth restarts (r = rebirth count AFTER the rebirth). Floors past 25 need that floor reached at least once (peakFloor)
+  function startAfterRebirth(r, o) {
+    var pk = peakFloorOf(o || S), best = 0;
+    msAgg(r).floors.forEach(function (f) { if (f <= 25 || pk >= f - 1) best = Math.max(best, f); });
+    if (best >= 26) return { highest: best - 1, floor: best };
+    if (best >= 25) return { highest: 25, floor: 25 };
+    if (best >= 15) return { highest: 14, floor: 15 };
+    if (best >= 10) return { highest: 9, floor: 10 };
+    return { highest: 0, floor: 1 };
+  }
+  function msStat() { return MSX('stat'); }
+  function msGold() { return MSX('gold'); }
+  function statMultAt(ts, r) { return (1 + 0.05 * ts) * Math.pow(1.12, r) * msAgg(r).stat; }
+  function goldMultAt(ts, r) { return (1 + 0.08 * ts) * Math.pow(1.20, r) * msAgg(r).gold; }
+  function soulMult() { return statMultAt(lifeSouls(), RB()); }
+  function soulGoldMult() { return goldMultAt(lifeSouls(), RB()); }
+  function pupOf(o, k) { return (o && o.pup && +o.pup[k]) || 0; }
+  function upgOf(o, k) { return (o && o.upg && +o.upg[k]) || 0; }
+  function capBonusOf(o) { return 10 * supOf(o, 'limitBreak') + msAgg(o ? o.rebirths : 0).cap + 5 * pupOf(o, 'capAsc'); }
+  function capBonus() { return capBonusOf(S); }
   function upgCapMult() { return 1 + 0.2 * SU('upgCap'); }
-  function soulGainMult() { var r = RB(); return Math.pow(1.18, SU('soulHarv')) * (r >= 5 ? 1.15 : 1) * (r >= 12 ? 1.5 : 1); }
+  function soulGainMultOf(o) { return Math.pow(1.18, supOf(o, 'soulHarv')) * msAgg(o ? o.rebirths : 0).soul * (1 + 0.1 * pupOf(o, 'soulPrism')) * (1 + 0.03 * upgOf(o, 'soulgold')); }
+  function soulGainMult() { return soulGainMultOf(S); }
   function soulsGainFor(s) {
     s = s || S; if (!s || (s.highest | 0) < 25) return 0;
     var base = (s.highest | 0) / 5 + Math.pow(Math.max(0, s.abyssBest | 0), 1.35) * 0.45;
-    var r = s.rebirths | 0, sv = s.sup && typeof s.sup === 'object' ? +s.sup.soulHarv : 0; sv = sv > 0 ? Math.min(Math.floor(sv), 10) : 0;
-    return Math.max(1, Math.floor(base * Math.pow(1.18, sv) * (r >= 5 ? 1.15 : 1) * (r >= 12 ? 1.5 : 1)));
+    return Math.max(1, Math.floor(base * soulGainMultOf(s)));
   }
-  function xpGainMult() { return (1 + XB('xp') / 100) * (1 + 0.15 * SU('astralMint')) * (RB() >= 2 ? 1.25 : 1); }
-  function essMult() { return (1 + XB('ess') / 100) * (1 + 0.15 * SU('astralMint')) * (RB() >= 8 ? 1.25 : 1); }
+  // v4.2.0 endgame multipliers (Soul Shop × milestones × Prestige × gold upgrades)
+  function paraMult() { return MSX('para') * (1 + 0.15 * SU('paraAmp')) * (1 + 0.12 * PU('paraTome')) * (1 + 0.03 * U('paragold')); }
+  function dustMult() { return MSX('dust') * (1 + 0.2 * SU('dustAmp')) * (1 + 0.15 * PU('dustPrism')) * (1 + 0.03 * U('dustgold')); }
+  function coreMult() { return MSX('cores') * (1 + 0.15 * SU('coreAmp')) * (1 + 0.12 * PU('coreSmith')); }
+  function shardMult() { return MSX('shards') * (1 + 0.12 * SU('shardAmp')) * (1 + 0.1 * PU('shardLure')); }
+  function marksMult() { return MSX('guild') * (1 + 0.15 * SU('guildAmp')); }
+  function guildXpMult() { return 1 + 0.15 * SU('guildAmp'); }
+  function gainDust(n) { n = Math.max(0, Math.round(n * dustMult())); S.stars.dust += n; return n; }
+  function gainCores(n) { n = Math.max(0, Math.round(n * coreMult())); S.relics.cores += n; return n; }
+  function gainShards(n) { n = Math.max(0, Math.round(n * shardMult())); S.myth.shards += n; return n; }
+  function gainMarks(n) { n = Math.max(0, Math.round(n * marksMult())); if (S.guild) S.guild.marks += n; return n; }
+  function gearStatMult() { return MSX('gear'); }
+  function temperPer() { return 0.08 * MSX('tempS') * (1 + 0.05 * SU('temperDisc')) * (1 + 0.04 * PU('temperArt')); }
+  function temperDisc(kind) { return Math.min(0.6, ((kind === 'gold' ? MSX('tempG') : MSX('tempD')) + 4 * SU('temperDisc')) / 100); }
+  function critFlat() { return MSX('crit') + 2 * SU('critSoul'); }
+  function bossMult() { return (1 + 0.18 * SU('bossSlay')) * (1 + 0.1 * PU('bossBane')) * (1 + 0.04 * U('bossdmg')); }
+  function elemAmpMult() { return 1 + 0.12 * SU('elemAmp'); }
+  function orbAmpMult() { return 1 + 0.10 * SU('orbAmp'); }
+  function dropMult() { return (1 + 0.15 * SU('lootAmp')) * (1 + 0.02 * U('loot')); }
+  function lootLuck() { return 0.05 * SU('lootAmp'); }
+  function xpGainMult() { return (1 + XB('xp') / 100) * (1 + 0.15 * SU('astralMint')) * MSX('xp'); }
+  function essMult() { return (1 + XB('ess') / 100) * (1 + 0.15 * SU('astralMint')) * MSX('ess') * (1 + 0.04 * U('essgold')); }
   function bondMult() { return essMult(); }
-  function chronMult() { return (1 + 0.2 * SU('chronicle')) * (RB() >= 5 ? 1.10 : 1); }
-  function offlineAscMult() { return RB() >= 12 ? 1.5 : 1; }
+  function chronMult() { return (1 + 0.2 * SU('chronicle')) * MSX('mode'); }
+  function offlineAscMult() { return MSX('off') * (1 + 0.25 * SU('offAmp')); }
   function comboAmpMult() { return Math.pow(1.10, SU('comboAmp')); }
   function comboX() { return comboAmpMult() * (1 + XB('combo') / 100); }
-  function critX() { return 1.5 * comboAmpMult() * (1 + XB('critd') / 100); }
-  function skillPowMult() { return (1 + 0.15 * SU('skillRes')) * (1 + XB('skill') / 100); }
-  function skillStartBonus() { return SU('skillRes') + (RB() >= 5 ? 2 : 0); }
+  function critX() { return 1.5 * comboAmpMult() * (1 + XB('critd') / 100) * (1 + 0.15 * SU('critSoul')) * (1 + 0.05 * U('critdmg')); }
+  function skillPowMult() { return (1 + 0.15 * SU('skillRes')) * (1 + XB('skill') / 100) * MSX('skill') * (1 + 0.05 * U('skillpow')); }
+  function skillStartBonus() { return SU('skillRes') + MSX('sk'); }
   function leadAmpMult() { return 1 + 0.08 * SU('leadAmp') + XB('lead') / 100; }
   function gearAscMult() { return 1 + 0.12 * SU('gearAscend'); }
   function U(k) { return (S && S.upg && S.upg[k]) || 0; }
@@ -185,7 +261,7 @@
     var u = kind === 'ev' ? 0.04 * U('evcur') : kind === 'raid' ? 0.04 * U('raidsig') : kind === 'wb' ? 0.04 * U('wbmed') : kind === 'tower' ? 0.05 * U('towerrw') : 0;
     return (1 + u) * (1 + 0.1 * PU('archive')) * chronMult() * (1 + XB('mode') / 100);
   }
-  function goldMult() { return (1 + 0.25 * S.upg.gold) * soulGoldMult() * (1 + 0.5 * PU('hearth')) * (1 + XB('gold') / 100); }
+  function goldMult() { return (1 + 0.25 * S.upg.gold) * soulGoldMult() * (1 + 0.5 * PU('hearth')) * (1 + XB('gold') / 100) * Math.pow(1.1, U('goldx')); }
   function idleRate() { return (0.3 + S.highest * 0.4 + S.abyssBest * 0.6) * (1 + 0.5 * S.upg.idle) * (1 + XB('idle') / 100) * goldMult(); }
   function bondNeed(r) { return 3 + r * 2; }
   function gearById(gid) { for (var i = 0; i < S.gear.length; i++) if (S.gear[i].id === gid) return S.gear[i]; return null; }
@@ -195,7 +271,7 @@
     var b = { atk: 0, hp: 0, rcv: 0, crit: 0 };
     if (!e.eq) return b;
     var sets = {};
-    for (var s in e.eq) { var g = gearById(e.eq[s]); if (!g) continue; var gm = 1 + 0.08 * (g.plus || 0); b[g.stat] += g.main * gm; if (g.sub) b[g.sub.k] += g.sub.v * gm; b.crit += g.crit || 0; if (g.set) sets[g.set] = (sets[g.set] || 0) + 1; }
+    for (var s in e.eq) { var g = gearById(e.eq[s]); if (!g) continue; var gm = (1 + temperPer() * (g.plus || 0)) * gearStatMult(); b[g.stat] += g.main * gm; if (g.sub) b[g.sub.k] += g.sub.v * gm; b.crit += g.crit || 0; if (g.set) sets[g.set] = (sets[g.set] || 0) + 1; }
     if (D.SETS) for (var k in sets) { var sd = D.SETS[k]; if (sd) sd.bonus.forEach(function (bn) { if (sets[k] >= bn.n) for (var st in bn.s) b[st] += bn.s[st]; }); }
     return b;
   }
@@ -216,7 +292,7 @@
       hp: Math.round(d.hp * m * (1 + g.hp / 100) * (1 + 0.1 * S.upg.hp) * (1 + XB('hp') / 100)),
       atk: Math.round(d.atk * m * (1 + g.atk / 100) * (1 + 0.05 * U('atk')) * (1 + XB('atk') / 100)),
       rcv: Math.round(d.rcv * m * (1 + g.rcv / 100) * (1 + 0.08 * U('rcv')) * (1 + XB('rcv') / 100)),
-      crit: 0.08 + g.crit / 100 + 0.01 * U('crit') + XB('crit') / 100
+      crit: 0.08 + g.crit / 100 + 0.01 * U('crit') + XB('crit') / 100 + critFlat() / 100
     };
   }
   function heroStats(id) { return statsFor(id, S.roster[id]); }
@@ -1074,7 +1150,7 @@
     // heal
     var heals = combos.filter(function (c) { return c.t === 'heal'; });
     var rcvT = B.team.reduce(function (s, h) { return s + (h ? h.rcv : 0); }, 0), amt = 0;
-    heals.forEach(function (c) { amt += rcvT * (1 + 0.25 * (c.n - 3)); });
+    heals.forEach(function (c) { amt += rcvT * (1 + 0.25 * (c.n - 3)); }); amt *= orbAmpMult();
     amt *= cm;
     amt *= 1 + Math.min(FXK.enhCap, enhPer() * (TF.enh.heal || 0));
     if (TF.hb) amt += B.max * FXK.hbPer * Math.min(FXK.hbMax, TF.hb);
@@ -1110,7 +1186,7 @@
       var c7 = n >= 7 ? Math.pow(2, h.c7) : 1;
       var pierce = !!has.tshape, vdp = !!has.box3x3, mass = has.line5 || has.line6 || has.blob, two = has.line4;
       var targets = mass ? aliveEnemies() : two ? [t].concat(aliveEnemies().filter(function (e) { return e !== t; }).slice(0, 1)) : [t];
-      var raw = h.atk * hw * base * Math.pow(2.5, crossN) * cm * leadM * rowM * c7 * chM * enhX;
+      var raw = h.atk * hw * base * Math.pow(2.5, crossN) * cm * leadM * rowM * c7 * chM * enhX * orbAmpMult();
       if (PM && PM.heroMult) { var hmul = PM.heroMult(h, nRaw, combos, B); if (!hmul) continue; raw *= hmul; }
       var slot = document.querySelector('#teamRow .tslot[data-i="' + i + '"]');
       if (slot) { slot.classList.remove('atk'); void slot.offsetWidth; slot.classList.add('atk'); }
@@ -1122,7 +1198,7 @@
         var tt = targets[ti]; if (tt.hp <= 0) continue;
         var em = elemMult(ael, tt.el); if (pierce && em < 1) em = 1;
         var crit = Math.random() < h.crit + (pierce ? 0.25 : 0);
-        var dmg = raw * em * (crit ? critX() : 1) * (tt.boss ? 1 + XB('boss') / 100 : 1);
+        var dmg = raw * em * (em > 1 ? elemAmpMult() : 1) * (h.el2 ? elemAmpMult() : 1) * (crit ? critX() : 1) * (tt.boss ? 1 + XB('boss') / 100 : 1) * (tt.boss || /^(raid|wb|gaunt|graid|titan)$/.test(B.mode) ? bossMult() : 1);
         var kind = crit ? 'crit' : em > 1 ? 'weak' : em < 1 ? 'resist' : '';
         if (vdp && ((tt.shieldT > 0 && nSh < tt.shield) || tt.barrierT > 0)) kind = 'void';
         else if (tt.shieldT > 0 && nSh < tt.shield) { dmg = 0; kind = 'shield'; sfx('shield'); }
@@ -1265,7 +1341,7 @@
 
   // ================================================================ rewards
   function rollRarity(luck) {
-    var R = D.GEAR.rar, tot = 0, lk = (luck || 0) + 0.3 * SU('gearAscend'), ws = R.map(function (r, i) { var w = r.w * (1 + i * lk); tot += w; return w; });
+    var R = D.GEAR.rar, tot = 0, lk = (luck || 0) + 0.3 * SU('gearAscend') + lootLuck(), ws = R.map(function (r, i) { var w = r.w * (1 + i * lk); tot += w; return w; });
     var x = Math.random() * tot;
     for (var i = 0; i < ws.length; i++) { x -= ws[i]; if (x <= 0) return i; }
     return 0;
@@ -1291,7 +1367,7 @@
   }
   // v4.1.0: 250-piece bag, optional auto-salvage of low drops, and a full bag trades its weakest spare piece for a rarer drop
   var GEAR_CAP = 250, autoLog = { n: 0, gold: 0, ess: 0, rep: 0 }, autoSess = { n: 0, gold: 0, ess: 0 }, autoT = null;
-  function gearEff(g) { var m = 1 + 0.08 * (g.plus || 0); return { main: g.main * m, sub: g.sub ? g.sub.v * m : 0, crit: g.crit || 0 }; }
+  function gearEff(g) { var m = 1 + temperPer() * (g.plus || 0); return { main: g.main * m, sub: g.sub ? g.sub.v * m : 0, crit: g.crit || 0 }; }
   function gearPower(g) { var e = gearEff(g); return e.main + 0.6 * e.sub + 2 * e.crit + (g.set ? 10 : 0); }
   function equippedMap() { var m = {}; for (var id in S.roster) { var eq = S.roster[id].eq; for (var k in eq) m[eq[k]] = id; } return m; }
   // v4.1.1: only pieces in the bag (not worn by a heroine) count toward the cap
@@ -1410,7 +1486,7 @@
     if (gems) lines.push('<span class="rw gems">+' + gems + ' ◆ first clear</span>');
     // gear drop
     var gearHtml = '';
-    if (B.bossKills || Math.random() < (mode === 'vault' ? 0.7 : 0.35)) {
+    if (B.bossKills || Math.random() < Math.min(1, (mode === 'vault' ? 0.7 : 0.35) * dropMult())) {
       var sanctumDrop = ((mode === 'realm' && B.floor >= 26) || (mode === 'abyss' && B.floor >= 30)) && (B.bossKills ? Math.random() < 0.7 : Math.random() < 0.22);
       var g = sanctumDrop ? makeSanctumGear() : makeGear(pick(['weapon', 'armor', 'charm']), rollRarity(B.bossKills ? 1.2 : 0.2 + Math.min(1, f / 40)));
       var res = addGear(g), R = D.GEAR.rar[g.rar];
@@ -1910,7 +1986,8 @@
     view: function (name, fn, tick) { VIEWS[name] = fn; if (tick) fn.tick = tick; }, get currentView() { return currentView; },
     team: team, heroStats: heroStats, statsFor: statsFor, power: power, capOf: capOf, xpNeed: xpNeed, trainCost: trainCost, leadOf: leadOf, leadDesc: leadDesc, awList: awList,
     bondNeed: bondNeed, bondLine: bondLine, gainBond: gainBond, gearById: gearById, makeGear: makeGear, makeSanctumGear: makeSanctumGear, MAX_REALM: MAX_REALM, rollRarity: rollRarity, addGear: addGear, salvageValue: salvageValue, salvageEss: salvageEss, gearEff: gearEff, gearPower: gearPower, equippedMap: equippedMap, bagCount: bagCount, GEAR_CAP: GEAR_CAP, get autoSalvaged() { return autoSess; },
-    goldMult: goldMult, idleRate: idleRate, SU: SU, SUP_MAX: SUP_MAX, soulsGainFor: soulsGainFor, soulMult: soulMult, soulGoldMult: soulGoldMult, soulGainMult: soulGainMult, lifeSouls: lifeSouls, essMult: essMult, xpGainMult: xpGainMult, chronMult: chronMult, upgCapMult: upgCapMult, capBonus: capBonus, offlineAscMult: offlineAscMult, newEntry: newEntry, track: track, claimable: claimable, achValue: achValue, ensureQuests: ensureQuests, updateBadges: updateBadges, checkAch: checkAch,
+    goldMult: goldMult, idleRate: idleRate, SU: SU, SUP_MAX: SUP_MAX, soulsGainFor: soulsGainFor, soulMult: soulMult, soulGoldMult: soulGoldMult, soulGainMult: soulGainMult, lifeSouls: lifeSouls, essMult: essMult, xpGainMult: xpGainMult, chronMult: chronMult, upgCapMult: upgCapMult, capBonus: capBonus, offlineAscMult: offlineAscMult, MILESTONES: MILESTONES, msAgg: msAgg, MSX: MSX, startAfterRebirth: startAfterRebirth, statMultAt: statMultAt, goldMultAt: goldMultAt, peakFloorOf: peakFloorOf, soulGainMultOf: soulGainMultOf, capBonusOf: capBonusOf,
+    paraMult: paraMult, dustMult: dustMult, coreMult: coreMult, shardMult: shardMult, marksMult: marksMult, guildXpMult: guildXpMult, gainDust: gainDust, gainCores: gainCores, gainShards: gainShards, gainMarks: gainMarks, gearStatMult: gearStatMult, temperPer: temperPer, temperDisc: temperDisc, critFlat: critFlat, bossMult: bossMult, elemAmpMult: elemAmpMult, orbAmpMult: orbAmpMult, dropMult: dropMult, lootLuck: lootLuck, skillPowMult: skillPowMult, skillStartBonus: skillStartBonus, critX: critX, newEntry: newEntry, track: track, claimable: claimable, achValue: achValue, ensureQuests: ensureQuests, updateBadges: updateBadges, checkAch: checkAch,
     startBattle: startBattle, endBattleUI: endBattleUI, helpers: helpers, defaultSave: defaultSave, fixSave: fixSave, migrateV1: migrateV1, SAVE_KEY: SAVE_KEY, OLD_KEY: OLD_KEY, VERSION: VERSION,
     heroModal: null, hooks: [], viewHooks: [], U: U, PU: PU, gemMult: gemMult, modeMult: modeMult, offCap: offCap, helperNow: function () { return curHelper(); }, MODES: MODES,
     hurtTeam: hurtTeam, placeOrbs: placeOrbs, aliveEnemies: aliveEnemies, enemyEl: enemyEl, renderEnemies: renderEnemies, renderHp: renderHp, renderBattle: renderBattle, renderTeamRow: renderTeamRow,

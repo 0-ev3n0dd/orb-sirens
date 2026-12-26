@@ -114,7 +114,7 @@
   // ---------------------------------------------------------------- rewards
   function addMat(rw, el, n) { if (C.essMult) n = Math.round(n * C.essMult()); if (n > 0) { S().mats[el] += n; rw.mats[el] = (rw.mats[el] || 0) + n; } }
   function gearDrop(rw, chance, luck) {
-    if (Math.random() >= chance) return;
+    if (Math.random() >= Math.min(1, chance * (C.dropMult ? C.dropMult() : 1))) return; // v4.2.0 Loot Luck
     var g = C.makeGear(['weapon', 'armor', 'charm'][Math.floor(Math.random() * 3)], C.rollRarity(luck));
     var res = C.addGear(g);
     rw.gear++; if (res.salvaged) { rw.gold += res.salvaged; rw.salvaged++; }

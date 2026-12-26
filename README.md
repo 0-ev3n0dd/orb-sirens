@@ -1,10 +1,17 @@
-# Orb Sirens ♡ (v4.1.1)
+# Orb Sirens ♡ (v4.2.0)
 
 A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It is pure static HTML/CSS/JS with no build step and no installs, so it runs on GitHub Pages in any modern browser, desktop or phone.
 
 **Play:** https://0-ev3n0dd.github.io/orb-sirens/
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
+
+## v4.2.0: Ascension milestones, upgrades and Soul Shop expansion
+- **24 Rebirth milestones (R1 → R500).** The original seven are unchanged; 17 new ones (R30 Astral Sovereign … R500 Omega Siren) add stat, gold and Soul multipliers, more level cap, Stardust / Relic Core / Mythic Shard / Paragon XP / Essence / Guild Mark / mode / offline boosts, crit, gear and temper power, cheaper tempering and later restart floors (30 / 35 / 40 once you have reached them). The Milestones panel has All / Unlocked / Upcoming filters and a progress bar to the next one. The Rebirth preview uses the same `C.statMultAt` / `C.goldMultAt` helpers as live stats.
+- **Soul Shop overhaul.** 22 permanent upgrades in four categories (⬆ Cap Breaks, ⚔ Combat, ✦ v4 Endgame, ◆ Economy & Modes) with higher caps (Limit Break 30, Soul Harvest 30, Inheritance Vault 10 = 100% gold-upgrade retention, …), gentler cost growth, 12 new upgrades (Paragon Ascension, Temper Forge, Boss Annihilator, Elemental Convergence, Critical Surge, Orb Cascade, Stardust Harvester, Relic Core Magnet, Mythic Shard Conduit, Guild Crest Amplifier, Offline Warp, Loot Luck) and a ×1 / ×5 / Max buy selector with the exact Soul total.
+- **✧ Soul Exchange.** Repeatable Soul sinks: Mythic Shards, Stardust, Relic Cores, Gems, Prismatic Essence, a Mythic Set Gear Chest and a Paragon XP Tome. Spending Souls never lowers Lifetime Souls.
+- **Soul Shop in Hub → Ascension** as a fourth tab, alongside Paragon, Constellations and Relics.
+- **More upgrades:** 9 new deep-endgame gold upgrades (Giant Slayer Drills, Precision Sparring, Spell Tuning, Golden Age, Soul Lantern, Stardust Sifter, Essence Refinery, Scholar’s Lamp, Treasure Maps), higher caps on Tip Jar, Maid Café, Spa Day and Whetstone, and a new **✦ Ascension** Prestige wave (unlocks at Rebirth 10) for Souls, Stardust, Relic Cores, Paragon XP, Tempering, Mythic Shards, level cap and boss damage.
 
 ## v4.1.1: Worn gear leaves the bag
 - Gear a heroine is wearing no longer shows in the Inventory and no longer counts toward the 250-piece bag. Equipping frees a bag slot; unequipping puts the piece back (always allowed, even with a full bag).
