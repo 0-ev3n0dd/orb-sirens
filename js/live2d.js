@@ -26,7 +26,7 @@ window.OSLive2D = (function () {
     if (hero && hero.art) {
       var src = hero.art;
       if (window.OS_ART && window.OS_ART.bust) return window.OS_ART.bust(src);
-      if (!/^(data:|blob:)/.test(src) && !/[?&]v=/.test(src)) src += (src.indexOf('?') >= 0 ? '&' : '?') + 'v=' + ((window.OSCore && window.OSCore.VERSION) || '4.3.0');
+      if (!/^(data:|blob:)/.test(src) && !/[?&]v=/.test(src)) src += (src.indexOf('?') >= 0 ? '&' : '?') + 'v=' + ((window.OSCore && window.OSCore.VERSION) || '4.4.0');
       return src;
     }
     if (window.OS_ART && hero) {
@@ -40,7 +40,7 @@ window.OSLive2D = (function () {
   function heroBgSrc(hero) {
     if (!hero || !hero.art || !hero.id) return '';
     if (window.OS_ART && window.OS_ART.heroBgSrc) return window.OS_ART.heroBgSrc(hero);
-    return 'assets/hero-bg/' + hero.id + '.jpg?v=' + ((window.OSCore && window.OSCore.VERSION) || '4.3.0');
+    return 'assets/hero-bg/' + hero.id + '.jpg?v=' + ((window.OSCore && window.OSCore.VERSION) || '4.4.0');
   }
 
   function loadImage(src) {
@@ -285,7 +285,7 @@ window.OSLive2D = (function () {
       return { destroy: function () {}, triggerTap: function () {}, setMode: function () {}, setReveal: function () {}, setFlash: function () {}, setGlint: function () {}, backend: 'none' };
     }
     // v3.1: jointed scene renderer; the sheet-deformer below remains as the fallback for browsers without WebGL2
-    if (window.OSScene && window.OSScene.ok && window.OSRig.DATA[hero.id]) {
+    if (window.OSScene && window.OSScene.ok && window.OSRig.DATA[hero.rig || hero.id]) {
       try {
         container.innerHTML = ''; container.classList.add('l2d-layered', 'l2d-fullbody'); if (container.parentElement && container.parentElement.classList.contains('sr-stage-wrap')) container.parentElement.classList.add('l2d-fullbody');
         return window.OSScene.mount(opts.box || container, { figs: [{ hero: hero }], mode: opts.mode === 'ultimate' ? 'ultimate' : opts.mode === 'summon' ? 'summon' : 'idle', reveal: opts.reveal, stars: opts.stars, interactive: opts.interactive, frame: opts.frame, full: opts.full, fast: opts.fast });

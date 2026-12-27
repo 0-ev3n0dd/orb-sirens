@@ -9,13 +9,45 @@
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
   function offCap() { return (12 + (S.upg.offcap || 0) + SU('offAmp') + U('offhrs') + PU('aOff2')) * 3600; } // v4.3.0: + Overtime Contracts + Offline Horizon
-  var VERSION = '4.3.0';
+  var VERSION = '4.4.0';
   function ST(fn) { var o = window.OSStage; if (o && o[fn]) { try { return o[fn].apply(o, Array.prototype.slice.call(arguments, 1)); } catch (e) { console.warn('stage', fn, e); } } }
   var MAX_REALM = (D.REALMS && D.REALMS.length ? D.REALMS.length * 5 : 30);
   var MODES = {};
   function MM() { return B && MODES[B.mode]; }
   var clouds = {};
   var HERO = {}; D.HEROES.forEach(function (h) { HERO[h.id] = h; });
+  // ---- v4.4.0 Mythic Awakening: an original heroine with roster.mythic becomes a dual-element Mythic in place (js/mythic-evo.js)
+  var MEVO = window.OS_MYTHIC_EVO || {}, hvCache = {};
+  var MYTHIC_COST = { gold: 2500000, mats: 200, mats2: 150, shards: 50 }; // between 5->6 (250k / 150) and 6->7 (4M / 260 + 260 / 80 Shards)
+  function artReady(id) { var m = MEVO[id]; return !!(m && m.art && window.OSRig && window.OSRig.DATA && window.OSRig.DATA[m.art]); }
+  function isAwake(id, e) { var d = HERO[id]; return !!(d && !d.mythic && MEVO[id] && e && e.mythic); }
+  function isMythic(id, e) { var d = HERO[id]; return !!(d && (d.mythic || isAwake(id, e))); }
+  function heroEl2(id, e) { var d = HERO[id]; return d ? (d.el2 || (isAwake(id, e) ? MEVO[id].el2 : null)) : null; }
+  function heroArtId(id, e) { return isAwake(id, e) && e.artMode !== 'classic' && artReady(id) ? MEVO[id].art : id; }
+  // effective definition: the static one, or a cached Mythic view (el2, Mythic title, enhanced art + rig key) for an awakened heroine
+  function hv(id, e) {
+    var d = HERO[id]; if (!d) return d;
+    if (e === undefined) e = S && S.roster ? S.roster[id] : null;
+    if (!isAwake(id, e)) return d;
+    var m = MEVO[id], art = heroArtId(id, e), key = id + ':' + art;
+    return hvCache[key] || (hvCache[key] = Object.assign({}, d, { el2: m.el2, mythic: true, awakened: true, baseTitle: d.title, title: m.title, art: art !== id ? 'assets/heroes/' + art + '.webp' : d.art, rig: art }));
+  }
+  // every other module reads Core.HERO[id]; for the player's own awakened heroines that is her Mythic view
+  var HV = typeof Proxy === 'function' ? new Proxy(HERO, { get: function (t, k) { var d = t[k]; return d && typeof k === 'string' && S && S.roster && S.roster[k] && S.roster[k].mythic ? hv(k, S.roster[k]) : d; } }) : HERO;
+  function awakenCheck(id) {
+    var d = HERO[id], e = S.roster[id], m = MEVO[id], c = MYTHIC_COST;
+    if (!d || !e || d.mythic || !m || e.mythic) return { ok: false, avail: false };
+    var r = { avail: true, cost: c, el2: m.el2, lvl: e.lvl >= CAP[6], stars: (e.stars || 0) >= 6, gold: S.gold >= c.gold, m1: (S.mats[d.el] || 0) >= c.mats, m2: (S.mats[m.el2] || 0) >= c.mats2, sh: ((S.myth && S.myth.shards) || 0) >= c.shards };
+    r.ok = r.lvl && r.stars && r.gold && r.m1 && r.m2 && r.sh; return r;
+  }
+  function mythicAwaken(id) {
+    var r = awakenCheck(id); if (!r.ok) return false;
+    var d = HERO[id], e = S.roster[id], c = MYTHIC_COST;
+    S.gold -= c.gold; S.mats[d.el] -= c.mats; S.mats[r.el2] -= c.mats2; S.myth.shards -= c.shards;
+    e.mythic = true; e.artMode = 'mythic'; S.stats.evos = (S.stats.evos || 0) + 1; xbCache = null;
+    save(); return true;
+  }
+  function setArtMode(id, mode) { var e = S.roster[id]; if (!isAwake(id, e)) return false; e.artMode = mode === 'classic' ? 'classic' : 'mythic'; save(); return true; }
   var BEATS = { fire: 'wood', wood: 'water', water: 'fire', light: 'dark', dark: 'light' };
   var CAP = { 3: 40, 4: 60, 5: 80, 6: 99, 7: 130 };
   var EVO = { 3: { gold: 5000, mats: 20 }, 4: { gold: 40000, mats: 60 }, 5: { gold: 250000, mats: 150 }, 6: { gold: 4000000, mats: 260, shards: 80 } }; // 6 -> 7 is Mythic only
@@ -79,6 +111,9 @@
       if (!HERO[id]) { delete o.roster[id]; return; }
       var e = o.roster[id], ne = newEntry(id);
       for (var k3 in ne) if (e[k3] === undefined) e[k3] = ne[k3];
+      if (e.mythic && (HERO[id].mythic || !MEVO[id])) delete e.mythic; // v4.4.0: only original heroines can be Mythic-Awakened
+      if (e.mythic && e.artMode !== 'classic') e.artMode = 'mythic';
+      if (!e.mythic) delete e.artMode;
       var cb = capBonusOf(o);
       while (e.stars < 6 && CAP[e.stars] + cb < e.lvl) e.stars++;
       e.lvl = Math.min(e.lvl, CAP[e.stars] + cb);
@@ -327,7 +362,8 @@
   function comboAmpMult() { return Math.pow(1.10, SU('comboAmp')); }
   function comboX() { return comboAmpMult() * (1 + XB('combo') / 100); }
   function critX() { return 1.5 * comboAmpMult() * (1 + XB('critd') / 100) * (1 + 0.15 * SU('critSoul')) * (1 + 0.05 * U('critdmg')) * (1 + 0.01 * U('iCritd')); }
-  function skillPowMult() { return (1 + 0.15 * SU('skillRes')) * (1 + XB('skill') / 100) * MSX('skill') * (1 + 0.05 * U('skillpow')) * (1 + 0.08 * PU('pSkill')) * (1 + 0.02 * U('iSkill')); }
+  var skillAwk = 1; // v4.4.0: an awakened heroine's active skill hits/heals 25% harder
+  function skillPowMult() { return skillAwk * (1 + 0.15 * SU('skillRes')) * (1 + XB('skill') / 100) * MSX('skill') * (1 + 0.05 * U('skillpow')) * (1 + 0.08 * PU('pSkill')) * (1 + 0.02 * U('iSkill')); }
   function skillStartBonus() { return SU('skillRes') + MSX('sk'); }
   function leadAmpMult() { return 1 + 0.08 * SU('leadAmp') + XB('lead') / 100; }
   function gearAscMult() { return 1 + 0.12 * SU('gearAscend'); }
@@ -362,9 +398,9 @@
   function masteryNeed(l) { return 4 + l * 2; }
   function masteryLvl(e) { var x = (e && e.mst) || 0, l = 0; while (l < 50 && x >= masteryNeed(l)) { x -= masteryNeed(l); l++; } return { l: l, x: x, need: masteryNeed(l) }; }
   function statsFor(id, e) {
-    var d = HERO[id];
+    var d = hv(id, e);
     var lm = 1 + 0.1 * (e.lvl - 1), am = 1 + (0.15 + 0.02 * SU('awakenAmp')) * (e.aw || 0), em = Math.pow(1.25, (e.stars || d.rarity) - d.rarity), bm = 1 + 0.02 * ((e.bond || 1) - 1);
-    var g = gearBonus(e), m = lm * am * em * bm * soulMult() * (1 + 0.1 * PU('forge')) * (1 + 0.01 * masteryLvl(e).l) * (1 + 0.05 * SU('infMight'));
+    var g = gearBonus(e), m = lm * am * em * bm * soulMult() * (1 + 0.1 * PU('forge')) * (1 + 0.01 * masteryLvl(e).l) * (1 + 0.05 * SU('infMight')) * (d.awakened ? 1.35 : 1); // v4.4.0 Mythic Awakening ×1.35 all stats
     return {
       hp: Math.round(d.hp * m * (1 + g.hp / 100) * (1 + 0.1 * S.upg.hp) * (1 + XB('hp') / 100) * (1 + 0.1 * PU('pHp')) * (1 + 0.02 * U('iHp'))),
       atk: Math.round(d.atk * m * (1 + g.atk / 100) * (1 + 0.05 * U('atk')) * (1 + XB('atk') / 100) * (1 + 0.1 * PU('pAtk')) * (1 + 0.02 * U('iAtk'))),
@@ -376,7 +412,7 @@
   function power(id) { var s = heroStats(id); return Math.round(s.atk * 3 + s.hp / 2 + s.rcv * 4); }
   // leader skill with evolution boost
   function leadOf(id, e) {
-    var d = HERO[id], L = d.lead, up = (1 + 0.15 * (((e && e.stars) || d.rarity) - d.rarity)) * leadAmpMult();
+    var d = hv(id, e), L = d.lead, up = (1 + 0.15 * (((e && e.stars) || d.rarity) - d.rarity)) * leadAmpMult() * (d.awakened ? 1.2 : 1); // v4.4.0: awakened leaders +20% skill scaling
     function b(v) { return v ? 1 + (v - 1) * up : 1; }
     return { name: L.name, el: L.el, el2: L.el2 || null, atk: b(L.atk), hp: b(L.hp), rcv: b(L.rcv), combo: L.combo ? [L.combo[0], b(L.combo[1])] : null, rainbow: L.rainbow ? [L.rainbow[0], b(L.rainbow[1])] : null, time: (L.time || 0) * up, sky: L.sky || null, skyfx: L.skyfx || null, cut: L.cut || 0 };
   }
@@ -1088,11 +1124,11 @@
     t.forEach(function (id, i) { if (id) members.push({ id: id, e: S.roster[id], slot: i, helper: false }); });
     if (h) members.push({ id: h.id, e: h.e, slot: 5, helper: true, owner: h.owner });
     var allAw = [], rowAw = { fire: 0, water: 0, wood: 0, light: 0, dark: 0 }, out = [], time = 0;
-    members.forEach(function (m) { var l = awList(m.id, m.e); m.aw = l; allAw = allAw.concat(l); rowAw[HERO[m.id].el] += awCount(l, 'row'); if (HERO[m.id].el2) rowAw[HERO[m.id].el2] += awCount(l, 'row'); });
+    members.forEach(function (m) { var l = awList(m.id, m.e); m.aw = l; allAw = allAw.concat(l); var dv = hv(m.id, m.e); rowAw[dv.el] += awCount(l, 'row'); if (dv.el2) rowAw[dv.el2] += awCount(l, 'row'); });
     leaders.forEach(function (L) { time += L.time; });
     var sb = awCount(allAw, 'sb');
     members.forEach(function (m) {
-      var d = HERO[m.id], st = statsFor(m.id, m.e), atk = st.atk, hp = st.hp, rcv = st.rcv;
+      var d = hv(m.id, m.e), st = statsFor(m.id, m.e), atk = st.atk, hp = st.hp, rcv = st.rcv;
       leaders.forEach(function (L) { if (!L.el || L.el === d.el || L.el === d.el2 || (L.el2 && (L.el2 === d.el || L.el2 === d.el2))) { atk *= L.atk; hp *= L.hp; rcv *= L.rcv; } });
       out[m.slot] = { id: m.id, el: d.el, el2: d.el2 || null, sub: d.el2 ? subPow(m.e, m.aw) : 0, reson: d.el2 ? resonance(m.e) : 1, atk: Math.round(atk), hp: Math.round(hp), rcv: Math.round(rcv), crit: st.crit, cd: Math.max(0, Math.ceil(d.skill.cd / 2) - sb - U('skill') - skillStartBonus()), slot: m.slot, helper: m.helper, owner: m.owner,
         tpa: awCount(m.aw, 'tpa'), c7: awCount(m.aw, 'combo7'), aw: m.aw };
@@ -1728,7 +1764,7 @@
   async function useSkill(i) {
     if (!B || B.over || phase !== 'idle') return;
     var h = B.team[i]; if (!h || h.cd > 0) return;
-    var d = HERO[h.id], sk = d.skill;
+    var d = hv(h.id, h.helper ? null : S.roster[h.id]), sk = d.skill; skillAwk = d.awakened ? 1.25 : 1;
     phase = 'locked';
     h.cd = sk.cd; ST('skill', i);
     track('skill', 1);
@@ -1765,6 +1801,7 @@
       if (!aliveEnemies().length) { await sleep(450); await nextWave(); }
     }
     if (B && !B.over) await applySkillFx(sk, h);
+    skillAwk = 1;
     if (B && !B.over && Math.random() < skillEchoChance()) { h.cd = 0; FX.number($('#view-battle'), $('#hpbar'), '↻ Skill Echo!', 'buff'); } // v4.3.0: the skill is ready to cast again
     renderTeamRow(); renderEnemies(); renderSky();
     await sleep(200);
@@ -1868,7 +1905,7 @@
     var slots = t.concat([h ? h.id : null]);
     row.innerHTML = slots.map(function (id, i) {
       if (!id) return '<div class="tslot empty' + (i === 5 ? ' helper' : '') + '">' + (i === 5 ? '<small>Helper</small>' : '') + '</div>';
-      var d = HERO[id], bh = B && B.team[i], cd = bh ? bh.cd : null, e = i === 5 ? h.e : S.roster[id];
+      var bh = B && B.team[i], cd = bh ? bh.cd : null, e = i === 5 ? h.e : S.roster[id], d = hv(id, e);
       var ready = bh && cd === 0 && !B.over;
       return '<div class="tslot' + foil(e.stars) + (ready ? ' ready' : '') + (i === 5 ? ' helper' : '') + '" data-i="' + i + '" style="--c:' + D.EL[d.el].color + '">' +
         ART.portrait(d) + (d.el2 ? '<span class="elb duo" style="--e1:' + D.EL[d.el].color + ';--e2:' + D.EL[d.el2].color + '"></span>' : elDot(d.el)) + (i === 0 ? '<span class="lead">L</span>' : i === 5 ? '<span class="lead h">H</span>' : '') +
@@ -2064,7 +2101,7 @@
     return { atk: atk, rcv: rcv, target: target, tpaM: tpaM, rowM: rowM, shield: shield, combo: combo, enhP: enhPer() };
   }
   var Core = {
-    D: D, HERO: HERO, E: E, ATTR: ATTR, CAP: CAP, EVO: EVO, $: $, $$: $$, fmt: fmt, stars: stars, elDot: elDot, rnd: rnd, pick: pick, sleep: sleep, sfx: sfx, today: today, foil: foil,
+    D: D, HERO: HV, HERO_BASE: HERO, MYTHIC_EVO: MEVO, MYTHIC_COST: MYTHIC_COST, hv: hv, isAwake: isAwake, isMythic: isMythic, heroEl2: heroEl2, heroArtId: heroArtId, artReady: artReady, awakenCheck: awakenCheck, mythicAwaken: mythicAwaken, setArtMode: setArtMode, E: E, ATTR: ATTR, CAP: CAP, EVO: EVO, $: $, $$: $$, fmt: fmt, stars: stars, elDot: elDot, rnd: rnd, pick: pick, sleep: sleep, sfx: sfx, today: today, foil: foil,
     get S() { return S; }, set S(v) { S = v; }, get B() { return B; }, get sel() { return sel; },
     save: save, toast: toast, showModal: showModal, closeModal: closeModal, renderAll: renderAll, renderTop: renderTop, switchView: switchView,
     view: function (name, fn, tick) { VIEWS[name] = fn; if (tick) fn.tick = tick; }, get currentView() { return currentView; },

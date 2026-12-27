@@ -2,7 +2,7 @@
 
 > **Live Site:** https://0-ev3n0dd.github.io/orb-sirens/  
 > **Repository:** `0-ev3n0dd/orb-sirens` (`main` branch → GitHub Pages)  
-> **Current Version:** `v4.3.0` (Dec 26, 2026)  
+> **Current Version:** `v4.4.0` (Dec 27, 2026)  
 > **Total Commits (through v2.8.0):** 38 commits over 13 days (Dec 9 – Dec 21, 2026)
 
 ---
@@ -186,6 +186,13 @@ Rendering only. Damage, economy and saves are untouched. Still no build step and
 - **Soul Shop (meta.js):** `SOUL_SHOP` (22 upgrades, `SUP_MAX` in game.js caps them), `EXCHANGE` (Soul sinks), `Core.renderSoulShop(host)` renders into the Rebirth panel and Hub → Ascension (`✧ Soul Shop` tab in ascend.js). Purchases only lower `S.souls`; `S.totalSouls` is never touched.
 - **New math hooks:** temper per-level bonus `temperPer()` (was a fixed 8%), temper cost discount `temperDisc(kind)` (max 60%), `critFlat()`, `bossMult()` (bosses plus raid/wb/gaunt/graid/titan modes), `elemAmpMult()`, `orbAmpMult()`, `dropMult()`/`lootLuck()`, `gearStatMult()`; offline cap gains +1h per Offline Warp level.
 - **upgrades.js:** new gold keys `bossdmg critdmg skillpow goldx soulgold dustgold essgold paragold loot`, new Prestige `ascension` category (`soulPrism dustPrism coreSmith paraTome temperArt shardLure capAsc bossBane`, stored in `S.pup`, `minRb: 10`). Save key is still `orbSirens.save.v2`.
+
+### `v4.4.0` (Dec 27, 2026): Mythic Awakening
+- New `js/mythic-evo.js` (`window.OS_MYTHIC_EVO`, loaded after content4.js): 44 entries `{ el2, title, art: 'm_<id>', linked? }`. The 10 `linked` heroines reuse their standalone Mythic's v4.0.1 art and secondary element (Nerissa is Water, so she takes Fire).
+- `game.js`: `hv(id, e)` returns a cached Mythic view (el2, mythic, awakened, title, art, rig) for `roster[id].mythic`. `Core.HERO` is now a Proxy that returns the view for the player's own awakened heroines; the raw table is `Core.HERO_BASE`. statsFor ×1.35, leadOf +20%, `skillAwk` 1.25 inside skillPowMult during useSkill, buildTeam/renderTeamRow use `hv`. New helpers: `isAwake/isMythic/heroEl2/heroArtId/artReady/awakenCheck/mythicAwaken/setArtMode`, `MYTHIC_COST` = 2.5M gold / 200 / 150 / 50 Shards. fixSave drops `mythic` on native Mythics or unknown ids and normalises `artMode`.
+- `meta.js`: Evolve tab Mythic Awakening panel (`#hAwaken`, requires 6★ and Lv ≥ `CAP[6]`, so cap breakers never lock it out), the `#hArt` Mythic/Classic toggle, and MYTHIC badges on cards and team slots. The 6→7 evolution reuses `C.EVO[6]`.
+- `rig.js`: `AWAKEN_RIG` (24 `m_<id>` skeletons/eyes, base `l` springs, cells 54+ in mythic-evo order); the blink atlas grew from 896×512 to 896×768 (8×12 grid; cells 0–53 byte-identical). `gl-stage.js`, `gl-scene.js`, `stage.js` and `live2d.js` key rig models and party caches by `hero.rig`, so an art switch rebuilds the figure.
+- Art pipeline: `orb-sirens-test/v440/` (`cut.py` rembg bria + white defringe + fit to 536×770 bottom-anchored at y 812, `eyes.py` template-matches base eyes, `rigs.py` + `rig_adj.json` hand-placed arms/feet, `mkblink.py` warps the base blink cell). Tests: `orb-sirens-test/v440-test.js`.
 
 ### `v4.3.0` (Dec 26, 2026): absurd endgame expansion
 - `js/upgrades.js` rewritten: 120 DEFS in 6 tabs (battle/economy/modes/prestige/ascension/infinite; `inf` entries are uncapped and excluded from `upgCapMult`). Toolbar: qty, `OSUpg.buyAll` (cheapest-relative-first), Hide Maxed (`S.opts.upgHideMax`), Affordable (`S.opts.upgAff`), Auto-Buy Gold (`S.autoUpg`, `S.opts.autoUpgInf`; win hook + 3s tick).

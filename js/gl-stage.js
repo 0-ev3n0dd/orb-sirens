@@ -102,9 +102,9 @@ window.OSGL = (function () {
   // x%, foot line %, scale, depth: a loose wedge, leader at the point
   var SPOT = [[23.5, 97.5, 0.86, 6], [36, 92, 0.77, 5], [10.5, 92, 0.77, 4], [45.5, 85, 0.68, 3], [30, 81.5, 0.71, 2], [17, 81.5, 0.71, 1]];
   function setParty(ids, live) {
-    var key = ids.join(','); if (setParty.key === key && heroes.length) return; setParty.key = key; var spot = 0;
-    heroes = ids.map(function (id, i) { if (!id) return null; var s = SPOT[Math.min(5, spot++)], h = D.HEROES.filter(function (x) { return x.id === id; })[0]; if (!h) return null;
-      return { id: id, i: i, el: h.el, el2: h.el2 || null, m: rig.model(id, ART.heroImgSrc(h)), A: new RG.Actor(id, i * 7.3 + 1.7), s: s, x: 0, y: 0, k: 1, ox: 0, oy: 0, dash: null, flash: 0, charge: 0, chargeT: 0, trail: [], enter: 0.9 + spot * 0.09, ph: R() * 6 }; });
+    var HX = window.OSCore && window.OSCore.HERO, key = ids.map(function (id) { var hh = id && HX && HX[id]; return id ? (hh && hh.rig) || id : ''; }).join(','); if (setParty.key === key && heroes.length) return; // v4.4.0: the key carries the art/rig, so a Mythic/Classic art switch rebuilds the party setParty.key = key; var spot = 0;
+    heroes = ids.map(function (id, i) { if (!id) return null; var s = SPOT[Math.min(5, spot++)], h = (HX && HX[id]) || D.HEROES.filter(function (x) { return x.id === id; })[0]; if (!h) return null; var rk = h.rig || id;
+      return { id: id, i: i, el: h.el, el2: h.el2 || null, m: rig.model(rk, ART.heroImgSrc(h)), A: new RG.Actor(rk, i * 7.3 + 1.7), s: s, x: 0, y: 0, k: 1, ox: 0, oy: 0, dash: null, flash: 0, charge: 0, chargeT: 0, trail: [], enter: 0.9 + spot * 0.09, ph: R() * 6 }; });
     layout();
   }
   function layout(snap) {
@@ -121,7 +121,7 @@ window.OSGL = (function () {
       setFoes.key = key; foes = !B ? [] : B.enemies.map(function (e, i) {
         var m = /assets\/enemies\/([\w-]+)\.jpg/.exec(e.art || ''), hr = /assets\/heroes\/([\w-]+)/.exec(e.art || ''), src = m ? 'assets/enemies/cut/' + m[1] + '.webp?v=' + window.OSCore.VERSION : e.art;
         var f = { i: i, el: e.el, boss: !!e.boss, cut: !!(m || hr), hero: hr ? hr[1] : null, born: 0, bx: W * 0.7, by: H * 0.9, cy: H * 0.5, size: H * 0.6, hit: 40, ox: 0, oy: 0, vx: 0, flash: 0, sq: 0, vs: 0, rot: 0, dead: 0, act: null, rage: 0, shield: 0, ph: R() * 20, dom: null, dis: 1 };
-        if (f.hero) { var H0 = D.HEROES.filter(function (x) { return x.id === f.hero; })[0]; f.m = rig.model(f.hero, ART.heroImgSrc(H0)); f.A = new RG.Actor(f.hero, i * 3.1 + 40); } else if (src) f.tex = foT[src] || (foT[src] = RG.texture(gl, src, { pre: true })); return f; });
+        if (f.hero) { var H0 = (window.OSCore && window.OSCore.HERO && window.OSCore.HERO[f.hero]) || D.HEROES.filter(function (x) { return x.id === f.hero; })[0]; f.m = rig.model(H0.rig || f.hero, ART.heroImgSrc(H0)); f.A = new RG.Actor(H0.rig || f.hero, i * 3.1 + 40); } else if (src) f.tex = foT[src] || (foT[src] = RG.texture(gl, src, { pre: true })); return f; });
       prune(); layout();
     }
     if (B) B.enemies.forEach(function (e, i) { var f = foes[i]; if (!f) return; f.dom = document.querySelector('#enemies .enemy[data-i="' + i + '"]'); f.rageOn = !!e.enraged; f.shOn = e.shieldT > 0 ? 1 : e.barrierT > 0 ? 0.8 : 0; f.cd = e.cd; if (e.hp <= 0 && !f.dead) f.dead = 0.001; place(f); });

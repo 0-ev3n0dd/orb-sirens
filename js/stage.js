@@ -15,7 +15,7 @@ window.OSStage = (function () {
     var h = C.helperNow(); return C.team().concat([h ? h.id : null]);
   }
   function renderParty(B) {
-    var ids = heroIds(B), key = ids.join(',');
+    var ids = heroIds(B), key = ids.map(function (id) { return id ? (C.HERO[id] && C.HERO[id].rig) || id : ''; }).join(',');
     if (key === partyKey) return;
     partyKey = key; actors = []; party.innerHTML = '';
     var spot = 0;

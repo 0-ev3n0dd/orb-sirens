@@ -1,4 +1,4 @@
-/* Orb Sirens v1.2 - meta screens: realms, heroines, summon, quests/settings (the Forge moved to gear.js in v4.1.0). */
+/* Orb Sirens v1.2 (+ v4.4.0 Mythic Awakening on the Evolve tab) - meta screens: realms, heroines, summon, quests/settings (the Forge moved to gear.js in v4.1.0). */
 (function () {
   'use strict';
   var C = window.OSCore, D = C.D, HERO = C.HERO, ART = window.OS_ART, AU = window.OSAudio, FX = window.OSFX;
@@ -45,7 +45,7 @@
     var d = HERO[id], o = S().roster[id]; opts = opts || {};
     var st = o ? o.stars : d.rarity;
     return '<div class="card' + C.foil(st) + (opts.locked ? ' locked' : '') + (o && C.team().indexOf(id) >= 0 && !opts.noTeam ? ' inteam' : '') + '" data-id="' + id + '" style="--c:' + D.EL[d.el].color + (opts.delay ? ';animation-delay:' + opts.delay + 's' : '') + '">' +
-      '<div class="pic">' + (opts.locked ? '<div class="sil" style="--bg:url(\'' + abs(ART.heroBgSrc(d)) + '\');--m:url(\'' + abs(ART.heroImgSrc(d)) + '\')"><i></i></div>' : ART.portrait(d)) + '</div>' + dots(d) +
+      '<div class="pic">' + (opts.locked ? '<div class="sil" style="--bg:url(\'' + abs(ART.heroBgSrc(d)) + '\');--m:url(\'' + abs(ART.heroImgSrc(d)) + '\')"><i></i></div>' : ART.portrait(d)) + '</div>' + dots(d) + (d.awakened ? '<span class="mawk" title="Mythic Awakened">MYTHIC</span>' : '') +
       (opts.tag ? '<div class="tag">' + opts.tag + '</div>' : '') + (o && C.team().indexOf(id) >= 0 && !opts.noTeam ? '<span class="teamtag">TEAM</span>' : '') +
       '<div class="info"><b>' + (opts.locked ? '???' : d.name) + '</b><span class="stars">' + stars(st) + '</span>' +
       (o && !opts.locked ? '<span class="lv">Lv' + o.lvl + (o.aw ? ' ✦' + o.aw : '') + '</span>' : '') + '</div></div>';
@@ -63,7 +63,7 @@
     $('#teamSlots').innerHTML = t.map(function (id, i) {
       if (!id) return '<div class="tslot empty" data-slot="' + i + '"><span>+</span></div>';
       var d = HERO[id];
-      return '<div class="tslot' + C.foil(s.roster[id].stars) + '" data-id="' + id + '" style="--c:' + D.EL[d.el].color + '">' + ART.portrait(d) + dots(HERO[id]) + (i === 0 ? '<span class="lead">L</span>' : '') + '<div class="cd">Lv' + s.roster[id].lvl + '</div></div>';
+      return '<div class="tslot' + C.foil(s.roster[id].stars) + '" data-id="' + id + '" style="--c:' + D.EL[d.el].color + '">' + ART.portrait(d) + dots(d) + (d.awakened ? '<span class="mawk">M</span>' : '') + (i === 0 ? '<span class="lead">L</span>' : '') + '<div class="cd">Lv' + s.roster[id].lvl + '</div></div>';
     }).join('');
     var ids = Object.keys(s.roster);
     var f = s.opts.filter || 'all';
@@ -127,6 +127,7 @@
     var s = S(), d = HERO[id], o = s.roster[id]; if (!o) return;
     tab = tab || 'stats';
     var st = C.heroStats(id), t = C.team(), inTeam = t.indexOf(id), cap = C.capOf(id), b = busy();
+    var awk = !d.mythic && C.awakenCheck ? C.awakenCheck(id) : null, artTog = d.awakened && C.artReady && C.artReady(id);
     var cost = C.trainCost(o.lvl), evo = o.stars < (d.mythic ? 7 : 6) ? C.EVO[o.stars] : null, my = C.masteryLvl(o), dual = d.el2 ? Math.round(C.subPow(o, C.awList(id, o)) * 100) : 0;
     var aw = d.aw.map(function (k, i) { var a = D.AWAKE[k], unl = i < 1 + o.aw; return '<span class="aw' + (unl ? '' : ' off') + '" title="' + a.name + ': ' + a.desc + (unl ? '' : ' (unlocks at ✦' + i + ')') + '">' + a.icon + '<i>' + a.name + '</i></span>'; }).join('');
     var bondP = o.bond >= 10 ? 100 : o.bondXp / C.bondNeed(o.bond) * 100;
@@ -140,12 +141,26 @@
         '<div class="skillbox lead"><small>LEADER SKILL</small><b>' + d.lead.name + '</b><br>' + C.leadDesc(id, o) + '</div>' +
         '<div class="awrow">' + aw + '</div>' +
         '<div class="bio">' + d.bio + '</div>';
+    } else if (tab === 'evolve' && !evo && awk && awk.avail) {
+      var MC = awk.cost, e2 = awk.el2, ME = C.MYTHIC_EVO[id];
+      body = '<div class="evo myawk" style="--e1:' + D.EL[d.el].color + ';--e2:' + D.EL[e2].color + '"><div class="evo-st"><span class="stars asc">' + stars(6) + '</span> → <b class="mytag">Mythic Awakening</b></div>' +
+        '<p>Awaken <b>' + d.name + '</b> into her Mythic form, <b class="asc">' + ME.title.replace(/^Mythic · /, '') + '</b>. She keeps her level, XP, bond, gear, limit breaks and team slot, and gains:</p>' +
+        '<ul class="awk-list"><li>A second element: <b style="color:' + D.EL[e2].color + '">' + D.EL[e2].name + '</b>. She strikes with both elements (second strike 60%, or 85% at 7★) and <b>Resonance ×1.4</b> when both are matched (×1.75 at 7★)</li>' +
+        '<li><b>×1.35 all stats</b>, <b>+20%</b> leader skill scaling and <b>+25%</b> active skill power</li>' +
+        '<li>The <b class="asc">7★ Transcendent</b> evolution (level cap ' + C.CAP[7] + ')</li>' +
+        (C.MYTHIC_EVO[id] && C.artReady(id) ? '<li>Enhanced Mythic art (you can switch back to her Classic art at any time)</li>' : '<li>Her enhanced Mythic portrait is still being painted, so she keeps her Classic art for now</li>') + '</ul>' +
+        '<div class="evo-req"><span class="' + (awk.stars ? 'ok' : 'no') + '">6★ Ascended</span><span class="' + (awk.lvl ? 'ok' : 'no') + '">Level ' + o.lvl + '/' + C.CAP[6] + '</span><span class="' + (awk.gold ? 'ok' : 'no') + '">' + fmt(MC.gold) + ' ●</span>' +
+        '<span class="' + (awk.m1 ? 'ok' : 'no') + '" style="--c:' + D.EL[d.el].color + '">' + fmt(s.mats[d.el] || 0) + '/' + MC.mats + ' ' + D.EL[d.el].name + ' Essence</span>' +
+        '<span class="' + (awk.m2 ? 'ok' : 'no') + '" style="--c:' + D.EL[e2].color + '">' + fmt(s.mats[e2] || 0) + '/' + MC.mats2 + ' ' + D.EL[e2].name + ' Essence</span>' +
+        '<span class="' + (awk.sh ? 'ok' : 'no') + '">' + fmt(s.myth.shards || 0) + '/' + MC.shards + ' Mythic Shards</span></div>' +
+        '<div class="modal-actions"><button id="hAwaken" class="big myth"' + (awk.ok ? '' : ' disabled') + '>⚭ Mythic Awaken</button></div>' +
+        '<p class="hint">Essence drops from realm floors of each element and the Daily Vault. Mythic Shards come from the Mythic banner and Altar.</p></div>';
     } else if (tab === 'evolve') {
       var canEvo = evo && o.lvl >= cap && s.gold >= evo.gold && s.mats[d.el] >= evo.mats && (!evo.shards || (s.myth.shards >= evo.shards && s.mats[d.el2] >= evo.mats));
       body = '<div class="evo"><div class="evo-st"><span class="stars">' + stars(o.stars) + '</span> → <span class="stars ' + (o.stars + 1 >= 6 ? 'asc' : '') + '">' + (evo ? stars(o.stars + 1) : 'MAX') + '</span></div>' +
         (evo ? '<p>Evolving raises the level cap to <b>' + C.CAP[o.stars + 1] + '</b>, all stats <b>×1.25</b> and boosts her leader skill.' + (o.stars + 1 === 7 ? ' <b class="asc">7★ Transcendent</b> raises her second strike from 60% to 85% and Resonance from ×1.4 to ×1.75.' : o.stars + 1 === 6 ? ' <b class="asc">6★ Ascended</b> unlocks a prismatic frame.' : '') + '</p>' +
           '<div class="evo-req"><span class="' + (o.lvl >= cap ? 'ok' : 'no') + '">Level ' + o.lvl + '/' + cap + '</span><span class="' + (s.gold >= evo.gold ? 'ok' : 'no') + '">' + fmt(evo.gold) + ' ●</span><span class="' + (s.mats[d.el] >= evo.mats ? 'ok' : 'no') + '" style="--c:' + D.EL[d.el].color + '">' + s.mats[d.el] + '/' + evo.mats + ' ' + D.EL[d.el].name + ' Essence</span>' + (evo.shards ? '<span class="' + (s.mats[d.el2] >= evo.mats ? 'ok' : 'no') + '">' + s.mats[d.el2] + '/' + evo.mats + ' ' + D.EL[d.el2].name + ' Essence</span><span class="' + (s.myth.shards >= evo.shards ? 'ok' : 'no') + '">' + s.myth.shards + '/' + evo.shards + ' Mythic Shards</span>' : '') + '</div>' +
-          '<div class="modal-actions"><button id="hEvo" class="big"' + (canEvo ? '' : ' disabled') + '>Evolve ✧</button></div>' : '<p>She has reached the peak: <b class="asc">' + (d.mythic ? '7★ Transcendent' : '6★ Ascended') + '</b>.</p>') +
+          '<div class="modal-actions"><button id="hEvo" class="big"' + (canEvo ? '' : ' disabled') + '>Evolve ✧</button></div>' : '<p>She has reached the peak: <b class="asc">' + (d.mythic ? '7★ Transcendent' + (d.awakened ? ' Mythic' : '') : '6★ Ascended') + '</b>.</p>') +
         '<p class="hint">Essence drops from realm floors of her element and the Daily Vault.</p></div>';
     } else if (tab === 'gear') {
       body = '<div id="gearTab"></div>';
@@ -162,7 +177,7 @@
       '<div class="portrait hero-stage-canvas" id="heroRigStage">' + ART.portrait(d) + '</div>' +
       '<div class="stage-bubble" id="heroBubble"></div>' +
       '<div class="stage-head">' +
-        '<div><h2>' + d.name + (d.mythic ? ' <span class="mytag">Mythic</span>' : '') + '</h2><div class="hint">' + d.title + '</div></div>' +
+        '<div><h2>' + d.name + (d.mythic ? ' <span class="mytag">Mythic</span>' : '') + '</h2><div class="hint">' + d.title + (d.awakened ? ' <span class="base-title">(' + d.baseTitle + ')</span>' : '') + '</div></div>' +
         '<div class="stage-meta"><div class="stars big' + (o.stars >= 6 ? ' asc' : '') + '">' + stars(o.stars) + (o.aw ? ' <span class="awk">✦' + o.aw + '</span>' : '') + '</div>' +
         '<div class="bondmini">♡ ' + D.BOND_TITLES[o.bond - 1] + '</div></div>' +
       '</div>' +
@@ -170,6 +185,7 @@
         '<button id="hInspect" class="small ghost" type="button" title="Full-Art Inspect">⤢ Inspect</button>' +
         '<button id="hPreviewUlt" class="small" type="button" title="Preview Rigged Ultimate">✦ Preview Skill</button>' +
         '<button id="hReplaySum" class="small alt" type="button" title="Replay Summon Cinematic">✧ Replay Summon</button>' +
+        (artTog ? '<button id="hArt" class="small arttog' + (o.artMode === 'classic' ? '' : ' on') + '" type="button" title="Switch between her Mythic and Classic art (stats are unchanged)">Art: <b>' + (o.artMode === 'classic' ? 'Classic' : 'Mythic') + '</b></button>' : '') +
       '</div>' +
       '</div>' +
       '<div class="htabs">' + ['stats', 'evolve', 'gear', 'bond'].map(function (x) { return '<button class="' + (x === tab ? 'on' : '') + '" data-t="' + x + '">' + x[0].toUpperCase() + x.slice(1) + '</button>'; }).join('') + '</div>' +
@@ -228,6 +244,17 @@
       var bx = document.querySelector('.hero-stage .portrait, .hero-detail .portrait'); if (bx) FX.burstAt(bx, ['#ffd54a', '#ff8ac4', '#8af1ff', '#fff'], 60, { speed: 6, star: true, ring: 40 });
       C.toast(d.name + ' evolved to ' + o.stars + '★!'); C.checkAch();
       setTimeout(function () { heroModal(id, 'evolve'); }, 600);
+    };
+    if ($('#hArt')) $('#hArt').onclick = function () {
+      C.sfx('click'); C.setArtMode(id, o.artMode === 'classic' ? 'mythic' : 'classic'); C.renderAll(); heroModal(id, tab);
+      C.toast(d.name + ': ' + (o.artMode === 'classic' ? 'Classic' : 'Mythic') + ' art');
+    };
+    if ($('#hAwaken')) $('#hAwaken').onclick = function () {
+      if (!C.mythicAwaken(id)) return;
+      C.sfx('fanfare', 7); C.renderAll(); C.checkAch();
+      var bx = document.querySelector('.hero-stage .portrait'); if (bx) { FX.burstAt(bx, [D.EL[d.el].color, D.EL[C.MYTHIC_EVO[id].el2].color, '#ffd54a', '#fff'], 90, { speed: 7, star: true, ring: 60 }); if (FX.banner) FX.banner(bx, '<small>' + d.name + '</small><b>Mythic Awakening</b>', 'lead', 1400); }
+      C.toast('⚭ ' + d.name + ' awakened: ' + C.MYTHIC_EVO[id].title + '!');
+      setTimeout(function () { heroModal(id, 'evolve'); }, 900);
     };
     if ($('#hGift')) $('#hGift').onclick = function () {
       if (s.mats[d.el] < 5) return;

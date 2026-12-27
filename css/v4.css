@@ -192,3 +192,15 @@ button.mat:disabled{opacity:.42}
 .rb-autocfg select,.rb-autocfg input{min-height:34px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit;padding:4px 8px;font:inherit;font-size:13px;max-width:100%}
 .rb-autocfg select option{color:#111}
 .rb-autocfg input{width:110px}
+
+/* v4.4.0 Mythic Awakening */
+.card .mawk,.tslot .mawk{position:absolute;top:4px;right:4px;z-index:3;font:800 9px/1 "DM Sans",sans-serif;padding:3px 5px;border-radius:4px;background:linear-gradient(100deg,#ffd9f0,#ffc94d);color:#2a0b2c;letter-spacing:.04em;box-shadow:0 1px 4px rgba(0,0,0,.45);pointer-events:none}
+.tslot .mawk{top:auto;bottom:22px;right:2px;padding:2px 4px}
+.evo.myawk{border-radius:12px;padding:10px 12px;background:linear-gradient(135deg,color-mix(in srgb,var(--e1) 22%,transparent),color-mix(in srgb,var(--e2) 22%,transparent));border:1px solid color-mix(in srgb,var(--e2) 55%,#ffd54a)}
+.evo.myawk .awk-list{margin:6px 0 10px;padding-left:18px;font-size:13px;line-height:1.45;text-align:left}
+.evo.myawk .awk-list li{margin:2px 0}
+button.myth{background:linear-gradient(100deg,#ff8ac4,#ffc94d 55%,#8af1ff);color:#2a0b2c;font-weight:800;box-shadow:0 0 18px rgba(255,201,77,.45)}
+button.myth:disabled{filter:grayscale(.7) brightness(.8);box-shadow:none}
+.stage-tools .arttog b{font-weight:800}
+.stage-tools .arttog.on{background:linear-gradient(100deg,#ffd9f0,#ffc94d);color:#2a0b2c}
+.stage-head .base-title{opacity:.65;font-size:.9em}

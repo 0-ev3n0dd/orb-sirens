@@ -1,10 +1,16 @@
-# Orb Sirens ♡ (v4.3.0)
+# Orb Sirens ♡ (v4.4.0)
 
 A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It is pure static HTML/CSS/JS with no build step and no installs, so it runs on GitHub Pages in any modern browser, desktop or phone.
 
 **Play:** https://0-ev3n0dd.github.io/orb-sirens/
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
+
+## v4.4.0: Mythic Awakening for the original heroines
+- **All 44 original heroines can be Mythic-Awakened in place** from her **Evolve** tab once she is **6★ at Lv 99**. Cost: **2.5M gold, 200 primary Essence, 150 secondary Essence and 50 Mythic Shards**. She keeps her level, XP, bond, gear, limit breaks and team slots.
+- An awakened heroine gains a **second element** (dual strike at 60%, or 85% at 7★; Resonance ×1.4, or ×1.75 at 7★), **×1.35 all stats**, **+20% leader skill scaling**, **+25% active skill power**, a Mythic title, and the **7★ Transcendent** evolution (4M gold, 260 + 260 Essence, 80 Shards, level cap 130).
+- **Enhanced Mythic art:** 24 brand-new rigged portraits, with their own skeletons and blink cells, plus the 10 heroines whose standalone Mythic forms already have v4.0.1 art. An **Art: Mythic / Classic** toggle in her modal switches the art without touching her stats. Kaede, Mira, Vesper, Pia, Tamaki, Ren, Saffron, Perla, Juniper and Prisma can awaken now and keep their Classic art until their portraits ship.
+- Roster cards, team slots, the battle HUD and the heroine modal show the MYTHIC badge, dual-element pips and the Mythic title. Hero backgrounds are unchanged. Old saves load unchanged (`orbSirens.save.v2`).
 
 ## v4.3.0: The absurd endgame expansion
 - **120 upgrades in 6 tabs** (⚔ Battle 29, 💰 Economy 27, 🎮 Modes 18, ✨ Prestige 16, 💎 Ascension 20, ∞ Infinite 10). New effects include Super Crits, Executioner, Opening Strike, Lifesteal, Second Wind, Overflow Fury, Skill Echo, Combo Floor, Charge Surge, damage reduction, Bounty and Combo gold, Momentum, Double Essence, craft/salvage/set-drop bonuses, Gauntlet, Arena and Guild Dungeon boosts, and ∞ upgrades with no level cap.
