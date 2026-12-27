@@ -1,4 +1,4 @@
-/* Orb Sirens v4.4.0 - Mythic Awakening table. Every one of the 44 original (non-Mythic) heroines can be Mythic-Awakened in place
+/* Orb Sirens v4.4.1 - Mythic Awakening table (v4.4.1: all 44 have enhanced Mythic art). Every one of the 44 original (non-Mythic) heroines can be Mythic-Awakened in place
    once she is 6★ at Lv 99: she keeps her levels, XP, bond, gear, limit breaks and team slots, gains a second element (el2),
    a Mythic title, the 7★ Transcendent evolution and enhanced Mythic art (assets/heroes/<art>.webp, rigged in js/rig.js).
    linked: true = she shares the v4.0.1 art of her standalone Mythic counterpart (m_<id>), whose secondary element she inherits
