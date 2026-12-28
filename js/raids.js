@@ -115,11 +115,10 @@
   function lootReady(encObj) { return S().raid.loot[encObj.id] !== M.wkey(); }
   function tierSavageDone(ti) { return TIERS[ti].encs.every(function (e) { return cleared(e, true); }); }
   function recPower(ti, sav) { return Math.round(C.scaleAtk(TIERS[ti].f[sav ? 1 : 0]) * 60); }
-  // boss HP: tier baseline (item-level style) blended with the team's measured damage per turn, so a fight lasts ~7 turns (Normal) / ~10 (Savage) at par
+  // boss HP: fixed tier baseline (item-level style), the same for everyone. v4.4.2: no longer blended with the team's measured damage per turn.
   function raidHp(t, ei, sav) {
     var T = TIERS[t], e = T.encs[ei], base = C.scaleHp(T.f[sav ? 1 : 0]) * e.hp * (sav ? 1.15 : 1) * 4;
-    var dyn = (S().stats.dpt || 0) * (e.hp / 14) * (sav ? 10 : 7);
-    return Math.round(Math.min(base * 12, Math.max(base, dyn)));
+    return Math.round(base);
   }
   function nextReset() { return M.weekStart() + 7 * M.DAY; }
 

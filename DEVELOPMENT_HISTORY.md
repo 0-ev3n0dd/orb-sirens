@@ -2,7 +2,7 @@
 
 > **Live Site:** https://0-ev3n0dd.github.io/orb-sirens/  
 > **Repository:** `0-ev3n0dd/orb-sirens` (`main` branch → GitHub Pages)  
-> **Current Version:** `v4.4.1` (Dec 27, 2026)  
+> **Current Version:** `v4.4.2` (Dec 28, 2026)  
 > **Total Commits (through v2.8.0):** 38 commits over 13 days (Dec 9 – Dec 21, 2026)
 
 ---
@@ -186,6 +186,13 @@ Rendering only. Damage, economy and saves are untouched. Still no build step and
 - **Soul Shop (meta.js):** `SOUL_SHOP` (22 upgrades, `SUP_MAX` in game.js caps them), `EXCHANGE` (Soul sinks), `Core.renderSoulShop(host)` renders into the Rebirth panel and Hub → Ascension (`✧ Soul Shop` tab in ascend.js). Purchases only lower `S.souls`; `S.totalSouls` is never touched.
 - **New math hooks:** temper per-level bonus `temperPer()` (was a fixed 8%), temper cost discount `temperDisc(kind)` (max 60%), `critFlat()`, `bossMult()` (bosses plus raid/wb/gaunt/graid/titan modes), `elemAmpMult()`, `orbAmpMult()`, `dropMult()`/`lootLuck()`, `gearStatMult()`; offline cap gains +1h per Offline Warp level.
 - **upgrades.js:** new gold keys `bossdmg critdmg skillpow goldx soulgold dustgold essgold paragold loot`, new Prestige `ascension` category (`soulPrism dustPrism coreSmith paraTome temperArt shardLure capAsc bossBane`, stored in `S.pup`, `minRb: 10`). Save key is still `orbSirens.save.v2`.
+
+### `v4.4.2` (Dec 28, 2026): grounded boss and rival scaling
+- `modes.js`: new `mortalPower()` = `min(1e10, 500 * 1.48^(f-1))`, `f` = highest/peak floor clamped to 1..40.
+- `guild.js`: Titan `t.e` = `min(player estimate, titanCap)` where `titanCap` = `min(1e10, mortalPower * (1 + 0.025 * guild lvl))`; `groundTitan()` clamps inflated `t.e` on the current cycle (tick, board, mates). Guild War defenders use the same baseline for HP, and ATK is capped by `scaleAtk(f) * 3`.
+- `worldboss.js`: `w.est` = `min(max(estDamage, dpt), min(1e10, mortalPower))`; inflated `w.est` clamped on load; the old rule that raised `est` to `dpt` is removed.
+- `raids.js`: `raidHp` returns the fixed tier baseline (removed the dpt blend capped at base x12).
+- `game.js` `hitEnemy`: Titan and World Boss accumulate `B.raceDmg` (overkill included); the Titan HP is floored at 1 so it is never killed; later hits on a felled World Boss still count. `titanEnd` / WB `finish` use `max(raceDmg, hp delta)`.
 
 ### `v4.4.1` (Dec 27, 2026): the last 10 enhanced Mythic portraits
 - New `assets/heroes/m_{kaede,mira,vesper,pia,tamaki,ren,saffron,perla,juniper,prisma}.webp` (560×840 RGBA, same `orb-sirens-test/v440/` pipeline: GenerateImage with style-ref + base portrait, `cut.py`, `eyes.py`, `rigs.py` + `rig_adj.json`, `mkblink441.py`).

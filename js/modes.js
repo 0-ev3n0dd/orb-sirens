@@ -29,6 +29,9 @@
   function teamPower() { return C.team().reduce(function (s, id) { return s + (id ? C.power(id) : 0); }, 0); }
   // estimated team damage per turn, used to scale world boss & arena so they track team power
   function estDamage() { var t = C.buildTeam(), a = 0; t.team.forEach(function (h) { if (h) a += h.atk; }); return Math.max(200, Math.round(a * 4.5)); }
+  // v4.4.2: grounded "mortal" reference power for bosses, rival guilds and rival hunters. Follows fixed world progression
+  // (highest floor cleared, 1..40) only, never the player's Ascension-boosted damage: ~500 on floor 1 up to ~2.2e9 on floor 40.
+  function mortalPower() { var s = C.S, f = Math.max(1, Math.min(40, Math.max(s.highest | 0, s.peakFloor | 0))); return Math.min(1e10, Math.round(500 * Math.pow(1.48, f - 1))); }
   function giveTitle(id, name) { var s = S(); if (s.titles[id]) return false; s.titles[id] = name; C.toast('🏅 Title earned: ' + name); return true; }
   function giveHero(id) {
     var s = S(); if (!HERO[id]) return '';
@@ -480,7 +483,7 @@
   }, 900);
 
   window.OSModes = { page: page, open: open, render: renderHub, Mech: Mech, startMode: startMode, resultModal: resultModal, giveTitle: giveTitle, giveHero: giveHero, rw: rw,
-    heroPic: heroPic, realmFor: realmFor, teamPower: teamPower, estDamage: estDamage, dkey: dkey, wkey: wkey, weekIndex: weekIndex, midnight: midnight, dayStart: dayStart, weekStart: weekStart,
+    heroPic: heroPic, realmFor: realmFor, teamPower: teamPower, estDamage: estDamage, mortalPower: mortalPower, dkey: dkey, wkey: wkey, weekIndex: weekIndex, midnight: midnight, dayStart: dayStart, weekStart: weekStart,
     dur: dur, hash: hash, rng: rng, now: now, DAY: DAY, updateDots: updateDots, claimLogin: claimLogin, loginReady: loginReady, rankOf: rankOf, arenaDay: arenaDay, codexPct: codexPct, renderTitleTag: renderTitleTag,
     get curPage() { return curPage; }, pages: PAGES };
 })();

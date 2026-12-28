@@ -301,7 +301,7 @@ window.OSRig = (function () {
   // one renderer per GL context
   function Renderer(gl) {
     var pr = compile(gl, VS, FS), U = uniforms(gl, pr, UN), uj = gl.getUniformLocation(pr, 'uJ'), ue = gl.getUniformLocation(pr, 'uEye'), ib = gl.createBuffer(), cache = {}, nz = noise(gl), me = this;
-    var blinkT = texture(gl, 'assets/heroes/blink.webp?v=4.4.1');
+    var blinkT = texture(gl, 'assets/heroes/blink.webp?v=4.4.2');
     me.noise = nz;
     me.model = function (id, src) {
       if (cache[id]) return cache[id];

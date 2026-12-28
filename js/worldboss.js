@@ -34,11 +34,15 @@
   function today() { var d = new Date(M.now()); return BOSSES.filter(function (b) { return b.day === d.getDay(); })[0]; }
   function W() {
     var w = S().wb, k = M.dkey();
-    if (w.day !== k) { w.day = k; w.att = 0; w.bonus = 0; w.dmg = 0; w.claimed = {}; w.est = Math.max(M.estDamage(), S().stats.dpt || 0); w.felled = false; }
-    if (!w.est) w.est = M.estDamage();
-    if (w.est < (S().stats.dpt || 0)) w.est = S().stats.dpt;
+    // v4.4.2: the shared pool, milestones and simulated rival hunters follow a grounded mortal curve (world progression), never the
+    // player's Ascension damage. Saves inflated by the old rubber-banding are clamped on load, without waiting for midnight.
+    if (w.day !== k) { w.day = k; w.att = 0; w.bonus = 0; w.dmg = 0; w.claimed = {}; w.est = wbBase(); w.felled = false; }
+    if (!w.est) w.est = wbBase();
+    if (!isFinite(w.est) || w.est > wbCap()) w.est = wbBase();
     return w;
   }
+  function wbCap() { return Math.min(1e10, M.mortalPower()); }
+  function wbBase() { var cap = wbCap(), p = Math.max(M.estDamage() || 0, S().stats.dpt || 0); if (!(p > 0) || !isFinite(p)) p = cap; return Math.max(1, Math.min(p, cap)); }
   function boss() { return today(); }
   function poolMax() { var w = W(); return Math.round(w.est * 600 * (boss().calamity ? 1.5 : 1)); }
   function dayFrac() { var t = M.now(), s = M.dayStart(t); return Math.min(1, Math.max(0, (t - s) / M.DAY)); }
@@ -92,7 +96,7 @@
     onStart: function (B) {
       var w = W(); w.att++; w.runs = (w.runs || 0) + 1;
       S().stats.wbRuns = (S().stats.wbRuns || 0) + 1; C.track('wb', 1);
-      B.wbStart = B.enemies[0].hp; B.turnLimit = turnLimit();
+      B.wbStart = B.enemies[0].hp; B.raceDmg = 0; B.turnLimit = turnLimit();
       Mech.setup(B, B.enemies[0], boss(), { noPhaseCap: true });
       B.enemies[0].phaseTxt = boss().calamity ? 'CALAMITY' : 'Shared HP'; B.enemies[0].ticks = [];
     },
@@ -110,7 +114,7 @@
   };
   function finish(B, why) {
     B.over = true; C.phase = 'idle';
-    var w = W(), s = S(), b = B.enemies.filter(function (e) { return e.wb; })[0], dmg = Math.max(0, Math.round(B.wbStart - b.hp));
+    var w = W(), s = S(), b = B.enemies.filter(function (e) { return e.wb; })[0], dmg = Math.max(Math.round(B.raceDmg || 0), Math.max(0, Math.round(B.wbStart - b.hp)));
     var rankBefore = rankOfYou();
     w.dmg += dmg; w.total = (w.total || 0) + dmg; if (dmg > w.best) w.best = dmg;
     var medals = Math.round(Math.min(80, 10 + Math.floor(dmg / w.est) * 2) * (boss().calamity ? 1.5 : 1));

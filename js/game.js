@@ -9,7 +9,7 @@
   var SAVE_KEY = 'orbSirens.save.v2', OLD_KEY = 'orbSirens.save.v1';
   var OFFLINE_CAP = 12 * 3600;
   function offCap() { return (12 + (S.upg.offcap || 0) + SU('offAmp') + U('offhrs') + PU('aOff2')) * 3600; } // v4.3.0: + Overtime Contracts + Offline Horizon
-  var VERSION = '4.4.1';
+  var VERSION = '4.4.2';
   function ST(fn) { var o = window.OSStage; if (o && o[fn]) { try { return o[fn].apply(o, Array.prototype.slice.call(arguments, 1)); } catch (e) { console.warn('stage', fn, e); } } }
   var MAX_REALM = (D.REALMS && D.REALMS.length ? D.REALMS.length * 5 : 30);
   var MODES = {};
@@ -1201,9 +1201,15 @@
   var hitEl = null;
   async function hitEnemy(e, dmg, color, kind, ms) {
     dmg = Math.max(0, Math.round(dmg));
-    if (e.hp <= 0) return;
+    // v4.4.2: damage races (Titan Siege, World Boss) record every point of damage actually dealt, overkill included,
+    // so an Ascended team’s true damage is logged even when the boss pool is a grounded mortal size.
+    var race = B && ((B.mode === 'titan' && e.shared) || (B.mode === 'wb' && e.wb)), wasDead = e.hp <= 0;
+    if (wasDead && !(race && B.mode === 'wb')) return;
     if (e.invuln && dmg > 0) { dmg = 0; kind = 'shield'; FX.number($('#arena'), enemyEl(e), 'IMMUNE', 'shield'); }
-    e.hp = Math.max(0, e.hp - dmg);
+    if (race && dmg > 0 && isFinite(dmg)) B.raceDmg = (B.raceDmg || 0) + dmg;
+    if (wasDead) { /* World Boss already felled: later hits this turn still count toward your damage */ }
+    else if (race && B.mode === 'titan') { e.hp = e.hp - dmg; if (!(e.hp > 1)) e.hp = 1; } // the Titan can never be killed, only measured
+    else e.hp = Math.max(0, e.hp - dmg);
     if (e.hpFloor && e.hp < e.hpFloor) e.hp = e.hpFloor;
     var el = enemyEl(e);
     if (el) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
@@ -1214,7 +1220,7 @@
       FX.shake($('#arena'), big ? (kind === 'crit' ? 10 : 7) : 3);
       if (big) { FX.impactFlash(); await FX.hitStop(ms || 90); }
     }
-    if (e.hp <= 0) {
+    if (e.hp <= 0 && !wasDead) {
       if (MM() && MM().onKill) MM().onKill(e, B);
       var g = Math.round(14 * Math.pow(1.16, B.f - 1) * (e.boss ? 8 : 1) * goldMult() * (e.boss ? 1 + 0.1 * U('bounty') : 1) * (1 + 0.01 * U('combogold') * Math.min(20, B.best || 0)));
       var xp = Math.round(16 * Math.pow(1.14, B.f - 1) * (e.boss ? 5 : 1));

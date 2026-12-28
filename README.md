@@ -1,10 +1,16 @@
-# Orb Sirens ♡ (v4.4.1)
+# Orb Sirens ♡ (v4.4.2)
 
 A flirty anime orb-matching incremental RPG in the style of Puzzle & Dragons. It is pure static HTML/CSS/JS with no build step and no installs, so it runs on GitHub Pages in any modern browser, desktop or phone.
 
 **Play:** https://0-ev3n0dd.github.io/orb-sirens/
 
 All characters are adults. The content is suggestive at most: teasing dialogue and stylish outfits, never explicit.
+
+## v4.4.2: Bosses and rival guilds no longer scale with your Ascension power
+- **Titan Siege, World Boss, Guild War and Raids** used to size rival guilds, rival hunters, milestones, defenders and boss HP from your measured damage per turn, so a 403-Rebirth team faced rival guilds scoring ~1e72. They now follow a grounded mortal curve based on world progression (highest floor, ~500 on floor 1 up to ~2.2e9 on floor 40, hard cap 1e10), with a modest guild-level factor for the Titan. Early players stay gentle because the baseline never exceeds their own measured damage.
+- Saves already inflated by the old scaling are clamped as soon as they load, so the Titan standings and the World Boss leaderboard are fixed immediately.
+- Titan Siege and World Boss now log every point of damage you actually deal, overkill included, so your guild still shows its true astronomical damage. The Titan can never be killed, only measured.
+- Guild Raids, Guild Dungeons, Arena, Boss Gauntlet, Tower, Abyss and events were already fixed-tier and are unchanged.
 
 ## v4.4.1: Enhanced Mythic art for all 44 original heroines
 - **10 new rigged Mythic portraits** for Kaede, Mira, Vesper, Pia, Tamaki, Ren, Saffron, Perla, Juniper and Prisma, each with her own skeleton, eye regions and blink cell. All 44 original heroines now show enhanced art after Mythic Awakening, and the **Art: Mythic / Classic** toggle works for every one of them.
